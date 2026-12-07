@@ -43,15 +43,6 @@ const STEP_WORDS: Dictionary = {
 ## A counted step: "pack 3/19 5" (the step, done of all, the level last done).
 static var COUNTED := RegEx.create_from_string("^([a-z]+) (\\d+)/(\\d+)(?: (\\d+))?$")
 
-## The launcher's colours: warm coal, off-white text, the Play button's gold.
-const COAL := Color("24221e")
-const COAL_DEEP := Color("1b1a17")
-const COAL_LIGHT := Color("34312b")
-const TEXT := Color("e6e6eb")
-const MUTED := Color("a9a59c")
-const GOLD := Color("f5c040")
-const RED := Color("e5735f")
-
 ## Sizes at 100% scale.
 const WIDTH := 560
 const LOG_HEIGHT := 220
@@ -136,10 +127,10 @@ func open(what: String) -> void:
 	dress()
 	began = Time.get_ticks_msec()
 	icon.texture = EditorInterface.get_editor_theme().get_icon("Play", "EditorIcons")
-	icon.modulate = GOLD
+	icon.modulate = EditorInterface.get_editor_theme().get_color("accent_color", "Editor")
 	title.text = what
 	step.text = "Starting…"
-	step.add_theme_color_override("font_color", MUTED)
+	step.add_theme_color_override("font_color", EditorInterface.get_editor_theme().get_color("font_readonly_color", "Editor"))
 	bar.visible = true
 	bar.indeterminate = true
 	log_view.text = ""
@@ -160,8 +151,12 @@ func dress() -> void:
 	var theme: Theme = EditorInterface.get_editor_theme()
 	var scale: float = EditorInterface.get_editor_scale()
 	var main_size: int = theme.get_font_size("main_size", "EditorFonts")
+	# The editor theme's colours (warm coal and gold, or the light look).
+	var base: Color = theme.get_color("base_color", "Editor")
+	var text: Color = theme.get_color("font_color", "Label")
+	var muted: Color = theme.get_color("font_readonly_color", "Editor")
 	var look := StyleBoxFlat.new()
-	look.bg_color = COAL
+	look.bg_color = base
 	look.set_corner_radius_all(roundi(12 * scale))
 	look.set_content_margin_all(MARGIN * scale)
 	look.shadow_color = Color(0, 0, 0, 0.45)
@@ -177,46 +172,35 @@ func dress() -> void:
 
 	title.add_theme_font_override("font", theme.get_font("bold", "EditorFonts"))
 	title.add_theme_font_size_override("font_size", roundi(main_size * 1.35))
-	title.add_theme_color_override("font_color", TEXT)
-	time_label.add_theme_color_override("font_color", MUTED)
+	title.add_theme_color_override("font_color", text)
+	time_label.add_theme_color_override("font_color", muted)
 	step.add_theme_font_size_override("font_size", roundi(main_size * 1.1))
 
 	bar.custom_minimum_size = Vector2(0, 8 * scale)
 	var track := StyleBoxFlat.new()
-	track.bg_color = COAL_LIGHT
+	track.bg_color = theme.get_color("contrast_color_1", "Editor")
 	track.set_corner_radius_all(roundi(4 * scale))
 	bar.add_theme_stylebox_override("background", track)
 	var fill := track.duplicate() as StyleBoxFlat
-	fill.bg_color = GOLD
+	fill.bg_color = theme.get_color("accent_color", "Editor")
 	bar.add_theme_stylebox_override("fill", fill)
 
 	var well := StyleBoxFlat.new()
-	well.bg_color = COAL_DEEP
+	well.bg_color = theme.get_color("dark_color_1", "Editor")
 	well.set_corner_radius_all(roundi(8 * scale))
 	well.set_content_margin_all(12 * scale)
 	for state in ["normal", "read_only", "focus"]:
 		log_view.add_theme_stylebox_override(state, well)
 	log_view.add_theme_font_override("font", theme.get_font("source", "EditorFonts"))
 	log_view.add_theme_font_size_override("font_size", roundi(main_size * 0.9))
-	log_view.add_theme_color_override("font_readonly_color", MUTED)
+	log_view.add_theme_color_override("font_readonly_color", muted)
 	log_view.custom_minimum_size = Vector2(0, LOG_HEIGHT * scale)
 
-	details_button.add_theme_color_override("font_color", MUTED)
-	details_button.add_theme_color_override("icon_normal_color", MUTED)
-	var looks := {"normal": COAL_LIGHT, "hover": COAL_LIGHT.lightened(0.12), "pressed": COAL_LIGHT.darkened(0.15),
-		"focus": COAL_LIGHT.lightened(0.12)}
+	details_button.add_theme_color_override("font_color", muted)
+	details_button.add_theme_color_override("icon_normal_color", muted)
+	# The dialogs' own buttons (the editor theme's DialogButton).
 	for button in [copy_button, stop_button, close_button]:
-		for state in looks:
-			var face := StyleBoxFlat.new()
-			face.bg_color = looks[state]
-			face.set_corner_radius_all(roundi(6 * scale))
-			face.content_margin_left = 16 * scale
-			face.content_margin_right = 16 * scale
-			face.content_margin_top = 6 * scale
-			face.content_margin_bottom = 6 * scale
-			button.add_theme_stylebox_override(state, face)
-		button.add_theme_color_override("font_color", TEXT)
-		button.add_theme_color_override("font_hover_color", TEXT)
+		button.theme_type_variation = &"DialogButton"
 
 
 ## Folds or unfolds the log.
@@ -274,7 +258,7 @@ func failed(why: String) -> void:
 	icon.modulate = Color.WHITE
 	title.text = "The build stopped"
 	step.text = why.left(1).to_upper() + why.substr(1)
-	step.add_theme_color_override("font_color", RED)
+	step.add_theme_color_override("font_color", EditorInterface.get_editor_theme().get_color("error_color", "Editor"))
 	bar.visible = false
 	stop_button.visible = false
 	close_button.visible = true

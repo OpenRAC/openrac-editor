@@ -20,7 +20,7 @@ const SCENARIOS: PackedStringArray = ["stand_up", "dock_lists", "search", "typin
 	"class_menu_names", "keyboard", "many_adds", "new_group", "broken_assets", "odd_clicks", "refresh_click",
 	"layout", "looks", "ui_sizes", "planet_settings", "no_level", "closed_while_importing", "plugin_off_and_on", "speed",
 	"check_and_play", "model_from_outside", "model_dropped", "level_list", "copy_with_ctrl_d", "dialog_fits",
-	"play_steps_and_stop"]
+	"play_steps_and_stop", "dialog_looks"]
 
 ## The dock's narrowest sensible width at 100%: a dock column a person has not widened (narrow()
 ## gives it at the editor's display scale).
@@ -1421,6 +1421,65 @@ func play_steps_and_stop() -> void:
 
 	panel.close_button.pressed.emit()
 	check("Close puts it away", not panel.visible)
+
+
+## The editor's windows in the middle of the screen, as a person sees them: pictures when kept.
+func dialog_looks() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+
+	var files: EditorFileSystem = EditorInterface.get_resource_filesystem()
+	await until(func() -> bool: return not files.is_importing() and not files.is_scanning(), 600)
+	var message := AcceptDialog.new()
+	message.title = "Couldn't Save"
+	message.dialog_text = "The level could not be saved: the folder is read-only."
+	var question := ConfirmationDialog.new()
+	question.title = "Please Confirm..."
+	question.dialog_text = "Save changes to level_05 before closing?"
+	question.ok_button_text = "Save & Close"
+	question.add_button("Don't Save", true, "discard")
+	EditorInterface.get_base_control().add_child(message)
+	EditorInterface.get_base_control().add_child(question)
+	var play: Node = plugin.get("play")
+	var shows := {
+		"message": func() -> Window:
+			message.popup_centered()
+			return message,
+		"question": func() -> Window:
+			question.popup_centered()
+			return question,
+		"problems": func() -> Window:
+			play.show_result(1, PackedStringArray(["openrac-map-problems",
+				"openrac-problem: Shrub_0390: shrub not on the ground: it would be lowered 0.40",
+				"openrac-problem: Crate_0012: crate stands in Crate_0013",
+				"openrac-problem: Terrain_000: a crack 0.20 wide at (87, 141, 39)"]))
+			return play.dialog,
+	}
+
+	# One at a time: an editor window takes no second dialog over it.
+	for name in shows:
+		var window: Window = shows[name].call()
+		await frames(6)
+		check("%s: shown" % name, window.visible)
+		# The buttons end at the right margin and stand no further apart than a small gap.
+		var buttons: Array = (window as AcceptDialog).get_ok_button().get_parent().get_children().filter(
+			func(node: Node) -> bool: return node is Button and node.visible)
+		var gaps: Array = range(1, buttons.size()).map(func(i: int) -> float:
+			return buttons[i].get_global_rect().position.x - buttons[i - 1].get_global_rect().end.x)
+		check("%s: its buttons sit together on the right" % name,
+			buttons[-1].get_global_rect().end.x > window.size.x - 40 * EditorInterface.get_editor_scale()
+			and gaps.all(func(gap: float) -> bool: return gap < 24 * EditorInterface.get_editor_scale()), [gaps, window.size])
+		if not shots.is_empty():
+			DirAccess.make_dir_recursive_absolute(shots)
+			var picture: Image = window.get_texture().get_image() if not window.is_embedded() \
+				else window.get_viewport().get_texture().get_image()
+			picture.save_png(shots.path_join("dialog_%s.png" % name))
+		window.hide()
+		await frame()
+
+	message.queue_free()
+	question.queue_free()
+	await frame()
 
 
 ## Saves the whole editor as NAME.png when a drawn run keeps pictures.

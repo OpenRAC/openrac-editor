@@ -385,15 +385,20 @@ Button *AcceptDialog::add_button(const String &p_text, bool p_right, const Strin
 	Button *button = memnew(Button);
 	button->set_text(p_text);
 
+	// OpenRAC Editor: every button sits together on the right (the first child is the one spacer
+	// that stretches); the others only keep a small gap.
+	button->set_theme_type_variation("DialogButton");
 	Control *bound_spacer;
 	if (p_right) {
 		buttons_hbox->add_child(button);
 		bound_spacer = buttons_hbox->add_spacer();
 	} else {
 		buttons_hbox->add_child(button);
-		buttons_hbox->move_child(button, 0);
+		buttons_hbox->move_child(button, 1);
 		bound_spacer = buttons_hbox->add_spacer(true);
+		buttons_hbox->move_child(bound_spacer, 2);
 	}
+	bound_spacer->set_h_size_flags(Control::SIZE_FILL);
 	button->set_meta("__bound_spacer", bound_spacer);
 
 	button->connect(SceneStringName(visibility_changed), callable_mp(this, &AcceptDialog::_button_visibility_changed).bind(button));
@@ -540,8 +545,10 @@ AcceptDialog::AcceptDialog() {
 	ok_button = memnew(Button);
 	set_default_ok_text(ETR("OK"));
 	buttons_hbox->add_child(ok_button);
+	ok_button->set_theme_type_variation("DialogButtonMain");
 	// Ensure hiding OK button will hide one of the initial spacers.
 	Control *bound_spacer = buttons_hbox->add_spacer();
+	bound_spacer->set_h_size_flags(Control::SIZE_FILL);
 	ok_button->set_meta("__bound_spacer", bound_spacer);
 	ok_button->connect(SceneStringName(visibility_changed), callable_mp(this, &AcceptDialog::_button_visibility_changed).bind(ok_button));
 

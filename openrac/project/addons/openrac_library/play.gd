@@ -64,6 +64,9 @@ func _init() -> void:
 	fix_button = dialog.add_button("Fix", true, "fix")
 	fix_button.tooltip_text = "Mends what can be mended without a choice: cracks and holes in your ground welded, collision made from what you see, things set down on the ground and moved out of each other."
 	fix_button.visible = false
+	# Fix is the step to take: it gets the main (gold) look, OK the plain one.
+	fix_button.theme_type_variation = &"DialogButtonMain"
+	dialog.get_ok_button().theme_type_variation = &"DialogButton"
 	dialog.custom_action.connect(func(action: StringName) -> void:
 		if action == &"fix":
 			fix())
