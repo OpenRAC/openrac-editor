@@ -4,22 +4,7 @@ again, for a packer that adds and deletes mobys.
 The file starts with one word per section, the section's offset or 0 (the order is the port's
 port/assets/world/gameplay.h, after ReRAC, ISC). The ones here:
 
-    +0x44  moby instances      count, the runtime mobys kept spare for what the game spawns
-                               while it runs, pad[2], then 0x78-byte records (mobys.py)
-    +0x48  moby groups         count, bytes of members, pad[2]; one s32 per group, the offset
-                               of its members or -1; the members, u16 moby indices, the last
-                               of a group with 0x8000 set
-    +0x4c  shared data         size, count, pad[2]; a blob of `size` bytes; `count` records
-                               {u16 pvar, u16 offset in its block, s32 offset in the blob}
-    +0x50  pvar moby links     {s32 pvar, s32 offset} until a negative pvar: the s32 at that
-                               offset of that block is a moby's index in the table
-    +0x54  pvar table          {s32 offset, s32 size} per pvar, into the pvar data
-    +0x58  pvar data           the blocks, each at a multiple of 16
-    +0x5c  pvar pointer fixups as the links: that s32 is an offset in its own block
-
-No section is moved unless it grows: a section that fits where it was is written there, and one
-that does not goes to the end of the file with its header word changed, so every other section
-stays where its own offsets expect it. Standard library only.
+More in docs/TOOLS.md, gameplay.py.
 """
 
 from __future__ import annotations

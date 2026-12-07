@@ -1423,12 +1423,8 @@ func layout() -> void:
 	reset_dock()
 
 
-## The dock as drawn (only when the editor draws, under a display): something is on screen in each
-## state, and each picture is saved for a person to look at when OPENRAC_E2E_SHOTS names a folder.
-## Every control of the OpenRAC docks and Inspector sections, measured: its minimum size, fixed
-## icon and column sizes, overridden gaps and margins, and the font size it draws with. Nothing is
-## smaller than the editor's text, and test_editor_e2e.py checks every number grows with the display
-## scale (a size typed in pixels does not, and is tiny on a 4K screen).
+## The dock as drawn (under a display), saved to OPENRAC_E2E_SHOTS, and every OpenRAC control's
+## sizes measured: nothing is smaller than the editor's text (test_editor_e2e.py checks scaling).
 func ui_sizes() -> void:
 	reset_dock()
 	await frames(2)
@@ -1490,10 +1486,8 @@ static func place(root: Node, node: Node) -> String:
 	return "/".join(steps)
 
 
-## The level's name as a new planet is in Project Settings, OpenRAC > Planet, shown without
-## Advanced Settings (planet.py reads them from project.godot).
-## Play level on the toolbar: what it says without the launcher's arguments, and
-## a refused edit listed and selected with a click (the command itself: test_openrac_editor.py).
+## The planet settings shown in Project Settings without Advanced Settings, and Play level without
+## the launcher's arguments: a refused edit is listed and selected with a click.
 func check_and_play() -> void:
 	var play: Node = plugin.get("play")
 	check("on the toolbar", play != null and play.get_parent() != null and play.play_button.text == "Play Level"

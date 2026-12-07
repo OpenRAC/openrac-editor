@@ -6,21 +6,8 @@ shrubs and mobys) and as the hero will meet it (Game/Collision, as the pack writ
 own parts are left alone: its terrain pieces (Terrain_NNN), and with EDITED (what a pack found
 changed) its own ties, shrubs and mobys.
 
-- cracks: an edge of the map's own terrain with nothing on its other side. A vertex on the middle
-  of another edge (a T-junction) or a little off it (a gap) shows as a line of sky through the
-  ground; a small closed ring of such edges with nothing over it is a hole.
-- collision: the walkable top of the map's own terrain (not under a tie or a model), sampled every
-  STEP units near where the hero can go, against the collision's top there. No collision under it lets the hero fall
-  through; collision over it makes him stand in the air; collision far under it sinks him.
-- things: placement.py's check on the drawn ground only (never on collision nobody sees), and a
-  tie or shrub floating far over it.
-- overlaps: a tie or static model with another one's faces through its middle.
-
-`openrac_editor.py check-map` runs it; Check, Play, Pack, Add as planet and map export refuse a
-level with problems (--keep-problems packs it anyway). `--fix` first mends what can be mended
-without a choice: cracks welded and small holes filled (crack_fix.py), collision made from the
-drawn ground (collision_fix.py), ties and models moved out of each other, things set down.
-numpy only (the launcher's Python has it)."""
+More in docs/TOOLS.md, map_check.py.
+"""
 
 from __future__ import annotations
 
@@ -452,8 +439,7 @@ def check_collision(level: Level, water: float | None) -> list[Problem]:
     if water is not None:
         ok &= grid > water + 0.3
     P, zd = P[ok], grid[ok]
-    # Owners of the drawn floor at each point (for naming), the collision top near it.
-    # The collision's floor nearest the drawn one, here or up to RIM to a side: the hero is a unit
+    # The collision floor nearest the drawn one, here or up to RIM to a side: the hero is a unit
     # wide, so a cliff's edge that far off is not felt.
     zc = np.full(len(P), np.nan)
     for d in ((0, 0), (0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5), (RIM, 0), (-RIM, 0), (0, RIM), (0, -RIM)):

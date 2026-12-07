@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
-"""The level editor's tools: OpenRAC Editor projects of a disc's levels, and the edited levels packed back
-for the game. They read the disc with OpenRAC's extractor (openrac_root.py finds it).
+"""The level editor's tools: projects made from a disc's levels, and edited levels packed back.
 
-  openrac_editor.py projects ISO OUT [--level N ...] an OpenRAC Editor project of editable levels
-  openrac_editor.py pack ISO PROJECT OUT             the edited levels, packed for the game
-  openrac_editor.py open EDITOR --path PROJECT ...   the editor on a project, its files brought up to date
-  openrac_editor.py planet ISO PROJECT OVERRIDES      one level's project packed and added as a new planet
-                                                     (ISO "remembered": the disc the projects came from)
-  openrac_editor.py check LEVEL_PROJECT              what of the edits cannot be packed (the disc it was read from)
-  openrac_editor.py play LEVEL_PROJECT --packed ...  packed, then the game started on that level
-  openrac_editor.py terrain OP TERRAIN ...           a terrain mesh sculpted, painted, lit (terrain_tools.py)
+  openrac_editor.py projects ISO OUT [--level N ...]  make a project of editable levels
+  openrac_editor.py pack ISO PROJECT OUT              pack the edited levels for the game
+  openrac_editor.py open EDITOR --path PROJECT ...    open the editor, project files updated
+  openrac_editor.py planet ISO PROJECT OVERRIDES      add one level as a new planet
+  openrac_editor.py check LEVEL_PROJECT               list the edits that cannot be packed
+  openrac_editor.py play LEVEL_PROJECT --packed ...   pack, then start the game on that level
+  openrac_editor.py terrain OP TERRAIN ...            sculpt, paint or light a terrain
 
-Ratchet & Clank's levels are packed back; Going Commando's, Up Your Arsenal's and Deadlocked's open
-to look at and to make texture and model packs from (early access). OUT is a new directory under
-OpenRAC's assets/ or build/ (or anywhere, with --anywhere). Never commit or share it: see LEGAL.md.
+OUT holds game data: never commit or share it (LEGAL.md). More in docs/TOOLS.md.
 """
 
 from __future__ import annotations
@@ -91,17 +87,10 @@ def update_godot(
     carry: Callable | None = None,
     again: bool = False,
 ) -> dict[str, list[int]]:
-    """Brings the Godot projects in DEST (an earlier export of this command) up to date, keeping
-    every edit: a level of the current SCHEMA is left as it is (its scene, with the player's
-    edits, is the one they work on); a missing level is exported; a level an older extractor wrote
-    moves to DEST's backups folder, edits and all, and a new one takes its place. EXPORT(out,
-    levels) writes those levels as a fresh export into OUT, the way godot() does. The editor's
-    scripts (rc1/) and the Collision dock (addons/openrac_collision, enabled in project.godot)
-    are refreshed in every project. CARRY(level, old level folder, new level folder, backup) carries
-    the player's edits from a replaced level's backup onto its fresh one (carry.py) and returns its
-    report. AGAIN: every level there is replaced (backed up, written fresh from the disc and its
-    edits carried over), not only an outdated one. Returns the levels "kept", "added" and
-    "replaced", the "backup" folder when one was made, and the "carried" reports."""
+    """Brings the projects in DEST up to date, keeping every edit. A current level stays; a missing
+    one is exported (EXPORT); an outdated one (or every one, with AGAIN) is backed up, written fresh
+    and gets its edits back (CARRY). Returns "kept", "added", "replaced", "backup" and "carried".
+    More in docs/TOOLS.md, openrac_editor.py."""
     place = (lambda i: dest / f"level_{i:02}") if split else (lambda i: dest / "levels" / f"level_{i:02}")
     level_dir = (lambda i: place(i) / "levels" / f"level_{i:02}") if split else place
     report: dict = {"kept": [], "added": [], "replaced": [], "backup": None, "carried": []}
@@ -363,12 +352,9 @@ def check_project(project: Path, wanted: str = "rac1") -> None:
 
 def pack_projects(disc: wads.WadDisc, survey: dict, project: Path, dest: Path, anywhere: bool = True,
                   keep_problems: bool = False) -> dict:
-    """PROJECT's levels packed into DEST, published whole (extract.publish: built beside it, so a
-    refused edit never leaves half a pack or replaces the last good one); FormatError
-    pack-incomplete, naming each edit, when any edit could not be packed (pack.py lists them in
-    changes.txt), or when a changed level has a problem map_check.py finds (a hole in the
-    ground, collision off what is drawn, a thing floating or inside another), unless
-    KEEP_PROBLEMS. Returns {"levels", "mobys", "report", "dest", "moby_names"}."""
+    """PROJECT's levels packed into DEST, all or nothing (extract.publish). Raises FormatError
+    pack-incomplete when an edit could not be packed, or a changed level has a map_check.py problem
+    (unless KEEP_PROBLEMS). Returns {"levels", "mobys", "report", "dest", "moby_names"}."""
     check_project(project)
     ours_packed(dest, disc.version.key)
     result, moby_names = {}, {}

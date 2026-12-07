@@ -2,24 +2,7 @@
 
 Each level is a scene, levels/level_NN/level_NN.tscn:
 
-    Level_NN              rc1/level.gd: fly camera when the scene is run
-      WorldEnvironment    the sky, baked into sky.png, and flat ambient light
-      Sun                 a directional light for the editor and the fly camera
-      Game                game axes (Z up) rotated into Godot's (Y up)
-        Terrain           terrain.glb, one node per fragment (editable children)
-        Collision         collision.glb, hidden: the baked collision mesh by surface type
-        Ties/Tie_NNNN     instances of ties/tie_<class>.glb
-        Shrubs/Shrub_NNNN instances of shrubs/shrub_<class>.glb
-        Mobys/<Class>_NNNN   instances of mobys/moby_<class>.tscn: the class's
-                          mesh (or a box) and a label naming the class
-
-Placements are node transforms in game units; fields the game stores
-per instance are node metadata (rc1_*), so a packer can write them back.
-
-Going Commando's, Up Your Arsenal's and Deadlocked's levels (wads.py) are written the same way,
-with the same rc1_* metadata names, plus rc1_game on the level node. Their scenes are for looking
-and making texture and model packs: the level packer reads Ratchet & Clank's and Going Commando's
-mobys (pack_later.py) only, which the level node says (rc1_packable, and its description in the Scene dock).
+More in docs/TOOLS.md, godot.py.
 """
 
 from __future__ import annotations
@@ -64,10 +47,8 @@ ADDON_CFG = "res://addons/openrac_collision/plugin.cfg"
 LIBRARY_ADDON = PROJECT_FILES / "addons" / "openrac_library"
 LIBRARY_ADDON_CFG = "res://addons/openrac_library/plugin.cfg"
 ADDONS = ((ADDON, ADDON_CFG), (LIBRARY_ADDON, LIBRARY_ADDON_CFG))
-# level.json's schema: what a Godot level of this extractor holds. Raised when the scene changes in
-# a way the packer or a newer extractor tells apart (3: the editable collision); extract.py writes a
-# level of an older schema again, after backing it up with its edits (and carry.py carries them
-# over). It is in project_format.json, which the launcher reads too, to say a project is outdated.
+# level.json's schema, raised when the packer must tell levels apart (3: editable collision).
+# extract.py rewrites an older level after a backup; the launcher reads it to say a project is old.
 PROJECT_FORMAT_FILE = PROJECT_FILES / "project_format.json"
 PROJECT_FORMAT = json.loads(PROJECT_FORMAT_FILE.read_text(encoding="utf-8"))
 SCHEMA = PROJECT_FORMAT["schema"]
@@ -151,9 +132,8 @@ class LevelWriter(levelwrite.LevelWriter):
         problems = level.problems if fmt.lenient else None
         self.write_environment(level_sky(level, fmt))
         self.scene.node("Game", ".", "Node3D", transform=transform(GAME_TO_GODOT))
-        # The terrain lit as the game lights it at level load: Ratchet & Clank's (lighting) and
-        # Going Commando's (world_lighting), as the port's writer does; the other games' go out
-        # unlit.
+        # The terrain lit as the game lights it at level load (Ratchet & Clank and Going Commando,
+        # as the port's writer does); the other games' go out unlit.
         lit = self.normals is not None and (fmt.lighting or fmt.world_lighting)
         lights = (light_bank(level.gameplay), self.normals) if lit else None
         self.write_terrain(terrain(level.block(unpack("<I", level.index, 0x08)[0]), lod, lights, problems)
@@ -222,17 +202,9 @@ class LevelWriter(levelwrite.LevelWriter):
         (out / "electric_gate.json").write_text(json.dumps(gate) + "\n", encoding="utf-8", newline="\n")
 
     def write_mobys(self, placements: list[dict], classes: dict[int, MobyClass | None]) -> None:
-        """A scene per moby class the level loads, mobys/moby_<class>.tscn,
-        and an instance of it per placed moby.
-
-        A class scene shows the class's high-LOD mesh (mobys/moby_<class>.glb,
-        with its skeleton and animations) at the class scale, or a box for a
-        class without one, and a label.
-        Moby meshes are counted on their own, not in the level geometry
-        totals and bounds.
-
-        rotation_order XYZ makes the Inspector show the game's own Euler
-        angles (R = Rz * Ry * Rx); the transform itself is exact either way.
+        """A scene per moby class the level loads (mobys/moby_<class>.tscn) and an instance per placed
+        moby. Moby meshes are not counted in the level geometry totals. rotation_order XYZ makes
+        Properties show the game's own angles (R = Rz * Ry * Rx); the transform is exact either way.
         """
         # The class names and update functions are Ratchet & Clank's (moby_classes.tsv,
         # games/rac1/decomp): another game's class numbers mean other classes.
@@ -335,12 +307,9 @@ class LevelWriter(levelwrite.LevelWriter):
 
 def write_marker(path: Path, class_id: int, label: str, model: tuple[str, float, float] | None = None,
                  name: str | None = None, logic: dict | None = None, collision: Callable | None = None) -> None:
-    """A moby class's scene: its model, or else a box coloured by class
-    number, and a label that faces the camera and fades out beyond 60 units.
-
-    model is (GLB res:// path, class scale, top of the scaled mesh). The
-    GLB is in model units, so the Model node carries the class scale.
-    COLLISION, when given, adds the class's hidden Collision node (moby_collision_scene.py).
+    """A moby class's scene: its model (or a box coloured by class number) and a label that fades
+    beyond 60 units. MODEL is (GLB res:// path, class scale, top of the scaled mesh); the Model node
+    carries the class scale. COLLISION adds the hidden Collision node (moby_collision_scene.py).
     """
     scene = Scene()
     # What the class is and what runs it, where the Inspector and a hover in the scene tree show

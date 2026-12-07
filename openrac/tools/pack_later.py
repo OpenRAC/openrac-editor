@@ -4,17 +4,7 @@
 
 The same output as Ratchet & Clank's packer (pack.py), for the port's `--mods`:
 
-    <out>/level_NN/gameplay_<version>.wad   the level's gameplay file, compressed
-    <out>/level_NN/header_<version>.bin     the level header's sector, when the file outgrew its place
-    <out>/patches.tsv, virtual.tsv          the disc sectors each file replaces, and the sectors past the disc
-    <out>/changes.txt                       what was changed, in words
-    <out>/packed.json                       the game and disc it was packed from
-
-A Going Commando level header sits in the table of contents (wads.py); its gameplay range is
-relative to the level file's first sector. What it packs, for now: mobys moved, turned, scaled or
-given other values (the rc1_* metadata). A moby added, deleted or given another class is listed
-as not packed: those rewrite the tables that name mobys by their place (Ratchet & Clank's
-gameplay.py), which Going Commando's gameplay file lays out otherwise.
+More in docs/TOOLS.md, pack_later.py.
 """
 
 from __future__ import annotations

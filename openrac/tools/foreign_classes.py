@@ -6,15 +6,7 @@ editor draws it at (its own scale is the node's over that). The port registers t
 data as its own level's core has it, and runs its update in its own level's program, swapped in for
 the call (port/game/rac1/host/foreign_class.c). Pack writes, beside the level's placements:
 
-    <out>/level_NN/classes.tsv           one "class<TAB>level" a line
-    <out>/level_NN/classes/<class>.bin   the class's data from its level's core
-
-and places the moby with a copy of the first moby of that class in its own level: its fields and its
-pvar block. The mobys its links name there come with it (linked), as does each class its update
-can make that the level lacks (spawns.py), and its level's tables, moved to where it stands, go
-to worlds.bin (world, write_worlds). Rac1 only, on any of its discs. Any level's class can come
-into any other: only its level's data is swapped in for the call, and every level's data ends
-below every level's program end.
+More in docs/TOOLS.md, foreign_classes.py.
 """
 
 from __future__ import annotations
@@ -433,15 +425,9 @@ def world(gameplay: bytes, move: Move) -> tuple[list[int], list[tuple[int, int, 
 
 
 def write_worlds(out: Path, placed: list[tuple[list[tuple[dict, Donor]], bytes]]) -> list[str]:
-    """worlds.bin in OUT (the packed level's folder): for each imported moby (its record here and
-    its Donor, then the same for each moby it brought along; its level's gameplay file), its
-    level's tables moved to where it stands, and the mobys that use them.
-
-        "ORWD", 1, worlds, bindings
-        worlds   {at, size, relocs, sets}: at `at`, its relocs (u32 offsets in its data of words
-                 its address is added to), its sets {global, index, value, value is an offset},
-                 its data (`size` bytes)
-        bindings {class, world, x, y}: the moby of that class packed at that x and y"""
+    """Writes OUT/worlds.bin: for each imported moby (and each moby it brought along), its level's
+    tables moved to where it stands, and the mobys that use them. Layout: docs/TOOLS.md,
+    foreign_classes.py."""
     path = out / "worlds.bin"
     if not placed:
         if path.exists():

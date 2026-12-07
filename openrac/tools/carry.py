@@ -7,24 +7,7 @@ This module then looks at the old project the way the packer does (pack.py): it 
 gameplay copy the old project was made from, sees what the player changed, and makes the same
 changes in the fresh scene, so that the player only packs again.
 
-What is carried, for each moby (the level's objects):
-
-- moved, turned or scaled: the node's transform;
-- another class: the node's class scene;
-- values (`rc1_*` metadata, the pvars `rc1_pv_*`, the links `rc1_link_*`): each value the old
-  node has that differs from what the old gameplay copy says (a value the old node does not
-  have is left as the fresh project has it: an older editor did not write every value);
-- deleted: the node goes;
-- added (a copy made in Godot, or a class scene dropped in): the node, with what it is an
-  instance of, after the level's mobys.
-
-What is not carried, and listed so the player can redo it: edits of cameras, volumes, sounds,
-paths, grind paths, moby groups, level settings, light sets and light zones; ties and shrubs; the
-level's collision and the moby classes' collision; imported static models. Matching a moby of the old project to the
-fresh one is by its place in the level's table when both tables list the same classes in the same
-order (true of the two gameplay copies of every PAL level), else by class and spawn number.
-
-    carry_level(old_scene, old_gameplay, new_scene, new_gameplay) -> (new scene text, report)
+More in docs/TOOLS.md, carry.py.
 """
 
 from __future__ import annotations

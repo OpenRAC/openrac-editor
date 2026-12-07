@@ -58,9 +58,8 @@ def read_model(path: Path, root: Path) -> gltf_read.Document:
         if referenced is not None and not referenced.is_relative_to(root):
             raise ValueError('A texture refers outside the source level or authoring project')
 
-    # GLB output has one embedded buffer. Merge .gltf's external/data buffers and rewrite each
-    # buffer view so the copied model no longer depends on files outside its content-addressed
-    # bundle.
+    # A GLB has one embedded buffer: merge the .gltf's buffers and rewrite each view, so the copy
+    # needs no files outside its bundle.
     offsets = []
     total = 0
     for data in document.buffers:

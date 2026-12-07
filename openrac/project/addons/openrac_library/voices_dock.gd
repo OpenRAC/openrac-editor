@@ -5,10 +5,8 @@ extends EditorDock
 ## 1. Model: this computer's preset and the models ranked for it (models.json); install one.
 ## 2. Characters: read the disc, listen to it (Whisper, a speaker model), and name each voice once.
 ## 3. Lines: any line's words, changed if you like, spoken in its character's voice; pick the take.
-## 4. Cutscene: a subtitle of a cutscene of this level spoken in a character's voice, as its voice
-##    line (the actor's jaw follows it in the game).
-## "Add to Mods" makes the overrides pack the game plays when Mods are on.
-## The work is openrac/tools/voice_lab.py's (docs/VOICES.md), run by voices_lab.gd.
+## 4. Cutscene: a cutscene subtitle spoken as its voice line (the actor's jaw follows it).
+## "Add to Mods" makes the pack the game plays. The work is voice_lab.py's (docs/VOICES.md).
 
 ## Where the voice tools are and what they work on (the launcher's editor-open names them).
 var python: String = ""

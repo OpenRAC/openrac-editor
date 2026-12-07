@@ -508,9 +508,8 @@ class GameData(unittest.TestCase):
         self.assertTrue(all(at <= i < at + gd.SETTINGS_SIZE for i in changed_bytes(self.g, out)))
 
     def test_the_background_colour_packs_where_the_game_reads_it(self):
-        # rc1_background: the settings' first three words, which the gameplay loader hands to
-        # SetBackgroundColor (the frame's clear colour), and what the extractor now bakes the sky
-        # over.
+        # rc1_background: the settings' first three words, the frame's clear colour
+        # (SetBackgroundColor), which the extractor now bakes the sky over.
         text = edit(self.text, "LevelSettings", "metadata/rc1_background", "[200, 100, 50]")
         out, changes, problems = self.pack(text)
         self.assertEqual((problems, changes), ([], ["level settings: background"]))

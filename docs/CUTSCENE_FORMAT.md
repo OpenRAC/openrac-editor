@@ -278,6 +278,12 @@ as `"head": [8, 51]`) for layers' masks, and `feet` (each leg's hip, knee, ankle
 **Feet On Ground**: the editor keeps them, and writes `feet` as the actor's own (the hero's legs for a
 hero figure when its rig has none).
 
+Ratchet's built-in rig (`rac1/hero`, found in the port): joint 8 is the head (turned about -z), 10
+the jaw (opened about -x), 25 and 29 the inner brows, 26 and 30 the outer ones, 37 and 51 the
+mouth's corners. He has no eyelid joints, so no `lids`. Gaits: sequence 0 stands, 3 walks, 4 runs.
+Parts: 1-7 spine, 8-51 head, 52-71 and 72-91 arms, 92-103 legs, 104-110 tail. Feet: 92-94 the right
+leg, 98-100 the left, both on the pelvis (1).
+
 - `talk`: the jaw opens by `open` degrees about `axis` as loud as the line: `envelope` is a byte a
   thirtieth of a second (0 shut, 255 wide), in base64, by language like the line's files (one string
   when the line has one file). The editor writes it on export from each voice line's WAV on an actor

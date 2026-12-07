@@ -405,9 +405,8 @@ func show_result(code: int, lines: PackedStringArray) -> void:
 		summary.text = "\n".join(said) if not said.is_empty() else "Couldn't build the level. Try again."
 
 	problems.visible = problems.item_count > 0
-	# Sized for the editor's display scale, never past most of its window. Before the first show the
-	# label has no width yet and puts each word on its own line, so the dialog would ask for the
-	# whole height: give both their size first.
+	# Sized for the display scale, within the window. Before the first show the label has no width
+	# and would ask for the whole height, so both get their size first.
 	var wanted := Vector2i(Vector2(560, 320) * EditorInterface.get_editor_scale())
 	summary.size = Vector2(summary.custom_minimum_size.x, 0)
 	# Next to the problem list the text takes what it needs, up to a few lines; alone it fills the

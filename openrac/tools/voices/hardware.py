@@ -5,11 +5,7 @@ Each probe runs a program the system already has and reads its answer; one that 
 fails adds nothing. The readers of those answers are plain functions, tested on answers from each
 system (test_voices.py), so the result is the same on Windows, Linux and macOS.
 
-- NVIDIA (Windows, Linux): nvidia-smi, which comes with the driver.
-- AMD (Linux): the amdgpu driver's files under /sys/class/drm. PyTorch runs AMD cards on Linux
-  only (ROCm), so an AMD card on Windows is listed but not used.
-- Apple Silicon: sysctl. The Mac's graphics share its memory (unified memory).
-- Anything else (Intel graphics, AMD on Windows): listed, and the model runs on the processor.
+More in docs/TOOLS.md, voices/hardware.py.
 """
 
 from __future__ import annotations

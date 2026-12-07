@@ -1,17 +1,13 @@
-"""The Voices dock's steps, each one a function voice_lab.py runs for it:
+"""The Voices dock's steps; voice_lab.py runs each one for it.
 
-1. read      the disc's speech (catalogue.py) into the workspace
-2. listen    each line cut from the disc; the words of lines without subtitles written down, long
-             clips without subtitles split where the words pause, every line's voice print, and
-             the voices grouped (speakers.py)
-3. name      the player names a voice, or one line's speaker; names spread to other languages
-4. speak     a model says a line's text (the disc's or the player's) in its character's voice,
-             from a sample made of that character's own lines; each try is a take, checked by
-             listening to it
-5. pack      the takes the player chose, as a sound pack the game plays in place of the disc's
+1. read     the disc's speech into the workspace (catalogue.py)
+2. listen   cut each line, write down words without subtitles, group the voices (speakers.py)
+3. name     the player names a voice; names spread to other languages
+4. speak    a model says a line in its character's voice; each try is a take
+5. pack     the chosen takes, as a sound pack the game plays instead of the disc's
 
-Each step reports progress through REPORT(stage, done, total, text) and can be run again: what an
-earlier run made is kept unless it no longer fits (a line's text changed, a character renamed).
+Each step reports through REPORT(stage, done, total, text) and can run again: earlier work is
+kept unless it no longer fits (a line's text changed, a character renamed).
 """
 
 from __future__ import annotations

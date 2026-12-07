@@ -8,12 +8,7 @@ chunks (port/assets/disc/scene.h has the layout, from ReRAC). A chunk is WAD-com
 tangent of half the field of view), its actors (a moby class, a position per 30 Hz frame and the
 joint frames of its own animation) and its subtitles in five languages.
 
-What a .cutscene keeps: the camera key per tick (cuts as cuts, the field of view), each actor's
-class and place per frame and its own animation (every joint per 30 Hz frame, in poses/ beside
-the file: the scene's frames, so the actors move and turn as in the game), the subtitles, the
-speech as WAV per language.
-
-    python3 editor/game_scenes.py DISC.iso --level 3 --out DIR [--scene K]
+More in docs/TOOLS.md, game_scenes.py.
 """
 
 from __future__ import annotations

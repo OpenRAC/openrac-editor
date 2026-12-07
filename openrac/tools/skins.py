@@ -5,16 +5,7 @@ runs as its own (its logic), with rc1_skin metadata naming the model to draw ins
 .glb under res://library, as the extractor wrote it). Pack writes them beside the level's
 placements, as the port reads them (port/game/common/frontend/skins.cpp):
 
-    <out>/level_NN/skins.json      {"format": 1, "skins": [{"spawn_id", "model", "scale",
-                                     "animations"}]}
-    <out>/level_NN/skins/<id>/model.glb, textures/   each model once, by its content
-
-"spawn_id" is the moby's spawn id (+0xB2 in the game's moby), "scale" what the moby's own scale is
-multiplied by, "animations" the skin's animation for each of the class's sequences (-1: the same
-number when the skin has it, else its first).
-
-The node's metadata: rc1_skin (res:// path of the model), rc1_skin_scale, rc1_skin_animations (a
-list of animation numbers) and rc1_skin_asset (game/disc/level_NN/mobys/class, where it came from).
+More in docs/TOOLS.md, skins.py.
 """
 
 from __future__ import annotations

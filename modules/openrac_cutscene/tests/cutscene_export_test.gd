@@ -1,6 +1,5 @@
-# The cutscene nodes' export (docs/CUTSCENE_FORMAT.md), run by run_tests.sh in the editor without a
-# window: a level with the game's frame, a cutscene with a timeline, a camera, actors, lines,
-# sounds and events, and what each becomes in the file.
+# The cutscene nodes' export (docs/CUTSCENE_FORMAT.md), run headless by run_tests.sh: each node of
+# a sample cutscene and what it becomes in the file.
 extends SceneTree
 
 ## How many checks failed.

@@ -7,13 +7,8 @@
 
 namespace cutscene_rigs {
 
-// Ratchet (rac1/hero), found in the port: joint 8 is the head (turned about -z for the game's yaw),
-// 10 the jaw (opened about -x), 25 and 29 the inner brows, 26 and 30 the outer ones, 37 and 51 the
-// mouth's corners. He has no eyelid joints (the game blinks him another way), so no "lids". Gaits:
-// sequence 0 stands, 3 walks, 4 runs (the decomp's set_hero_animation). Parts (first and last
-// joint, for a layer's mask): 1-7 the spine, 8-51 the head, 52-71 and 72-91 the arms, 92-103 the
-// legs, 104-110 the tail. Feet (hip, knee, ankle of each leg and the hip's parent, for feet on the
-// ground): 92-94 the right leg, 98-100 the left, both on the pelvis (1).
+// The rigs the editor knows. Ratchet's joints are listed in docs/CUTSCENE_FORMAT.md, Face and
+// gaits.
 inline constexpr const char *BUILT_IN = R"RIGS({
 	"rac1/hero": {
 		"parts": {

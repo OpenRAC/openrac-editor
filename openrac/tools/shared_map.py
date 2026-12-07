@@ -9,11 +9,7 @@ Add as Planet installs, with every byte of the game named by the player's own fi
 carried. OpenRAC's launcher makes the pack again from the player's disc and extracted levels in a
 few seconds (launcher/core/src/maps.rs); no editor is needed.
 
-Each file of the pack is parts, in order: the map's own bytes, ranges of the player's files (an
-extracted level's file, disc sectors, or a WAD stream on the disc unpacked), WAD streams packed
-again, and a disc model placed in the level (its positions and normals moved, its light slots and
-indices as the editor's bake writes them). What no part of the player's files gives is the maker's
-own: their terrain, collision, textures and placements.
+More in docs/TOOLS.md, shared_map.py.
 """
 
 from __future__ import annotations
@@ -403,9 +399,8 @@ def _file_parts(
         was_streams = _streams(original)
         table, was_table = _table(data), _table(original)
         for start, end, unpacked in wad_spans(data):
-            # The stream it replaces: the one the original's table of parts (its first words)
-            # names in the same slot, as a pack moves a part that grew to the end; else the
-            # original's at the same place.
+            # The stream it replaces: the one the original's table of parts names in the same slot
+            # (a pack moves a grown part to the end), else the original's at the same place.
             slot = next((j for j in range(0, min(len(table), len(was_table)), 2) if table[j] == start), None)
             places = ([was_table[slot]] if slot is not None else []) + [start]
             was = next(((at, u) for place in places for at, u in was_streams if at == place), None)

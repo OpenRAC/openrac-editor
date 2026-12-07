@@ -5,32 +5,7 @@ edit, check and write back byte for byte, and collision made from a mesh for a c
     moby_collision.py generate MODEL.glb (--out BLOB.bin | --scene CLASS.tscn) [--mode mesh|box|sphere|cylinder]
                       [--surface 0x1f] [--scale S] [--axes gltf|game]
 
-The blob is what the game's own query kernels read (the segment, sphere and capsule queries and
-coll_sphere_mobys, docs/engine/systems/COLLISION_QUERIES.md); the layout is the one the port's
-port/game/rac1/host/collision.c reads from the game's memory (adapted from ReRAC, ISC License,
-Copyright (c) 2026 ReRAC contributors), measured here on every class blob of the PAL and NTSC-U
-discs (docs/engine/formats/MOBY.md, section 8):
-
-    0x00  u16  joints posed for the queries with flag 0x4 (primitive mask bit 0)
-    0x02  u16  joints posed for the other queries (mask bit 1)
-    0x04  s32  primitive bytes (0x20 each; bit 31 marks OpenRAC's 16-bit-index form)
-    0x08  s32  face bytes (4 each, or 8 each in that marked form)
-    0x0C  s32  vertex bytes (8 each)
-    0x10       the primitives, then the vertices, then the faces
-
-A primitive (0x20 bytes): s8 kind, u8 4 (on every one of both discs; not read by the kernels),
-u16 mask (bit 0 the flag-0x4 queries, bit 1 the others, bit 15 on the last primitive), then by
-kind: 1 a sphere (centre at +0x10, radius at +0x1C); 2 a sphere on a joint (s32 joint at +4,
-radius at +0xC, offset from the joint at +0x10); 3 an upright cylinder (height at +4, centre of
-its base at +0x10, radius at +0x1C); 4 a capsule between two joints (s16 joints at +4 and +6,
-radius at +0xC). A vertex is s16 x, y, z and a zero; retail faces have three u8 vertex indices
-and a type byte. OpenRAC's marked form uses three u16 indices, a type byte and one pad byte.
-Everything is in the class's packed units: the
-game takes a point p of the blob to the world at the moby's position + its rotation of
-p x the moby's scale / 1024, the moby's scale being the class scale times the instance's, so
-the blob shares the units of the class's mesh (model units x 1024).
-
-Standard library only.
+More in docs/TOOLS.md, moby_collision.py.
 """
 
 from __future__ import annotations
@@ -342,11 +317,9 @@ def cluster(tris: list[tuple], limit: int = MAX_INDEXED) -> list[tuple]:
 
 def generate(tris: list[tuple], mode: str = MESH, surface: int = NO_SURFACE, scale: float = 1.0,
              queries: int = POSED_QUERIES | OTHER_QUERIES) -> Blob:
-    """Collision for a mesh. TRIS: triangles (three points, glTF winding) in the class's model units
-    times SCALE (an override model is at the drawn size: SCALE is the class scale), game axes.
-    MODE: "mesh" the triangles themselves, their vertices merged until at most 65,536 are left;
-    "box" the box around them as triangles; "sphere" one sphere around them; "cylinder" one
-    upright cylinder around them. SURFACE: the type byte of the faces. The result passes validate()."""
+    """Collision for TRIS (triangles in model units times SCALE, glTF winding, game axes). MODE: "mesh"
+    (vertices merged to at most 65,536), "box", "sphere" or "cylinder" (one upright cylinder) around
+    them. SURFACE is the faces' type byte. The result passes validate()."""
     points = [p for t in tris for p in t]
     check(bool(points), "moby collision: the mesh has no triangles")
     check(finite(*(c for p in points for c in p)), "moby collision: the mesh has a point that is not a number")

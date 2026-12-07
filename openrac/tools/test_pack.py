@@ -55,9 +55,8 @@ def scene(data: bytes, edit: Callable | None = None) -> str:
 
 
 class ExpandedRam(unittest.TestCase):
-    # A core that grows moves the level's memory after it up, past the 32 MiB the game has: the
-    # level then needs the expanded arena though the core alone is far under 32 MiB (Pokitaru with
-    # new ground crashed loading).
+    # A growing core moves the level's memory past the game's 32 MiB, so the level needs the
+    # expanded RAM even with a small core (Pokitaru with new ground crashed loading).
     def test_a_core_that_grows_needs_the_expanded_ram(self):
         self.assertTrue(needs_expanded_ram(bytes(1000 + 64), bytes(1000)))
         self.assertTrue(needs_expanded_ram(bytes(VANILLA_RAM_BYTES + 1), bytes(VANILLA_RAM_BYTES + 1)))

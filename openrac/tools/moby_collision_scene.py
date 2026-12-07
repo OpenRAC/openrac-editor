@@ -3,33 +3,7 @@
 The export (godot.py's write_marker) gives each class scene, levels/level_NN/mobys/moby_<class>.tscn,
 the class's collision (moby_collision.py) as a hidden child of its root:
 
-    Moby_<class>                the class scene's root
-      Collision                 hidden; metadata rc1_collision_format = 1; scaled by the class scale,
-                                so its children are in the class's model units (packed / 1024)
-        Sphere_NN               MeshInstance3D, SphereMesh: a sphere (kind 1)
-        JointSphere_NN          SphereMesh on joint rc1_joint, drawn at the bind pose (kind 2)
-        Cylinder_NN             CylinderMesh, upright (kind 3)
-        Capsule_NN              CapsuleMesh between joints rc1_joints, drawn at the bind pose (kind 4)
-        Mesh_XX                 an instance of collision/moby_<class>_XX.glb: the triangles of type byte XX
-
-Each child carries rc1_collision_kind (sphere, joint_sphere, cylinder, capsule, mesh) and
-rc1_surface (a mesh's type byte; 0x1f for the primitives, which have none: a primitive hit reports
-no surface), a primitive also rc1_index (its place in the blob) and rc1_queries (mask bits: 1 the
-queries with flag 0x4, 2 the others). Colours are the level collision's (collision.colour).
-
-What a modder can do, and what the packer makes of it: move, resize or delete a child (a sphere's
-or cylinder's place and size, a joint sphere's offset and radius, a capsule's radius; a capsule
-follows its joints, set by rc1_joints); change rc1_queries, rc1_joint, rc1_joints, rc1_surface;
-edit a Mesh_XX glTF in Blender (a material named rc1_surface_YY gives its faces that type byte);
-add a MeshInstance3D with a SphereMesh, CylinderMesh or CapsuleMesh (rc1_joint on a sphere puts
-it on that joint; a capsule needs rc1_joints) or a BoxMesh, PlaneMesh, QuadMesh or a .glb instance
-(triangles). Deleting every child removes the class's collision.
-
-A class's collision is one blob in the level's core data that every moby of the class uses, so
-an edit applies to all of that level's mobys of the class; each level has its own core, so the same
-class in another level keeps its own. The packer writes the blob where the disc has it when it fits,
-else at the end of the core data (the class header's +0x10 is an offset from the class, which the
-loader turns into a pointer, so the blob can be anywhere in the core). Standard library only.
+More in docs/TOOLS.md, moby_collision_scene.py.
 """
 
 from __future__ import annotations

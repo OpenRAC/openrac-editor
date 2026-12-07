@@ -1,27 +1,9 @@
 @tool
 extends Node3D
-## A moby class scene (mobys/moby_<class>.tscn), on every placed moby of the class.
-##
-## Light: gives its model the moby's own light, as the game lights it: the ambient colour
-## (rc1_colour, red, green, blue bytes; 0x80 = 1.0) and the light word (rc1_light: set, second
-## set, fade) that rc1/lit_moby.gdshader reads. A moby without them (one a cutscene adds) keeps
-## what the game's CreateMoby gives: set 0 and an ambient of 0x40.
-##
-## Animation: a placed moby plays the sequence the game starts every moby on (InitMobyInstance:
-## the class's sequence 0), looping, instead of standing in its bind pose. In the editor it
-## follows the time of the level's cutscene preview, so a background moves with the scene. A
-## cutscene's own actor is posed by its actor node instead. Display only.
-##
-## Start state: what the game does with a placed moby when the level starts, which its record
-## alone does not show. The game's own code works it out: moby_states.py runs the level for a
-## few seconds and writes moby_states.json beside level.json (a moby missing from it is not
-## there, "hidden" one the game does not draw). Without that file, and for the reasons shown,
-## its spawn flags (spawned only before or only after a mission of the planet is done) and its
-## class's rule (rc1/class_rules.json: a class whose own code hides it,
-## or which the game's code draws more of, as the nanotech crate's ball, rc1/nanotech.gd). The
-## Inspector shows it read-only, with its reason. A moby the game keeps hidden is not drawn, or
-## drawn faint with the project setting openrac/editor/show_hidden_mobys. Display only: nothing
-## of it is saved.
+## A moby class scene (mobys/moby_<class>.tscn), on every placed moby of the class. It gives the
+## model the moby's own light, plays the class's first animation, and shows the moby's start state
+## (what the game does with it when the level starts). Display only: nothing of it is saved.
+## Details: docs/ADDONS.md, Moby scenes.
 
 ## The model's animation player, or null for a class without sequences.
 var player: AnimationPlayer
@@ -495,8 +477,7 @@ func decide_start() -> void:
 
 	var states: Variant = game_states()
 
-	# The game's own run, when there is one and it had this moby; the class rules only explain
-	# it. A moby added in the editor since (no record, or a name the packed level did not have)
+	# The game's own run, when it had this moby; the class rules only explain it. A moby added since
 	# goes by the rules alone until the level is packed again.
 	var by_game: bool = states != null and game_key(states) != null
 
@@ -588,11 +569,8 @@ func game_states() -> Variant:
 	return known
 
 
-## Runs the port's states program (moby_states.py does the same from a shell) for the level
-## whose moby_states.json is PATH, when the program, the game's data and the port's levels are
-## found. The launcher names all three on the editor's command line, after -- (--openrac-data,
-## --openrac-levels, --openrac-states); without them the data comes from OPENRAC_DATA and the rest
-## from the checkout the project sits in (assets/levels/rac1/<version>/level_NN).
+## Runs the port's states program for the level whose moby_states.json is PATH, when the program,
+## the game's data and the port's levels are found (docs/ADDONS.md, Moby scenes).
 static func run_states(path: String) -> void:
 	var folder: String = ProjectSettings.globalize_path(path.get_base_dir())
 	var stats: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("level.json")))

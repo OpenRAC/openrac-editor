@@ -1,13 +1,11 @@
 extends SceneTree
-## The Collision dock's logic (addons/openrac_collision) on a real exported level, headless:
+## The Collision dock's logic on a real exported level, headless:
 ##
-##   godot --headless --path PROJECT --script /path/to/editor/test_collision_dock.gd \
-##       -- LEVEL OUT.json
+##   godot --headless --path PROJECT --script /path/to/test_collision_dock.gd -- LEVEL OUT.json
 ##
-## Loads levels/level_LEVEL/level_LEVEL.tscn, picks faces by ray, selects, repaints, deletes,
-## moves and adds faces, checks the stored edits survive a reload, makes collision from a mesh and
-## a class's collision from its model, saves the edited scenes and writes OUT.json: what the
-## packer must find (test_collision_dock.py packs the project and compares). Exits 1 on a failure.
+## Picks, selects, repaints, deletes, moves and adds faces, checks a reload, makes collision from
+## meshes, saves, and writes OUT.json for test_collision_dock.py to pack and compare. Exits 1 on a
+## failure.
 
 ## Failed checks, printed at the end.
 var failures: PackedStringArray = PackedStringArray()

@@ -5,17 +5,7 @@ says and telling voices apart.
 It reads one JSON request a line on its standard input and answers each with one JSON line on its
 standard output, so the model stays loaded between lines:
 
-    {"id": 1, "op": "load", "backend": "chatterbox", "repo": "...", "device": "cuda"}
-    {"id": 2, "op": "speak", "text": "...", "language": "en", "reference": "ref.wav",
-     "reference_text": "...", "out": "take.wav", "rate": 22050, "seed": 7, "loudness": 0.12}
-    {"id": 3, "op": "transcribe", "files": ["a.wav"], "language": null}
-    {"id": 4, "op": "embed", "files": ["a.wav"]}
-    {"id": 5, "op": "quit"}
-
-An answer is {"id": n, "ok": true, ...} or {"id": n, "ok": false, "error": "..."}; long requests
-also send {"id": n, "event": "progress", "done": k, "total": t} lines first. What the libraries
-print goes to standard error, so it cannot break the answers. Only the standard library is
-imported before a request needs more, so `hello` works in any Python.
+More in docs/TOOLS.md, voices/worker.py.
 """
 
 from __future__ import annotations

@@ -2,18 +2,7 @@
 
 Everything lives in one folder the player can delete, `voices` in the launcher's data folder:
 
-    voices/
-      uv/                  uv, when the computer has none (fetched once)
-      python/              the Python builds uv fetched for the environments
-      envs/<model>/        one environment a model: its packages and openrac-env.json
-      envs/listen/         the one that listens to the disc's speech (words and voices)
-      models/              the models' weights (Hugging Face's cache)
-      <game>-<version>/    a disc's speech, characters and the lines made (workspace.py)
-
-A model gets an environment of its own because the models pin different versions of the same
-packages (Chatterbox needs torch 2.6, VoxCPM a newer one). uv makes them: it fetches the Python a
-model needs, picks the PyTorch build for the graphics card (--torch-backend), and keeps one copy
-of a package that several environments share.
+More in docs/TOOLS.md, voices/envs.py.
 """
 
 from __future__ import annotations

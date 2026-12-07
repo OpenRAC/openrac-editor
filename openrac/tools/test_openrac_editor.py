@@ -339,10 +339,8 @@ class CheckAndPlay(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("OPENRAC_RAC1_PAL_DISC"), "set OPENRAC_RAC1_PAL_DISC")
     def test_check_and_play_take_the_other_european_and_the_japanese_disc(self):
-        # No Europe v1.00 or Japan disc here: the Europe v2.00 one stands in, read as each of them.
-        # Their table of contents and level headers have its layout (extractor/disc.py), and the
-        # packer reads only sectors through them, so what is left to check is that every file,
-        # the pack's note and the game started are that version's.
+        # No Europe v1.00 or Japan disc here: the v2.00 one stands in (same layout), so this checks
+        # that each file, the pack's note and the game started are that version's.
         import argparse
         import re
         import subprocess

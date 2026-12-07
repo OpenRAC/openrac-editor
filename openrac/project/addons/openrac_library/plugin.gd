@@ -1,18 +1,8 @@
 @tool
 extends EditorPlugin
-## The OpenRAC assets plugin: the Assets dock (dock.gd) and placing what it gives. Editor tooling
-## only. library.gd finds the assets and brings them into the project; this file puts them where
-## the packer reads them:
-## - a class this level has goes under Game/Mobys, Game/Ties or Game/Shrubs, as the game's own;
-## - anything else goes under Game/StaticAssets as static scenery (openrac/tools/static_assets.py),
-##   with the class scale its own scene gives it and collision on for mobys and ties.
-## Godot's own drop (from the dock into the 3D view or the Scene dock) may put the node anywhere:
-## it is moved to its group right after, keeping where it was dropped.
-## behaviour_inspector.gd adds the Behaviour section to a moby's Inspector, foreign_inspector.gd the
-## Imported class section to a moby that came with its own logic from another level. play.gd puts
-## Play level on the toolbar.
-## voices_dock.gd is the Voices dock: the characters' lines spoken again by AI voice models.
-## draw_distance.gd draws ties and shrubs only as far as the game does in the editor's light mode.
+## The OpenRAC assets plugin: the Assets dock (dock.gd) and placing what it gives. library.gd finds
+## the assets; this file puts each where the packer reads it. Godot's own drop may put the node
+## anywhere: it is moved to its group right after. Details and the other parts: docs/ADDONS.md.
 
 ## The docks and Inspector sections the plugin adds.
 var dock: Dock
@@ -506,10 +496,8 @@ static func add_look(moby: Node, look: Node3D) -> void:
 	look.owner = moby
 
 
-## A moby of another level (add_foreign) drawn with its skeleton and animations: its placed model is
-## a still copy (imported, so without a skin: importing a skinned model can bring the editor down),
-## so a "ForeignLook" child read from the full model, not imported and not saved, takes its place,
-## posed at the start of its first animation as the level's own mobys are.
+## A moby of another level drawn with its skeleton and animations: its placed model is a still
+## copy (a skinned import can crash the editor), so an unsaved "ForeignLook" child takes its place.
 func show_foreign_look(moby: Node) -> void:
 	if moby.has_node("ForeignLook"):
 		return

@@ -68,9 +68,8 @@ private:
 	int hero_sequence = 0;
 	TypedArray<Dictionary> variants;
 
-	// The editor's view of the held hero: the level's hero marker stands in its rest pose, so a
-	// copy of it plays the held hero's sequence in its place (not saved), the marker hidden
-	// meanwhile.
+	// The editor's view of the held hero: a copy of the hero marker plays the held hero's sequence
+	// in its place (not saved) while the marker is hidden.
 	Node3D *hero_preview = nullptr;
 	ObjectID hero_marker;
 	uint64_t hero_marker_looked = 0;
@@ -170,15 +169,12 @@ public:
 	// cutscene, else its first). Null when there is none.
 	AnimationPlayer *get_timeline() const;
 	Ref<Animation> get_timeline_animation() const;
-	// The .cutscene as a Dictionary (docs/CUTSCENE_FORMAT.md), and written beside the level's
-	// scene, in cutscenes/. `r_problems` gets what could not be exported, in words.
-	// `r_files` gets the files the .cutscene names that the editor makes (a layer's frames), by
-	// their path beside it.
+	// The .cutscene as a Dictionary (docs/CUTSCENE_FORMAT.md). `r_problems` gets what could not be
+	// exported; `r_files` the files it names that the editor makes, by path.
 	Dictionary to_cutscene(PackedStringArray *r_problems = nullptr, Dictionary *r_files = nullptr) const;
 	Error export_cutscene(String *r_path = nullptr) const;
-	// The other way: a .cutscene's camera, actors, lines, sounds and events as children and
-	// timeline tracks of this cutscene, which must have none yet. Returns what could not be kept,
-	// in words.
+	// The other way: a .cutscene's contents as children and tracks of this empty cutscene. Returns
+	// what could not be kept, in words.
 	PackedStringArray from_cutscene(const Dictionary &p_data);
 	Error import_cutscene(const String &p_path, PackedStringArray *r_problems = nullptr);
 
@@ -226,9 +222,8 @@ public:
 	NodePath get_ride_on() const;
 };
 
-// One character or object of the cutscene: a moby of the level (by its spawn id), a new moby of a
-// class, a figure in the hero's look, or a mesh. Its place is keyed on the timeline; `sequence`
-// and `anim_speed` keys start the game's animations, `visible` keys show and hide it.
+// One character or object of the cutscene: a level moby, a new moby of a class, a hero figure or a
+// mesh. Keys place it and start animations (`sequence`, `anim_speed`); `visible` shows or hides it.
 class CutsceneActor : public Node3D {
 	GDCLASS(CutsceneActor, Node3D);
 
@@ -319,9 +314,8 @@ public:
 	int get_blend() const;
 	Callable get_take_selected_action();
 	Callable get_use_known_rig_action();
-	// The actor's rig (docs/CUTSCENE_FORMAT.md, `face.rig`): its jaw, eyelids, head, moods and
-	// gaits. Take Selected Moby fills it from the rigs the editor knows (cutscene_rigs.h, and a
-	// project's res://cutscene_rigs.json) when it is empty.
+	// The actor's rig (docs/CUTSCENE_FORMAT.md, `face.rig`). Take Selected Moby fills an empty one
+	// from the known rigs (cutscene_rigs.h, res://cutscene_rigs.json).
 	void set_rig(const Dictionary &p_rig);
 	Dictionary get_rig() const;
 	void set_blink(bool p_blink);
@@ -336,12 +330,8 @@ public:
 	String get_pose_file() const;
 	void set_pose_joints(int p_joints);
 	int get_pose_joints() const;
-	// Bakes `p_source` (an animation of the Skeleton3D `p_skeleton`) into the actor's pose file,
-	// one frame per 30 Hz frame from 0 to its end at `p_start` seconds. With an empty `p_map` the
-	// skeleton's joint_NNN bones are the joints and give their turn, place and scale as they are;
-	// else the map's bones turn the joints of `p_target` (the actor's model if null) from their
-	// rest, as a layer's retarget does. Writes cutscenes/poses/<cutscene>_<actor>.bin beside the
-	// level scene and returns what it could not do (empty when all went well).
+	// Bakes `p_source` into the actor's pose file (cutscenes/poses/<cutscene>_<actor>.bin), a frame
+	// per 30 Hz tick from `p_start`. Returns what it could not do; docs/CUTSCENE_FORMAT.md, Pose.
 	String bake_pose(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map, double p_start,
 			Node *p_target);
 	void set_pose_source(const String &p_path);
@@ -371,9 +361,8 @@ public:
 	PackedStringArray get_configuration_warnings() const override;
 };
 
-// Where an actor walks (the file's `path`), as a child of the CutsceneActor: the curve's points on
-// the ground, from `start` at `speed` units a second. Its points are drawn and moved in the 3D view
-// as any Path3D's; it stays put when the timeline moves the actor (a top-level node).
+// Where an actor walks (the file's `path`): curve points on the ground, from `start` at `speed`
+// units a second. A top-level node, so it stays put when the actor moves.
 class CutscenePath : public Path3D {
 	GDCLASS(CutscenePath, Path3D);
 
@@ -445,19 +434,16 @@ public:
 	PackedStringArray get_configuration_warnings() const override;
 };
 
-// Hand-set joint turns over the actor's animation (a child of a CutsceneActor): `joints` is its
-// mask, each listed joint a keyable `joint_<n>` turn (degrees about the joint's own axes, Godot's
-// YXZ order), `weight` a keyable blend from none (0) to all (1). Exported as the file's `layers`,
-// one turn per joint per tick in a .bin beside the .cutscene.
+// Hand-set joint turns over the actor's animation: `joints` is the mask, each a keyable `joint_<n>`
+// turn (degrees, YXZ), `weight` a keyable blend 0 to 1. Exported as the file's `layers`.
 class CutsceneLayer : public Node {
 	GDCLASS(CutsceneLayer, Node);
 
 	PackedInt32Array joints;
 	double weight = 1.0;
 	HashMap<int, Vector3> turns;
-	// Retarget (editor): a scene with a Skeleton3D and an animation (a .glb from Blender, mocap),
-	// its animation's name (empty: the first), which of its bones turns which joint, and when it
-	// starts on the timeline.
+	// Retarget (editor): a scene with a Skeleton3D and an animation, the animation's name (empty:
+	// the first), which bone turns which joint, and when it starts.
 	String retarget_source;
 	String retarget_animation;
 	Dictionary retarget_map;
@@ -482,11 +468,8 @@ public:
 	// them), set as the mask.
 	void use_part(const String &p_part);
 
-	// Bakes `p_source`'s turns of the skeleton's bones onto this layer's joints, a key every 30 Hz
-	// frame from `p_start` (seconds): each bone's turn from its rest, in the joint's own axes.
-	// `p_map` maps a bone's name to a joint (an int) or to {"joint": int, "axes": Basis} when the
-	// bone's axes are not the joint's (the bone's x, y, z as the joint's). The mapped joints join
-	// the mask. Returns what it could not do, one line each; empty when it did all.
+	// Bakes `p_source`'s bone turns onto this layer's joints, a key a 30 Hz frame from `p_start`.
+	// `p_map`: bone name -> joint, or {"joint", "axes"}. Returns what it could not do.
 	String retarget(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map, double p_start);
 	// Copies another layer's joints, weight and keys (moved by `p_offset` seconds) onto this one:
 	// a pose or a move made once, played by another actor of the same skeleton.

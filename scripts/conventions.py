@@ -196,7 +196,7 @@ def gd_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
         if not m or WAIVER in text:
             continue
         what, name = m.groups()
-        # Godot documents its own callbacks (_ready, _process, _notification...); a test's name says it.
+        # Godot documents its own callbacks (_ready, _notification...); a test says it in its name.
         if not name.startswith(("_", "test_")) and not has_doc(lines, number):
             found.append(f"{path}:{number}: {what} {name} has no ## comment above it")
         if what == "func":

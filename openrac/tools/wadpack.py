@@ -5,16 +5,7 @@ beyond a stream that decodes, measured on every level's gameplay file of the
 PAL disc (1,299 blocks; the NTSC-U disc's gameplay copies open the same way,
 and all 19 of each disc round-trip within 91% of their room):
 
-- the stream is read in 0x2000-byte blocks, refilled by DMA: no packet
-  crosses a block's end, and every block ends with a skip packet (a
-  zero-distance long match) and at least 8 unused bytes after it;
-- a literal run never follows a literal run (retail traps on it): one to
-  three literals ride in the low bits of the match before them, and where
-  there is no match before them, in a match that copies nothing.
-
-The match search is greedy with a short hash chain: within a few percent of
-the retail compressor, which is what matters for a file that has to be read
-into the room the game has for it.
+More in docs/TOOLS.md, wadpack.py.
 """
 
 from __future__ import annotations
@@ -122,9 +113,8 @@ class _Writer:
 
     def literals(self, data: bytes) -> None:
         """DATA as literal packets."""
-        # The stream opens with an ordinary literal packet, as every retail one does (0x00, 0x06,
-        # 0x0a on the PAL disc's gameplay files): LZO's opening byte, a literal count plus 0x11,
-        # is a match to the port's decoder (port/assets/disc/wad.cpp), with nothing to copy from.
+        # Open with a literal packet, as every retail stream does: LZO's usual opening byte would be
+        # a match to the port's decoder (port/assets/disc/wad.cpp), with nothing to copy from.
         while data:
             if len(data) <= 3 and self.trail is not None and not self.after_literals:
                 self.fit(len(data))

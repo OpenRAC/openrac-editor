@@ -332,9 +332,8 @@ Control *EditorGamepad::_area_of(Control *p_control) const {
 	return nullptr;
 }
 
-// Up and down in Properties go row by row, in the order they are listed (a section's header, then
-// what is in it), not by where the nearest box is: a section's box holds its rows, so that would
-// skip them or stop.
+// Up and down in Properties go row by row in list order, not to the nearest box: a section's box
+// holds its rows, so that would skip them or stop.
 bool EditorGamepad::_inspector_step(Control *p_focus, int p_dir) {
 	EditorInspector *inspector = nullptr;
 	for (Node *n = p_focus; n && !inspector; n = n->get_parent()) {
@@ -893,9 +892,8 @@ void EditorGamepad::_pointer_wheel(Window *p_native, MouseButton p_button, float
 	}
 }
 
-// The Steam Deck's two touchpads, as on a laptop: the right one is the mouse (press it to click,
-// hold it pressed to drag), the left one scrolls what is under the pointer (or turns the 3D view)
-// and a press on it is a right click.
+// The Steam Deck's touchpads, as on a laptop: the right one is the mouse (press to click, hold to
+// drag); the left one scrolls (or turns the 3D view), and a press on it is a right click.
 void EditorGamepad::_update_touchpads(Window *p_window) {
 	Window *native = _native_window(p_window);
 	const Size2 size = native->get_size();

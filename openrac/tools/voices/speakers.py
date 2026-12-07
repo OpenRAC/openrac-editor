@@ -8,9 +8,7 @@ voice is then Clank's. A name also reaches the other languages: the same line in
 French copy of an English line (same group, name and place in its clip), so a French voice most of
 whose lines are copies of Clank's is Clank's too.
 
-The grouping is plain Python: a pass that starts a new voice when a line is far from every voice
-so far (longest lines first, as they are the surest), then rounds that move each line to its
-nearest voice, then voices merged when their centres are close.
+More in docs/TOOLS.md, voices/speakers.py.
 """
 
 from __future__ import annotations

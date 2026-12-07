@@ -5,14 +5,7 @@ A clip is one VAG file on the disc, known by the key the game's sound packs repl
 what one person says: a whole clip, or a part of a scene's clip, where the scene's subtitles say
 when each line starts and ends.
 
-- Ratchet & Clank: the extractor's audio catalogue lists the speech (help, vendor, scenes, the
-  levels' scene lines, the credits) with its language; the level headers' scene records give each
-  scene's subtitles, and so its lines and their words (game_scenes.py reads them).
-- Going Commando: its speech is VAG files named by the developers (L9_bang_f: level 9, French).
-  The disc is searched for them, and music and effects are left out by their names; the
-  language comes from the name's ending, else from listening (speakers.py).
-
-Words no subtitle gives are written down later by listening. Standard library only.
+More in docs/TOOLS.md, voices/catalogue.py.
 """
 
 from __future__ import annotations

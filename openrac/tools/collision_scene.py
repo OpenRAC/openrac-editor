@@ -7,41 +7,7 @@ square of the level, and the hero-only walls as one glTF each:
     levels/level_NN/collision/hero_NNN.glb      hero group NNN (walls only the player meets)
     levels/level_NN/collision/collision.json    what was written: each file's name, SHA-1, triangles
 
-    Game/Collision            hidden; metadata rc1_collision = 1 (this layout)
-      Tile_XX_YY              an instance of tile_XX_YY.glb
-    Game/HeroWalls            hidden
-      HeroWall_NNN            an instance of hero_NNN.glb
-
-A tile has one primitive per type byte, with a material named `rc1_surface_XX` (the byte in hex:
-bits 0-4 the surface id, 5-6 the footstep sound class, bit 7 the query exclusion; COLLISION.md),
-coloured as the surface. In Blender the material is the face's type: assign another
-`rc1_surface_XX` material to change it. Positions are game units and axes, exactly the grid the
-game stores (1/16 unit across, 1/64 up), so an untouched tile reads back as the same triangles.
-
-What a modder can do, and what the packer makes of it:
-
-- delete a tile or a hero wall: its triangles are removed;
-- move, turn or scale a tile: its triangles move;
-- edit a tile's or hero wall's glTF (Blender), keeping its name: the triangles differ;
-- add a node under Game/Collision: an instance of any .glb/.gltf, or a MeshInstance3D with a
-  BoxMesh, PlaneMesh or QuadMesh, with `rc1_surface` metadata for its type byte (0x1f, "no special
-  surface", without one; a material named rc1_surface_XX in a glTF wins); under Game/HeroWalls, a
-  new hero group the same way;
-- set `rc1_surface` on a tile node: every face of it takes that type byte;
-- edit faces with the editor plugin (addons/openrac_collision, the Collision dock): it leaves the
-  tiles as they are and keeps its edits as metadata of Game/Collision, saved with the scene:
-
-    rc1_removed       PackedInt32Array, ten per face: its corners x0 y0 z0 x1 y1 z1 x2 y2 z2 in
-                      1/64 game units (the tiles' positions times 64, glTF's winding), its type byte
-    rc1_added         the same form: faces added (a repaint or a move is the face removed and added
-                      again), on the game's grid
-    rc1_hero_removed  ten per face: the hero wall's number (HeroWall_NNN), then the corners
-
-  scene_collision applies them on top of what the nodes hold.
-
-The packer compares the scene's triangles with the disc's (collision.Block): what is gone is
-removed from every cell holding it, what is new goes into every cell it touches, and every other
-cell keeps its bytes (collision.edit). Standard library only.
+More in docs/TOOLS.md, collision_scene.py.
 """
 
 from __future__ import annotations
@@ -548,12 +514,9 @@ def tile_name(key: tuple) -> str:
 # --- The level data: core and index with the new block ---
 
 def core_with(core: bytes, index: bytes, at: int, room: int, block: bytes) -> tuple[bytes, bytes, list[str]]:
-    """The core data and core index with BLOCK as the level's collision. It is written where the
-    disc's was when it fits (the rest of that room zeroed); a larger one goes to the end of the core
-    data (0x40-aligned), its old place zeroed, and the index's collision offset (+0x14) and core size
-    (+0x8C) follow. The
-    loader places what comes after the core from its decompressed size, so a larger core moves that
-    up by as much."""
+    """The core data and index with BLOCK as the level's collision: in the disc's place when it fits,
+    else at the end of the core data (0x40-aligned), with the index's collision offset (+0x14) and core
+    size (+0x8C) updated. The loader places what follows the core from its size, so it moves up too."""
     if len(block) <= room:
         out = bytearray(core)
         out[at:at + room] = block + bytes(room - len(block))
@@ -602,12 +565,8 @@ def level_data_patches(
 def expanded_level_data(data: bytes, core: bytes, index: bytes, original_index: bytes, compress: Callable,
                         force: bool = False) -> bytes | None:
     """Build a virtual level-data container when the compressed core outgrows its slot or force is set.
-
-    Existing sections keep their offsets. A stream that fits the disc's slot stays there (force
-    only mounts the level in virtual sectors, for the expanded RAM): the game reads the whole
-    container into the top of its 32 MiB, so a container that grew by a second core ran into the
-    game's own code (a crash while the HUD loads). One that does not fit is appended on a 0x40
-    boundary and the container's core range is redirected to it. None means the original slot fits.
+    A stream that fits keeps its slot; a larger one goes to the end (0x40-aligned) and the core range
+    points at it. None means the original slot fits. Why: docs/TOOLS.md, collision_scene.py.
     """
     index_at, index_size = struct.unpack_from("<ii", data, 2 * 8)
     core_at, core_size = struct.unpack_from("<ii", data, 10 * 8)

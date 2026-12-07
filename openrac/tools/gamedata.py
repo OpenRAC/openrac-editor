@@ -5,66 +5,7 @@ RAC1 moby behaviour is native code (the decompilation's C), but the gameplay fil
 placed object starts with. The sections read and written here (header words of the decompressed
 gameplay file; docs/engine/formats/LEVEL.md section 8):
 
-    +0x04  light sets       count, pad[3]; 0x40 records {f32 colour A[4], direction A[4],
-                            colour B[4], direction B[4]}: two directional lights each, the
-                            level's moby light bank (the loader takes 12 at most)
-    +0x80  light zones      count, pad[3]; count {f32 x, y, z, radius squared} circles, then
-                            count 0x80 records {f32 matrix[4][4] (world to the zone's unit box),
-                            u8 colour A[4], colour B[4], s32 set A, set B, flags (1: on), 0x2C
-                            bytes}: where the hero takes his light from (HeroEnvLighting)
-    +0x00  level settings   0x50 bytes: background and fog colours (three s32 each), fog near
-                            and far distance and intensity, death height, ship position and
-                            rotation about Z (f32), ship path, ship camera cuboids (s32), pad[2]
-    +0x08  cameras          count, pad[3]; 0x20 records {s32 class, f32 position[3],
-                            f32 rotation[3], s32 pvar}
-    +0x0C  sound instances  count, pad[3]; 0x90 records {s16 class, s16 m-class, u32 a run-time
-                            pointer (0 on the disc), s32 pvar, f32 range, then a shape body}
-    +0x60..+0x6C  cuboids, spheres, cylinders, pills: count, pad[3]; 0x80-byte shape bodies
-                            {f32 matrix[4][4] (rows: the local axes' images, then the centre;
-                            W 0, 0, 0, 0.01), f32 inverse[3][4] (the 3 x 3 inverse, W 0),
-                            f32 euler[3] (R = Rz * Ry * Rx), u32 0}
-    +0x70  paths            count, data offset, data size, pad; count s32 offsets into the data;
-                            data at a multiple of 16: per path {s32 count, pad[3]} and count
-                            {f32 x, y, z, w} points
-    +0x74  grind paths      the same, with count 0x20 records {f32 bounding sphere[4], s32 flag,
-                            pad[3]} before the offsets
-    +0x48  moby groups, +0x4C..+0x5C the pvars (gameplay.py)
-
-Pvars are the per-instance class variables: one block per moby, camera or sound that has one
-(pvar index), each a multiple of 16 bytes. Three lists make words of a block special: the moby
-links (+0x50, the word is a moby's place in the table, which the loader makes a run-time moby
-index), the pointer fixups (+0x5C, an offset in the block the loader makes an address) and the
-shared-data records (+0x4C, the field gets an address in the shared blob). The layouts the
-decompilation knows (games/rac1/decomp/include/pvars/moby_pvars.h, `struct update<class>`, adapted there from
-Wrench, GPL-3.0-or-later; the camera header from port/assets/world/cameras.h, after ReRAC, ISC)
-give fields names and types; the rest of a block is shown as its 32-bit words.
-
-The formats follow the port's readers (port/assets/world/gameplay.h, cameras.h and
-port/assets/disc/volumes.h, adapted from ReRAC, https://github.com/re-rac/rerac, ISC License,
-Copyright (c) 2026 ReRAC contributors) and Wrench's documentation of the RAC1 gameplay file;
-the record layouts were measured on all 19 PAL levels (editor/README.md, "Gameplay data").
-
-The scene side (godot.py calls `moby_metadata` and `write_scene`; pack.py calls `pack_level`):
-
-    Game/LevelSettings            metadata: the settings; child Ship, the ship's place
-    Game/LightSets                metadata rc1_set_<n>: each light set's 16 floats
-    Game/LightZones/LightZone_NNNN gameplay/light_zone.tscn: the zone's unit box through its
-                                  transform; its colours, sets, reach and whether it is on
-    Game/MobyGroups               metadata rc1_group_<n>: each group's members, by node name
-    Game/Cameras/Camera_NNNN      gameplay/camera.tscn: position and rotation; class, pvars
-    Game/Sounds/Sound_NNNN        gameplay/sound.tscn: the shape body's matrix; class, range, pvars
-    Game/Volumes/Cuboids/Cuboid_NNNN (Spheres, Cylinders, Pills): gameplay/<kind>.tscn, the unit
-                                  shape through the record's matrix, translucent
-    Game/Paths/Path_NNNN          Path3D: the points in its Curve3D, the fourth floats as rc1_w
-    Game/GrindPaths/GrindPath_NNNN Path3D: as paths, with rc1_bounding_sphere and rc1_flag
-
-and on each moby, camera and sound with a pvar block: rc1_pvar (the block's 32-bit words: a
-number with a decimal point or an exponent is a float, any other an integer), rc1_pv_<field>
-(a typed field of a known layout) and rc1_link_<offset> (the moby a link names, by node name).
-
-Packing compares what the scene has with what the extractor wrote, as 32-bit floats: what was
-not edited keeps its bytes, and a scene nobody edited packs to nothing. A missing node or key is
-"not edited". Standard library only.
+More in docs/TOOLS.md, gamedata.py.
 """
 
 from __future__ import annotations
@@ -126,9 +67,8 @@ CAMERA_HEADER = (("w00", 0x00, "f32", 0), ("sphere", 0x08, "s32", 0), ("cuboid",
                  ("cylinder", 0x10, "s32", 0), ("path", 0x14, "s32", 0), ("f18", 0x18, "f32", 0),
                  ("priority", 0x1C, "u8", 0), ("blend", 0x1D, "u8", 0), ("b1e", 0x1E, "u8", 0),
                  ("activation", 0x1F, "u8", 0))
-# Camera classes share CAMERA_HEADER; these additional pvar fields are documented in
-# port/assets/world/cameras.h. Runtime fields stay visible in the scene, but Pack refuses edits to
-# them because the level loader/game owns their values after activation.
+# Camera classes share CAMERA_HEADER; these extra pvar fields are in port/assets/world/cameras.h.
+# Pack refuses edits to runtime fields: the game owns their values once the camera is active.
 CAMERA_LAYOUTS = {
     3: (("rail_path", 0x20, "s32", 0), ("rail_grind_path", 0x24, "s32", 0),
         ("map_path", 0x28, "s32", 0), ("map_grind_path", 0x2C, "s32", 0),

@@ -1,22 +1,12 @@
 """AI voices for the characters, from the command line or for the editor's Voices dock.
 
+    voice_lab.py --data DATA [--game rac1 --version ntsc] COMMAND ...
+    COMMAND: hardware, models, install, read, listen, voices, name, speak, pack, serve
+
 Each command prints its result as one line, `openrac-voices: <json>`, after any progress lines
-(`openrac-voices-progress: <json>`); other lines are for people. `serve` keeps one process for the
-dock: it reads a JSON command a line ({"id": 1, "command": "speak", ...}) and answers each the same
-way, keeping the model loaded between lines.
-
-    python3 openrac/tools/voice_lab.py --data DATA hardware
-    python3 openrac/tools/voice_lab.py --data DATA models --languages en,fr
-    python3 openrac/tools/voice_lab.py --data DATA install chatterbox-multilingual
-    python3 openrac/tools/voice_lab.py --data DATA read DISC.iso
-    python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc listen --languages en
-    python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc voices
-    python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc name --voice en-3 --character Clank
-    python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc speak \
-        --model chatterbox-multilingual --line KEY:0
-    python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc pack
-
-DATA is the launcher's data folder: the work goes in DATA/voices, the pack in DATA/overrides.
+(`openrac-voices-progress: <json>`). `serve` reads one JSON command per line and keeps the model
+loaded. DATA is the launcher's data folder: work goes in DATA/voices, the pack in
+DATA/overrides. More in docs/TOOLS.md.
 """
 
 from __future__ import annotations

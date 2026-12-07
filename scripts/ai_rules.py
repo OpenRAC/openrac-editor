@@ -20,9 +20,8 @@ WAIVER = "ai-rules: allow"
 TYPES = {"feat", "fix", "docs", "chore", "refactor", "test", "build", "ci", "perf", "style", "revert"}
 SUBJECT_RE = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[a-z0-9._/-]+)\))?!?: (?P<summary>\S.*)$")
 
-# Trailer form only (the line starts with the token and a colon), so prose about the rule survives.
-# A person credited by their GitHub noreply address is kept: every other co-author line is an
-# agent trailer.
+# Trailer form only (the line starts with the token and a colon), so prose about the rule stays.
+# A person's GitHub noreply co-author line is kept; every other one is an agent trailer.
 TRAILER_RE = re.compile(
     r"^\s*(?:claude[-_ ]?session\s*:|co[-_ ]?authored[-_ ]?by\s*:"
     r"(?!\s*[\w-]+ <\d+\+[\w-]+@users\.noreply\.github\.com>\s*$))",

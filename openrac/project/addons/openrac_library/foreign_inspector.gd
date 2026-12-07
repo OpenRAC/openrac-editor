@@ -55,10 +55,8 @@ func section(node: Node3D) -> Control:
 	return panel
 
 
-## The switch for a level short of class slots (rc1_foreign_partial): by default the pack refuses a
-## class whose classes do not all fit, and names the levels where they do; switched on, the class
-## comes without the ones it makes that do not fit (shots, effects, parts it adds), which then do
-## not appear.
+## The switch for a level short of class slots (rc1_foreign_partial): off, the pack refuses a class
+## whose classes do not all fit; on, it comes without the ones it makes that do not fit.
 func partial_toggle(node: Node) -> Control:
 	var check := CheckBox.new()
 	check.text = "Leave Out Extras"

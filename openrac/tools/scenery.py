@@ -5,12 +5,7 @@ placements.json and one model per class), not from the game's memory, so an edit
 packed as those files are: `<out>/level_NN/placements.json` with the lists that changed, which
 the port's `--mods` reads in place of the level's own (port/scene/level.cpp).
 
-Packed: ties and shrubs that were moved, turned, scaled (each axis its own), given another class
-of the level or other values, added (a copy, or a class of the level dropped under Game/Ties or
-Game/Shrubs) or deleted. Each is lit again where it stands, as the game lights it at level load
-(lighting.py). Not packed: what the game itself knows of them. The gameplay file's tie and shrub
-tables and the level's collision stay the disc's, so a tie that was moved is drawn in its new
-place and is still walked on in its old one, and a new one is walked through.
+More in docs/TOOLS.md, scenery.py.
 """
 
 from __future__ import annotations

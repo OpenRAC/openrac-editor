@@ -19,9 +19,8 @@ import tempfile
 import games
 import overrides
 
-# A destination's own picture and caption for the flight there (128x128 and 256x32 PNGs in its
-# level's textures, each optional): the game shows them in place of the template planet's. Without
-# a caption PNG, OpenRAC writes the planet's name in the game's font.
+# A destination's own flight picture and caption (128x128 and 256x32 PNGs, each optional) shown in
+# place of the template planet's. With no caption PNG, OpenRAC writes the name in the game's font.
 FLIGHT_PICTURES = ("flight_picture.png", "flight_caption.png")
 
 

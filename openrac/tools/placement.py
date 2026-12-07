@@ -4,17 +4,8 @@ The ground is what the player sees: the level's terrain and its static models (G
 Game/StaticAssets). Each thing (Game/Mobys, Game/Ties, Game/Shrubs) is read with its own model,
 so it is set down by its whole underside, not by the one point under its middle:
 
-- soft things (plants, rocks: shrubs and ties) are lowered until no part of their underside is
-  above the ground, and turned with the slope when the slope would bury one side;
-- hard things (mobys: crates, lamps, people) need level ground under all of their underside and
-  nothing of a wall inside them; where the spot is too steep or in a wall, the nearest good spot
-  within SEARCH units is taken instead, else the thing is listed as a problem.
-
-Things far over the ground (more than LIFT units: on water, hanging, flying) and the classes that
-float by design (HOVER: bolts, Swingshot targets) are left as they are.
-
-`openrac_editor.py place PROJECT [--check]` runs it on a project's level scene; the editor's
-`place_on_ground` tool (MCP) and level generators use place_scene()."""
+More in docs/TOOLS.md, placement.py.
+"""
 
 from __future__ import annotations
 
@@ -704,11 +695,9 @@ def place_scene(
     move: bool = False,
     drawn_only: bool = False,
 ) -> tuple:
-    """Every thing of the scene TEXT (or those whose names match NAMES, fnmatch patterns) set
-    down. MOVE lets a hard thing that cannot stand where it is go to the nearest good spot
-    (for things just placed); without it such a thing is only listed. Returns (new text,
-    report): report is a list of {node, kind, class, done, problem, position}. DRAWN_ONLY: the
-    ground is only what is drawn (level_ground)."""
+    """Sets down every thing of TEXT (or those matching NAMES, fnmatch patterns). MOVE lets a hard thing
+    go to the nearest good spot, else it is only listed. DRAWN_ONLY: the ground is only what is drawn.
+    Returns (new text, report of {node, kind, class, done, problem, position})."""
     import fnmatch
     project = Path(project)
     ground = level_ground(project, text, drawn_only)

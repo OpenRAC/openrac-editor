@@ -1,20 +1,9 @@
 @tool
 extends RefCounted
-## A level's collision as the Collision dock edits it: the faces of Game/Collision's and
-## Game/HeroWalls' nodes with the dock's edits applied, picking, selection helpers and the edits.
-## No UI: the dock and the headless test (editor/test_collision_dock.gd) both use it.
-##
-## Points are game units in the collision layers' space (the Game node's: Z up). The tiles are
-## never changed; the edits live on Game/Collision as metadata, saved with the scene, and the
-## packer applies them (editor/collision_scene.py, layer_edits):
-##
-##   rc1_removed       ten ints per face: its corners in 1/64 game units, glTF's winding, then its
-##                     type byte
-##   rc1_added         the same form, on the game's grid (1/16 across, 1/64 up)
-##   rc1_hero_removed  ten ints per face: the hero wall's number, then its corners
-##
-## A repaint or a move is the face removed and added again; an added face edited again is
-## changed in place, and one that comes back to a removed face cancels both.
+## A level's collision as the Collision dock edits it: the faces of Game/Collision and
+## Game/HeroWalls with the dock's edits applied, picking, selection and the edits. No UI: the dock
+## and the headless test (test_collision_dock.gd) both use it. Points are game units, Z up.
+## The edits are metadata on Game/Collision; their form is in docs/ADDONS.md.
 
 ## The level's Game node, whose space the points are in.
 var game: Node3D

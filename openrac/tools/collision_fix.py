@@ -8,9 +8,8 @@ big triangles, a slope or a cliff many small ones, and the whole stays far under
 collision room. Each triangle keeps the surface type (footstep sound, slippery ground) of the old
 collision under it.
 
-The collision nodes that were that ground's (most of their floor nearer it than any house or tie) are taken out
-of Game/Collision and one node, DrawnGround (collision/drawn_ground.glb), takes their place; walls
-and other nodes (a house, the ties' blocks) stay as they are."""
+More in docs/TOOLS.md, collision_fix.py.
+"""
 
 from __future__ import annotations
 

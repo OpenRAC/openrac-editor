@@ -1,21 +1,9 @@
 @tool
 extends RefCounted
-## The Assets dock's library: the mobys, ties and shrubs of every level project the extractor
-## wrote, for any game and disc (dock.gd shows them, plugin.gd places them). Nothing here is
-## copied until an asset is used: then prepare() brings its model into this project.
-##
-## Where the projects are: a checkout keeps them in assets/levels/<game>/<disc>/level_NN, an
-## installed launcher in <install>/active/<game>/data/levels/<disc>. From this project's folder
-## the library finds the other discs of its game and the other games' folders beside it; the
-## editor's command line (after --) may add folders with --openrac-library DIR, and so may the
-## project setting openrac/library/folders.
-##
-## What an asset does when placed (status()):
-## - FULL: this level has its class, so it is the game's own moby, tie or shrub (the class scene
-##   or model of this level is placed, and pack writes a record);
-## - LOOK: anything else, placed as static scenery under Game/StaticAssets
-##   (openrac/tools/static_assets.py bakes it into the level's terrain at pack, with collision when
-##   rc1_static_collision is on).
+## The Assets dock's library: the mobys, ties and shrubs of every level project the extractor wrote,
+## for any game and disc (dock.gd shows them, plugin.gd places them). Nothing is copied until an
+## asset is used: then prepare() brings its model into this project.
+## Where it looks and what a placed asset becomes: docs/ADDONS.md.
 
 ## The readable asset names of each game (names/<game>.tsv), read once.
 static var names_by_game: Dictionary = {}

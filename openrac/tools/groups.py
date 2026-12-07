@@ -1,19 +1,11 @@
-"""The pvar words that hold a moby group's number, by class (rac1_group_fields.tsv): an imported
-moby gets a group of its own for each, of the copies of that group's mobys (pack.py), as a
-fleet turret's zone or a trooper's alert groups.
+"""The pvar words that hold a moby group's number, by class (rac1_group_fields.tsv). An imported
+moby gets its own group for each, made of the copied mobys (pack.py), such as a turret's zone.
 
     groups.py write GEN LIBRARIES [DECOMP]
-                                       the table again, from the port's generated C of a build
-                                       (port/build/<preset>/games/rac1-ntsc/gen) and the version's
-                                       libraries.tsv (its "The update of class N" hooks); with
-                                       rac1-decomp's checkout (OpenRAC's games/rac1/decomp) also
-                                       the updates no hook names (spawns.roles)
 
-The game keeps no list of them, so they are read from its code: each place that takes a group
-from the group table (its members walked as moby indices) is followed back, through locals and
-through the parameters its callers pass, to a word of a moby's pvars. Each such word's place in
-the pvars is worked out by the C compiler (clang), from the code's own types. A class gets the
-words read anywhere in its update and the functions it calls. Standard library and clang.
+Writes the table again from a build's generated C (port/build/<preset>/games/rac1-ntsc/gen) and
+the version's libraries.tsv. With DECOMP (OpenRAC's games/rac1/decomp) it also reads updates no
+hook names. More in docs/TOOLS.md.
 """
 
 from __future__ import annotations

@@ -2,24 +2,12 @@
 # Copyright (c) 2026 the OpenRAC contributors
 """Terrain tools: work on a level's terrain mesh (terrain.glb), not only a height map.
 
-    python3 terrain_tools.py info  TERRAIN [--near X Y R]
-    python3 terrain_tools.py bake-light TERRAIN [--sun AZ EL] [--region X0 Y0 X1 Y1] [--ao 24]
-                             [--bounce 1] [--sun-samples 8 --sun-soft 1.5]
-    python3 terrain_tools.py uv    TERRAIN --tile 3 [brush]
-    python3 terrain_tools.py paint TERRAIN --texture textures/terrain_0003.png [brush] [filters]
-    python3 terrain_tools.py sculpt TERRAIN --mode raise|lower|smooth|roughen|flatten --strength S [brush]
-    python3 terrain_tools.py rock-add TERRAIN --at X Y Z --radius R --height H [--undercut U --bulge B ...]
-    python3 terrain_tools.py build TERRAIN [--step 2] [--budget N] [--collision OUT.glb]
-    python3 terrain_tools.py undo  TERRAIN
+    terrain_tools.py info | bake-light | uv | paint | sculpt | rock-add | build | undo TERRAIN ...
 
-A brush is --at X Y Z --radius R (a sphere; without it, the whole terrain). Coordinates are the
-game's: x and y across, z up. Each change first copies TERRAIN to .terrain-backups/ next to it
-(undo takes the newest back). Vertex colours run from 0 to 2 (1 is normal light), as the game's.
-
-A rock recipe (terrain-rocks.json next to TERRAIN) lists rock shapes; build turns them into a
-closed mesh with overhangs (naive surface nets over a density field) and puts it in TERRAIN as the
-node "Rocks", textured by slope (grass on top, rock on the walls), UV-mapped and ready for a light
-bake.
+A brush is --at X Y Z --radius R (no brush: the whole terrain). Coordinates are the game's:
+x and y across, z up. Each change first copies TERRAIN to .terrain-backups/ (undo takes the
+newest back). Vertex colours run from 0 to 2; 1 is normal light.
+Each command's options: terrain_tools.py COMMAND --help. More in docs/TOOLS.md.
 """
 
 from __future__ import annotations

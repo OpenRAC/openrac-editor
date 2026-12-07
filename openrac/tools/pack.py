@@ -3,38 +3,7 @@
     python3 openrac/tools/openrac_editor.py pack baserom/SCES_509.16.iso assets/levels/rac1/pal assets/packed/rac1/pal
     python3 openrac/tools/openrac_editor.py pack baserom/SCUS_971.99.iso assets/levels/rac1/ntsc assets/packed/rac1/ntsc
 
-For each level whose scene differs from the disc, writes that level's
-gameplay file (the placements) as the game stores it, and a list of the disc
-sectors each file replaces. Either disc: each level header holds a gameplay
-copy per video mode. Both native ports select the 60 Hz copy on their own disc
-(disc.Version.gameplay), so that copy is the one read and replaced:
-
-    <out>/level_NN/gameplay_<version>.wad   the level's gameplay file, compressed
-    <out>/patches.tsv                 first sector, sector count, file: one line per file
-    <out>/changes.txt                 what was changed, in words
-    <out>/packed.json                 the disc it was packed from (overrides.py stacks it for that disc only)
-    <out>/level_NN/cutscenes/         the level's cutscenes, as OpenRAC Editor wrote them beside its
-                                      scene, for the game's map player (pack_cutscenes)
-
-The disc image is never written. The native port reads `patches.tsv` (its
-`--mods` option) and serves those sectors from the files instead of the disc.
-
-What it packs, for now: mobys that were moved, turned, scaled, given another
-class or other values (the `rc1_*` metadata), added (a copy made in Godot, or
-a class scene of the level dropped in) or deleted; the level's collision
-(collision_scene.py) and its moby classes' collision, edited in the class
-scenes (moby_collision_scene.py: a class's edit is every moby of that class
-in that level), both into the level data's core. Ties and shrubs are packed
-for the native port, as the files it draws them from (scenery.py:
-<out>/level_NN/placements.json). The gameplay data (pvars, links, groups, volumes,
-paths, cameras, sounds, level settings) is gamedata.py's, called from pack_level. Terrain
-is a later step, as are classes the level does not have.
-
-A moby the scene has as the extractor wrote it keeps its bytes on the disc,
-so a scene nobody edited packs to nothing, and a level whose mobys were only
-edited differs from the disc's in those records alone. Adding and deleting
-write the table again, and with it what names mobys by their place in it
-(gameplay.py).
+More in docs/TOOLS.md, pack.py.
 """
 
 from __future__ import annotations
@@ -298,12 +267,9 @@ def made_by_mod(node: dict) -> dict:
 
 def apply(node: dict, record: dict, original: dict | None, whole: bool, problems: list[str],
           usual_values: dict = USUAL) -> list[str]:
-    """Writes a scene node's placement, class and values into RECORD (a moby's fields). ORIGINAL is
-    the moby the node was extracted from, when RECORD is still that moby's: what the scene has
-    as the extractor wrote it is then left alone. WHOLE says the node lists every value that is
-    not the usual one (a node the extractor wrote, or Godot's copy of one), so a value it does
-    not list is the usual one (USUAL_VALUES: the game's record's, Ratchet & Clank's by default).
-    Returns what changed, in words."""
+    """Writes a node's placement, class and values into RECORD. ORIGINAL is the moby it came from
+    (what the scene still has as extracted is then left alone). WHOLE says the node lists every
+    unusual value, so a missing one is the usual one (USUAL_VALUES). Returns what changed, in words."""
     edits = []
     if original is None or not same(node["transform"], scene_transform(original["matrix"])):
         (x, y, z), (rx, ry, rz), scale = placement(node["transform"])
@@ -376,21 +342,9 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
                core_donors: dict | None = None,
                made_here: set | None = None) -> tuple[bytes, list[str], list[str]]:
     """The gameplay file with the scene's edits, what changed, and what could not be packed.
-
-    A moby the scene has once keeps its place in the table. A node with the index of another
-    (Godot's copy of a moby) or with none (a class scene dropped into the level) is a new moby,
-    after the table's own: it takes after the moby it copies, or the level's first moby of its
-    class, with a spawn number of its own and a copy of that moby's pvar block (and of the
-    fixups, links and shared records that name it), and joins its group. A moby with no node
-    left is deleted: the table closes up, and the groups and the pvars' moby links, which name
-    mobys by their place in the table, follow. A moby of a class FOREIGN has (class -> its
-    foreign_classes.Donor, a moby of it in its own level) takes after that moby, in no group.
-    NODE_NAMES, when given, gets each packed moby's node name, in the table's order; SPAWN_IDS each
-    packed moby's spawn id, by its node's name.
-    FOREIGN_PLACED, when given, gets each moby of a class FOREIGN has: (its record, its Donor).
-    CORE_DONORS (class -> Donor) are mobys in other levels of classes this level loads but never
-    places: a new moby of one takes its pvars, and runs as this level's own class. MADE_HERE names
-    the nodes the game's map player makes instead (a simple move, no moby to copy): no record."""
+    New, deleted and imported mobys: docs/TOOLS.md, pack.py. NODE_NAMES, SPAWN_IDS, FOREIGN_PLACED
+    collect each packed moby's node name, spawn id and Donor; CORE_DONORS lend pvars for loaded but
+    unplaced classes; MADE_HERE names nodes the map player makes instead (no record)."""
     originals = moby_instances(gameplay)
     raw = gp.records(gameplay)
     nodes = scene_mobys(scene)
@@ -660,9 +614,8 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
         moby, = struct.unpack_from("<i", data, at)
         if 0 <= moby < len(originals):
             struct.pack_into("<i", data, at, place.get(moby, -1))
-    # Every level has the 112 groups the game loads (load_level_gameplay clears 0x1C0 bytes of
-    # pointers), many empty: a new group takes an empty one past the last the level uses, from the
-    # top, and a group with none of its mobys here is one empty group they all share.
+    # Every level has the 112 groups the game loads, many empty. A new group takes an empty one past
+    # the last used; a group with none of its mobys here shares one empty group.
     free: list[int] = []
     empty_group: list[int] = []
     started: list[bool] = []
@@ -741,11 +694,9 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
 def pack_collision(disc: WadDisc, info: dict, scene: Path, text: str, out: Path, patches: list[str],
                    virtual: list[str], headers: dict[int, bytearray], next_virtual: list[int]
                    ) -> tuple[list[str], list[str], bool]:
-    """The level's collision and its moby classes' collision as the scene and the class scenes
-    have them: when they differ from the disc's, the level data's sectors that change (the core
-    data stream, and the core index when a block moved or the core grew) go to
-    OUT/level_NN/{core,index}_<version>.bin with their lines in PATCHES. Returns (changes, problems,
-    whether files were written)."""
+    """The level's and its moby classes' collision as the scenes have them. When they differ from the
+    disc's, the changed sectors go to OUT/level_NN/{core,index}_<version>.bin with their lines in
+    PATCHES. Returns (changes, problems, whether files were written)."""
     import collision_scene
     import moby_collision_scene
     level_dir, project = scene.parent, scene.parents[2]
@@ -822,12 +773,9 @@ CUTSCENE_MAX_SOUND_BYTES = 64 << 20    # the voices and music it loads, all lang
 
 def check_cutscene(doc: dict, source: Path, level_id: int | None = None, spawn_ids: set | None = None,
                    classes: set | None = None) -> tuple[list[str], list[str]]:
-    """What is wrong with a .cutscene before it is packed: (errors, warnings) in words. An error
-    leaves it out (it names another level, it is too long, it spawns a class the level does not
-    load, it asks for more than the port has); a warning is something the player skips (a file not
-    there, a moby not in the level, an actor that is not one). SOURCE is the folder its files are
-    named from; SPAWN_IDS the level's mobys (None: not checked); CLASSES a set of the level's moby
-    classes, or a function that gives it (called only when a cutscene spawns one)."""
+    """What is wrong with a .cutscene before it is packed: (errors, warnings). An error leaves it out;
+    a warning is a part the player skips. SOURCE is its files' folder; SPAWN_IDS the level's mobys
+    (None: not checked); CLASSES the level's classes, or a function that gives them."""
     errors, warnings = [], []
 
     def items(value: object) -> list:
@@ -1001,12 +949,9 @@ def terrain_notes(terrain: Path, spheres: list[tuple]) -> list[str]:
 
 def pack_cutscenes(scene_dir: Path, out_dir: Path, level_id: int | None = None, spawn_ids: set | None = None,
                    classes: set | None = None) -> tuple[list[str], list[str], list[str]]:
-    """Copies the level's cutscenes (OpenRAC Editor writes them to <scene folder>/cutscenes/ on
-    save) with the files beside them (voices, music, meshes, layers' frames) to
-    <out>/level_NN/cutscenes/, where the game's map player reads them. Each is checked first
-    (check_cutscene). Returns (changes, problems, notes) in words: a .cutscene that is not one, or
-    has an error, is a problem (the pack is refused until it is fixed); a warning is a note (the
-    player skips that part, the rest plays)."""
+    """Copies the level's cutscenes and the files beside them to <out>/level_NN/cutscenes/, where the
+    map player reads them, checking each first (check_cutscene). Returns (changes, problems, notes):
+    a broken file or an error refuses the pack; a warning is a note (that part is skipped)."""
     source = scene_dir / "cutscenes"
     target = out_dir / "cutscenes"
     if target.is_dir():
@@ -1041,10 +986,8 @@ def pack_cutscenes(scene_dir: Path, out_dir: Path, level_id: int | None = None, 
     return changes, problems, notes
 
 
-# Each level pack() found untouched, by the files it reads (unchanged_key): a level whose files are
-# all as they were then is not read again (a folder of 19 levels takes seconds, not half a minute).
-# Only a level that packed to nothing is kept here: one with any change, refusal or note is always
-# packed again.
+# Levels pack() found untouched, by the files it reads (unchanged_key): they are not read again.
+# Only a level that packed to nothing is kept; any change, refusal or note packs it again.
 UNCHANGED = Path(".openrac") / "unchanged.json"
 # Folders that never change what packs: the editor's import cache, these notes, backups.
 NOT_READ = {".godot", ".openrac", ".openrac-backups", "__pycache__"}
@@ -1203,9 +1146,8 @@ def pack(disc: WadDisc, survey: dict, project: Path, out: Path,
         wanted, foreign_problems = foreign_classes.wanted(text)
         donors, blobs, sources = {}, {}, {}
         owner: dict[int, int] = {}     # each imported class: the placed class it came with
-        # A class whose every imported moby has a simple move (rc1_behaviour) comes for its look and
-        # animations only: the game's map player makes those mobys and moves them, its code never
-        # runs, so it needs no moby of it in its level to copy (behaviours.py).
+        # A class whose imported mobys all have a simple move (rc1_behaviour) comes only for its
+        # look: the map player moves them, so no moby of it is needed (behaviours.py).
         foreign_nodes = [n for n in scene_mobys(text) if n["meta"].get("foreign_level") is not None]
         acting = {c for c in wanted if all("behaviour" in n["meta"] for n in foreign_nodes if n["class_id"] == c)}
         looks: dict[int, int] = {}     # those classes, and their levels
@@ -1287,12 +1229,8 @@ def pack(disc: WadDisc, survey: dict, project: Path, out: Path,
                         spawned.add(cid)
                     except ValueError:
                         pass
-        # The level has 224 class slots; what its own classes leave is all the imports get (and
-        # the port takes 48 at most). A
-        # placed class whose classes (it, its links' and what it makes) do not all fit is not
-        # imported, unless the scene lets it come without what does not fit (rc1_foreign_partial):
-        # then its own and its links' must fit, and what it makes fills what is left, nearest
-        # first; a class left out is not made (the game's path for a class with no slot).
+        # 224 class slots (imports: 48 at most). An import whose classes do not all fit is left out,
+        # unless rc1_foreign_partial lets what it makes fill the rest, nearest first.
         room = foreign_classes.room(len(own)) if blobs else 0
         taken: set[int] = set()
         for class_id in list(looks):

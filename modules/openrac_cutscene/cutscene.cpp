@@ -54,9 +54,8 @@ struct CameraEye {
 
 using cutscene_math::ticks;
 
-// Subtitles the game's font cannot write (the HUD's is ASCII without & * = [ ] { } ~: Japanese, a
-// French, German, Spanish or Italian accent) go into the file as pictures the player draws: 1 bit a
-// pixel, two pixels to one of the game's 512 x 448 picture.
+// Subtitles the game's ASCII font cannot write (Japanese, accents) go in the file as pictures the
+// player draws: 1 bit a pixel, two pixels to one of the game's 512 x 448 picture.
 constexpr int SUBTITLE_FONT_SIZE = 26;
 constexpr int SUBTITLE_MAX_WIDTH = 880; // 440 of the game's pixels
 constexpr int SUBTITLE_MAX_ROWS = 3;
@@ -77,9 +76,8 @@ bool needs_picture(const String &p_language, const String &p_text) {
 	return false;
 }
 
-// A font with the letters of a language the game's font lacks: the system's (Noto CJK, Yu Gothic,
-// Hiragino, ...), found once and let go with the module (cutscene_free_font), before the text
-// server.
+// A system font with the letters the game's font lacks (Noto CJK, Yu Gothic, Hiragino...), found
+// once and freed with the module (cutscene_free_font), before the text server.
 Ref<SystemFont> g_subtitle_font;
 
 Ref<SystemFont> subtitle_font() {
@@ -99,9 +97,8 @@ Ref<SystemFont> subtitle_font() {
 	return g_subtitle_font;
 }
 
-// `p_text` drawn as a subtitle picture: { width, height, pixel, bits } (rows of bits, the first
-// pixel in each byte's top bit, base64). Broken into up to three rows at spaces, or anywhere in a
-// language without them. Empty, with `r_problem` set, when no font has its letters.
+// `p_text` as a subtitle picture: { width, height, pixel, bits } (rows of bits, base64), up to
+// three rows. Empty, with `r_problem` set, when no font has its letters.
 Dictionary subtitle_picture(const String &p_text, String &r_problem) {
 	const Ref<SystemFont> font = subtitle_font();
 	for (int i = 0; i < p_text.length(); i++) {
@@ -655,9 +652,8 @@ Ref<Animation> Cutscene::get_timeline_animation() const {
 	return Ref<Animation>();
 }
 
-// A level moby the camera sees whose showing depends on what the player did before (rc1/moby.gd
-// may_change), and which no hide, show or kill event names: the game may show it or not, so the
-// author is told to decide.
+// A level moby the camera sees whose showing depends on the player's past (rc1/moby.gd may_change)
+// and that no event names: the game may show it or not, so the author is told to decide.
 void Cutscene::scene_moby_problems(const Vector<View> &p_views, const Array &p_events,
 		PackedStringArray &r_problems) const {
 	const Node *root = get_owner() != nullptr ? get_owner() : get_parent();
@@ -1386,9 +1382,8 @@ Error Cutscene::export_cutscene(String *r_path) const {
 
 namespace {
 
-// The same turn as `p_degrees` (Euler YXZ, as Basis::get_euler gives it) written nearest to
-// `p_before`: whole turns added, or the other way of writing it, so keys in a row interpolate the
-// short way (179 then -179 is two degrees, not a turn back through 0).
+// `p_degrees` (Euler YXZ) written nearest to `p_before`, so keys in a row interpolate the short way
+// (179 then -179 is two degrees, not a turn back through 0).
 Vector3 euler_near(const Vector3 &p_degrees, const Vector3 &p_before) {
 	const auto wrap = [](real_t p_a, real_t p_to) { return p_a + Math::round((p_to - p_a) / 360.0) * 360.0; };
 	Vector3 best = p_degrees;
@@ -2023,10 +2018,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		if (smooth && cuts.is_empty()) {
 			anim->track_set_interpolation_type(pos_track, Animation::INTERPOLATION_CUBIC);
 		} else if (smooth) {
-			// Godot's cubic curve runs through a cut's two keys a tick apart and flies far off, so
-			// with cuts the smooth stretches are drawn as the player draws them (a Catmull-Rom
-			// curve, not across a cut) with a key every tenth of a second, joined by straight
-			// lines.
+			// Godot's cubic curve flies off through a cut's keys a tick apart, so with cuts
+			// it is drawn as the player does (Catmull-Rom), a key every tenth of a second.
 			eyes.sort();
 			for (int i = 0; i + 1 < eyes.size(); i++) {
 				const CameraEye &a = eyes[i], &b = eyes[i + 1];

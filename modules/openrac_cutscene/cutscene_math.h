@@ -33,9 +33,8 @@ inline Vector<int> sorted_unique(Vector<int> p_values) {
 	return out;
 }
 
-// A camera's turn as the format has it, [roll, pitch, yaw] in the game's axes (z up): yaw 0 looks
-// along +x, a pitch above 0 looks down, the roll turns the picture about the forward direction
-// (the player's make_camera turns left towards up by it).
+// A camera's turn as [roll, pitch, yaw] in the game's axes (z up): yaw 0 looks along +x, pitch
+// above 0 looks down, roll turns the picture about the forward direction.
 inline Vector3 camera_rotation(const Vector3 &p_forward, const Vector3 &p_up) {
 	const Vector3 f = p_forward.normalized();
 	const double yaw = Math::atan2(double(f.y), double(f.x));
@@ -48,9 +47,8 @@ inline Vector3 camera_rotation(const Vector3 &p_forward, const Vector3 &p_up) {
 	return Vector3(roll, pitch, yaw);
 }
 
-// A subtitle as the player shows it in the game's font: rows of up to `p_width` letters, broken at
-// spaces (a longer word where it must), at most `p_rows`, the last ending in "..." when words were
-// left out (the player's wrap() in timeline.hpp).
+// A subtitle as the player shows it: rows of up to `p_width` letters broken at spaces, at most
+// `p_rows`, the last ending in "..." when words were left out (timeline.hpp's wrap()).
 inline Vector<String> wrap_subtitle(const String &p_text, int p_width = 40, int p_rows = 3) {
 	Vector<String> out;
 	bool cut = false;
@@ -111,10 +109,8 @@ inline int class_from_scene(const String &p_path) {
 	return number.is_valid_int() ? number.to_int() : -1;
 }
 
-// How open a speaker's mouth is, from a voice line's WAV: a byte every thirtieth of a second (two
-// ticks), 0 shut to 255 wide, from the loudness of that stretch against the line's loud parts.
-// Reads PCM 8, 16, 24 and 32 bit and 32-bit float, any number of channels. Empty, with
-// `r_problem` set, for a file that is not such a WAV.
+// How open a speaker's mouth is, from a voice WAV: a byte every two ticks, 0 shut to 255 wide.
+// Reads 8 to 32-bit PCM and float, any channels. Empty, with `r_problem` set, for another file.
 inline Vector<uint8_t> mouth_envelope(const Vector<uint8_t> &p_wav, String &r_problem) {
 	Vector<uint8_t> out;
 	const uint8_t *b = p_wav.ptr();

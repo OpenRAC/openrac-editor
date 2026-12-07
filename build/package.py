@@ -22,9 +22,8 @@ import zipfile
 REPO = Path(__file__).resolve().parents[1]
 MANIFEST = REPO / "openrac" / "editor.json"
 
-# numpy for the terrain tools (terrain_tools.py), for the Python the launcher brings (3.12), so
-# nothing has to be installed: unpacked into openrac/tools/vendor, which terrain_tools.py reads
-# first.
+# numpy for the terrain tools, for the launcher's Python (3.12), unpacked into openrac/tools/vendor
+# (terrain_tools.py reads it first), so nothing has to be installed.
 NUMPY = "numpy==2.2.6"
 PYTHON = "3.12"
 PLATFORMS = {

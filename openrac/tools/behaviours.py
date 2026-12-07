@@ -6,24 +6,7 @@ the preset says, from where it is placed. Pack writes them beside the level's pl
 
     <out>/level_NN/behaviours.json   {"format": 1, "mobys": [{"spawn_id", "preset", <numbers>}]}
 
-A moby of another level's class that has a move is not placed: the mod makes it, so its entry has
-"class", "position", "rotation" (radians) and "scale" in place of "spawn_id", and the class comes
-for its look and animations only (its code never runs). One with no move stands still.
-
-The presets and their numbers (metadata rc1_behaviour_<name>; a missing one takes its default):
-
-    spin       speed (degrees a second; below 0 the other way)
-    bob        height (units), period (seconds for one up and down)
-    patrol     distance (units out along the way it faces, then back), speed (units a second)
-    orbit      radius (units), speed (degrees a second; above 0 to its left, below to its right)
-    face_hero  speed (degrees a second it turns)
-    follow     speed (units a second), distance (how near the hero it stops), range (how near the
-               hero must be; 0: always)
-    wander     radius (units round where it stands), speed (units a second), pause (seconds it
-               stands at each place)
-
-and for each, sequence: the class's animation it plays standing (-1: its own), and
-walk_sequence: the one it plays while it moves (-1: the standing one). The mod clamps each number.
+More in docs/TOOLS.md, behaviours.py.
 """
 
 from __future__ import annotations

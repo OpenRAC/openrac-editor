@@ -1,16 +1,11 @@
-"""The Assets dock end to end, in a real editor: test_editor_e2e.gd clicks, types and drags as a
-person would in a headless editor on hand-built level projects (no disc), and checks what each
-action did: search, filters, planets, the tree, each way of adding an asset, drags into the 3D
-view and the Scene dock, undo and redo, old drops stood up, the foreign class switch, a scene
-that is not a level, the dock's layout when narrow, and the plugin switched off and on. One
-editor run does it all, in seconds:
+"""The Assets dock end to end, in a real headless editor: test_editor_e2e.gd clicks, types and
+drags as a person would, on hand-built level projects (no disc), and checks what each action
+did. Any editor ERROR line that is not expected fails it too.
 
     OPENRAC_GODOT=/path/to/godot python3 -m unittest test_editor_e2e -v
 
-With OPENRAC_E2E_DRAWN=1 (and xvfb-run) it also draws the dock under a virtual display, and saves
-the pictures to the folder OPENRAC_E2E_SHOTS names.
-
-The editor's own errors fail it too: any ERROR line in its output that is not expected.
+OPENRAC_E2E_DRAWN=1 (with xvfb-run) also draws the dock; OPENRAC_E2E_SHOTS names a folder for
+the pictures. More in docs/TOOLS.md.
 """
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
@@ -29,9 +24,8 @@ from test_library_dock import level_project
 GODOT = os.environ.get("OPENRAC_GODOT")
 HERE = Path(__file__).parent
 
-# The level as the extractor writes it: Game turns the game's z-up to Godot's y-up, an extracted
-# moby carries rc1_index, and StaticAssets holds one model an older editor dropped lying down
-# (its up on the game's y) and one standing.
+# The level as the extractor writes it: Game turns z-up to y-up, a moby carries rc1_index, and
+# StaticAssets has one model an older editor dropped lying down and one standing.
 LEVEL = """[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://levels/level_05/mobys/moby_11.tscn" id="moby_11"]
@@ -175,10 +169,8 @@ class AssetsDockEndToEnd(unittest.TestCase):
         self.assertEqual(result["editor_scale"], 2.0)
         self.assertEqual(len(result["times"]), SCENARIOS, result["times"])
 
-    # Every size the OpenRAC docks and Inspector sections set follows the editor's display scale
-    # (Editor Settings): at 200% (a 4K screen) each is twice what it is at 100%, text included. A
-    # size typed in pixels stays the same and shows tiny, as the Assets dock's colour legend once
-    # did.
+    # Every OpenRAC size follows the display scale: at 200% each is twice its 100% size. A size
+    # typed in pixels stays tiny on a 4K screen, as the Assets dock's legend once did.
     def test_every_size_follows_the_display_scale(self):
         runs = {scale: run_editor(self, "ui_sizes", scale=scale) for scale in (1.0, 2.0)}
         self.assertEqual([runs[scale]["editor_scale"] for scale in runs], [1.0, 2.0])
@@ -189,9 +181,8 @@ class AssetsDockEndToEnd(unittest.TestCase):
             self.assertEqual(sorted(controls), sorted(large[root]), f"{root}: other controls at 200%")
             for path, entry in controls.items():
                 for key, value in entry.items():
-                    # Rounded to whole pixels at each scale (a pixel either way), and a size made of
-                    # the editor's own theme sizes may grow a little more than twice (they round
-                    # up).
+                    # Rounded to whole pixels at each scale, and sizes made of the theme's sizes may
+                    # grow a little more than twice (they round up).
                     if not 2 * value - 2 <= large[root][path][key] <= 2.25 * value + 2:
                         wrong.append(f"{root}/{path} {key}: {value} at 100%, {large[root][path][key]} at 200%")
         self.assertEqual(wrong, [], "\n".join(wrong[:40]))

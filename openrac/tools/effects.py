@@ -4,25 +4,7 @@ The nanotech crate (class 501) makes a nanotech ball (class 806) when it starts
 (crate_update, create_linked_class_0326_moby), and the ball's draw callback
 (draw_nanotech_ball) draws it from tables in the level program, not from a class model:
 
-- inside a whole crate, four faint quads on the crate's sides whose texture slides with
-  the view (the "shimmer"),
-- once the crate is broken, a small sphere in effect texture 21 turned to face the camera,
-  bobbing, ringed by a pulsing added glow (effect texture 11).
-
-nanotech() reads those tables from the level's program, where they sit together (the
-sphere's 290 vertices, texture coordinates and colours, the glow ring's 96 vertices and 32
-quads, the shimmer's 16 vertices and 4 quads); rc1/nanotech.gd draws them.
-
-Rilgar's electric gates (class 838) hide their model and draw five beams instead
-(draw_electric_gate_beams): each beam is two added quads, a thin outer one and a thicker inner
-one, 10 long across the gate at heights 1 to 5 in its frame, in effect texture 19, their
-colours pulsing between two reds over 64 frames, each beam a fifth of the way on.
-electric_gate() reads its tables and values from the level program by the disc's addresses.
-
-Its sparks: eight points circle the ball, each about an axis of its own, and leave a trail
-of fading particles. The trail's particle texture is the one the level's particle type list
-gives type 62, mode 2 (spark_texture; Rilgar: 33). Each point also carries a bigger particle;
-that one is not drawn.
+More in docs/TOOLS.md, effects.py.
 """
 
 from __future__ import annotations
@@ -155,9 +137,8 @@ def nanotech(level: Level) -> dict | None:
                         "quads": quads(SHIMMER_INDICES, SHIMMER_QUADS)}}
 
 
-# The electric gate's tables and values in level 05's program (names.tsv, names_ntsc.tsv), by
-# the disc's version: the quads' texture coordinates, outer and inner corners (4 quadwords
-# each), the colours (outer from, outer to, inner from, inner to) and the effect texture.
+# The electric gate's tables in level 05's program, by disc version (names.tsv): quad UVs, outer
+# and inner corners (4 quadwords each), the colours and the effect texture.
 GATE_ADDRESSES = {"ntsc": {"uvs": 0x0020B740, "outer": 0x0020B760, "inner": 0x0020B7A0,
                            "colours": 0x00161D3C, "texture": 0x00161D98},
                   "pal": {"uvs": 0x0020BA80, "outer": 0x0020BAA0, "inner": 0x0020BAE0,

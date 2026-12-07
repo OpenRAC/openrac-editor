@@ -1,14 +1,8 @@
 @tool
 extends Node3D
-## The beams an electric gate (class 838, Rilgar) draws while it is shut (state 1), which the game's
-## code draws and no class model holds (effects.py writes their tables, effects/electric_gate.json).
-## rc1/moby.gd adds them to a gate: five beams across it, 1 to 5 above it, each a thin outer and a
-## thicker inner quad, their colours pulsing (rc1/electric_gate.gdshader). They move with the
-## cutscene preview's time when there is a cutscene, else with the editor's own. Display only: the
-## node is not saved.
-##
-## The game draws the beams of every shut gate in the group of the first gate it updates; Rilgar's
-## gates are all in one group, so here every shut gate draws its own.
+## The beams a shut electric gate (class 838, Rilgar) draws, which the game's code draws and no
+## class model holds (effects.py writes their tables). rc1/moby.gd adds them to a gate. They follow
+## the cutscene preview's time, else the editor's. Display only, not saved. More: docs/ADDONS.md.
 
 ## The gate it belongs to.
 var gate: Node3D
