@@ -138,12 +138,17 @@ class Models(unittest.TestCase):
             self.assertLess(0, least)
             self.assertLessEqual(least, most, at)
             if item["kind"] == "python":
-                self.assertTrue(all("==" in p or "<" in p for p in item["packages"] if not p.startswith("setuptools") or "<" in p), at)
+                self.assertTrue(
+                    all("==" in p or "<" in p for p in item["packages"] if not p.startswith("setuptools") or "<" in p),
+                    at,
+                )
                 self.assertRegex(item["python"], r"^3\.1[0-3]$", at)
 
     def test_every_preset_starts_on_a_model_that_speaks_every_game_language(self):
         for preset in self.data["presets"]:
-            hw = {"apple": computer(16, "mps"), "cpu": computer(None)}.get(preset["id"], computer(preset.get("vram_gb", 0)))
+            hw = {"apple": computer(16, "mps"), "cpu": computer(None)}.get(
+                preset["id"], computer(preset.get("vram_gb", 0))
+            )
             rows = models.ranking(self.data, hw, list(models.GAME_LANGUAGES))
             picked = [r for r in rows if r["recommended"]]
             self.assertEqual(len(picked), 1, preset["id"])
@@ -226,10 +231,14 @@ class Environments(unittest.TestCase):
         self.assertEqual(envs.python_in(env, "darwin"), env / "bin" / "python")
 
     def test_uv_for_each_computer(self):
-        cases = [("win32", "AMD64", "uv-x86_64-pc-windows-msvc.zip"), ("win32", "ARM64", "uv-aarch64-pc-windows-msvc.zip"),
-                 ("darwin", "arm64", "uv-aarch64-apple-darwin.tar.gz"), ("darwin", "x86_64", "uv-x86_64-apple-darwin.tar.gz"),
-                 ("linux", "x86_64", "uv-x86_64-unknown-linux-gnu.tar.gz"),
-                 ("linux", "aarch64", "uv-aarch64-unknown-linux-gnu.tar.gz")]
+        cases = [
+            ("win32", "AMD64", "uv-x86_64-pc-windows-msvc.zip"),
+            ("win32", "ARM64", "uv-aarch64-pc-windows-msvc.zip"),
+            ("darwin", "arm64", "uv-aarch64-apple-darwin.tar.gz"),
+            ("darwin", "x86_64", "uv-x86_64-apple-darwin.tar.gz"),
+            ("linux", "x86_64", "uv-x86_64-unknown-linux-gnu.tar.gz"),
+            ("linux", "aarch64", "uv-aarch64-unknown-linux-gnu.tar.gz"),
+        ]
         for system, machine, name in cases:
             self.assertEqual(envs.uv_archive(system, machine), name)
 
@@ -346,7 +355,9 @@ class Environments(unittest.TestCase):
                     mock.patch.object(envs, "uv_archive", return_value=name), \
                     mock.patch.object(envs.sys, "platform", "win32" if program == "uv.exe" else "linux"):
                 home = envs.Home(Path(tmp))
-                opener = lambda url, timeout=0: io.BytesIO(f"{digest} x".encode() if url.endswith(".sha256") else archive)  # noqa: E731
+                opener = lambda url, timeout=0: io.BytesIO(
+                    f"{digest} x".encode() if url.endswith(".sha256") else archive
+                )  # noqa: E731
                 self.assertEqual(home.fetch_uv(opener=opener).read_bytes(), b"uv!")
 
     def test_workers_see_the_voices_folder_and_utf8(self):
@@ -682,8 +693,9 @@ class Work(unittest.TestCase):
         self.assertAlmostEqual(len(pcm) / 2 / rate, 2.0 + lab.SAMPLE_GAP + 2.0, places=2)
         self.assertEqual(set(text.split(" ")), {"Need", "a", "hand?", "Hello."})
         stamp = path.stat().st_mtime_ns
-        self.assertEqual(lab.make_reference(self.space, self.data, "Clank", "en", (3.0, 30.0), prints)[0].stat().st_mtime_ns,
-                         stamp)
+        self.assertEqual(
+            lab.make_reference(self.space, self.data, "Clank", "en", (3.0, 30.0), prints)[0].stat().st_mtime_ns, stamp
+        )
         with self.assertRaisesRegex(RuntimeError, "no lines"):
             lab.make_reference(self.space, self.data, "Qwark", "en", (3.0, 30.0))
         with self.assertRaisesRegex(RuntimeError, "no lines"):
@@ -731,7 +743,9 @@ class Work(unittest.TestCase):
         self.assertEqual((summary["clips"], summary["lines"]), (2, 2))
         self.assertTrue(any("longer than its place" in n for n in summary["notes"]))
         manifest = json.loads((out / "openrac-mod.json").read_text(encoding="utf-8"))
-        self.assertEqual((manifest["game"], manifest["version"], manifest["export"]), ("rac1", "ntsc", "voices-rac1-ntsc"))
+        self.assertEqual(
+            (manifest["game"], manifest["version"], manifest["export"]), ("rac1", "ntsc", "voices-rac1-ntsc")
+        )
         whole, rate, _ = read_wav(out / "audio" / f"{self.whole}.wav")
         self.assertEqual(rate, 16000)
         self.assertAlmostEqual(len(whole) / 2 / rate, 1.5, places=2)   # a whole clip is the take itself

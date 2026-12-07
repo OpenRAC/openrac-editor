@@ -60,7 +60,7 @@ static const char *SERVER_INSTRUCTIONS =
 		"coordinates; prefer them. Long work answers with a job id: follow it with job_wait. "
 		"Read openrac://guide/ai first, and the prompts for whole tasks (new_planet, cutscene_dialogue).";
 
-/* Log capture. */
+// --- Log capture ---
 
 void EditorMCPServer::_add_log(const String &p_line) {
 	log_lines.push_back(p_line);
@@ -88,7 +88,7 @@ void EditorMCPServer::_error_handler(void *p_this, const char *p_func, const cha
 	self->_add_log(vformat("%s: %s (%s:%d)", kind, text, String::utf8(p_file), p_line));
 }
 
-/* Server. */
+// --- Server ---
 
 String EditorMCPServer::get_info_path() {
 	return EditorPaths::get_singleton()->get_config_dir().path_join("mcp.json");
@@ -132,7 +132,8 @@ void EditorMCPServer::_start() {
 	if (f.is_valid()) {
 		f->store_string(JSON::stringify(info, "\t"));
 		f.unref();
-		// OpenRAC Editor: the token is for this user's tools only (where the system has such permissions).
+		// OpenRAC Editor: the token is for this user's tools only (where the system has such
+		// permissions).
 		FileAccess::set_unix_permissions(get_info_path(), FileAccess::UNIX_READ_OWNER | FileAccess::UNIX_WRITE_OWNER);
 	}
 	print_line(vformat("OpenRAC Editor MCP: listening on http://127.0.0.1:%d/mcp", port));
@@ -281,7 +282,8 @@ bool EditorMCPServer::_handle_connection(Connection &p_conn) {
 	deferred_job = String();
 	String response = _handle_http(request_line[0], request_line[1], headers, body, http_status, extra_headers);
 	if (!deferred_job.is_empty()) {
-		// OpenRAC Editor: job_wait on a running job: answer later (the response is the request's id).
+		// OpenRAC Editor: job_wait on a running job: answer later (the response is the request's
+		// id).
 		p_conn.wait_job = deferred_job;
 		p_conn.wait_until_msec = deferred_until_msec;
 		p_conn.wait_rpc_id = JSON::parse_string(response);
@@ -480,7 +482,7 @@ Variant EditorMCPServer::_handle_rpc(const Dictionary &p_request, bool &r_is_not
 	return res;
 }
 
-/* Tool table. */
+// --- Tool table ---
 
 static Dictionary _prop(const String &p_type, const String &p_description) {
 	Dictionary d;
@@ -746,7 +748,7 @@ Dictionary EditorMCPServer::_call_tool(const String &p_name, const Dictionary &p
 	return _error_result("Unknown tool: " + p_name);
 }
 
-/* Results. */
+// --- Results ---
 
 Dictionary EditorMCPServer::_text_result(const Variant &p_data, bool p_error) const {
 	Dictionary text;
@@ -767,7 +769,7 @@ Dictionary EditorMCPServer::_error_result(const String &p_message) const {
 	return _text_result(p_message, true);
 }
 
-/* Helpers. */
+// --- Helpers ---
 
 Node *EditorMCPServer::_scene_root() const {
 	return EditorNode::get_singleton()->get_edited_scene();
@@ -1199,7 +1201,8 @@ Variant EditorMCPServer::_from_json(const Variant &p_json, Variant::Type p_type,
 	if (p_json.get_type() == p_type) {
 		return p_json;
 	}
-	// Plain conversions: number to int or float, text to StringName or NodePath, arrays to packed arrays.
+	// Plain conversions: number to int or float, text to StringName or NodePath, arrays to packed
+	// arrays.
 	if (p_type == Variant::INT && p_json.get_type() == Variant::FLOAT) {
 		return int64_t(double(p_json));
 	}
@@ -1280,7 +1283,7 @@ void EditorMCPServer::_collect_owned(Node *p_node, Node *p_owner, List<Node *> &
 	}
 }
 
-/* Tools. */
+// --- Tools ---
 
 Dictionary EditorMCPServer::_tool_editor_state(const Dictionary &p_args) {
 	Dictionary d;
@@ -2218,7 +2221,7 @@ Dictionary EditorMCPServer::_tool_level_find(const Dictionary &p_args) {
 	return _text_result(d);
 }
 
-/* Life. */
+// --- Life ---
 
 void EditorMCPServer::_notification(int p_what) {
 	switch (p_what) {
@@ -2268,7 +2271,7 @@ EditorMCPServer::~EditorMCPServer() {
 	remove_error_handler(&error_handler);
 }
 
-/* OpenRAC Editor: tools, resources and prompts from addons. */
+// --- OpenRAC Editor: tools, resources and prompts from addons ---
 
 void EditorMCPServer::register_tool(const String &p_name, const String &p_description, const Dictionary &p_input_schema, const Callable &p_callable, const Dictionary &p_annotations) {
 	ERR_FAIL_COND_MSG(p_name.is_empty() || !p_callable.is_valid(), "An MCP tool needs a name and a callable.");
@@ -2424,7 +2427,7 @@ Dictionary EditorMCPServer::_prompt_get(const String &p_name, const Dictionary &
 	return result;
 }
 
-/* OpenRAC Editor: jobs. */
+// --- OpenRAC Editor: jobs ---
 
 String EditorMCPServer::job_create(const String &p_title) {
 	// The oldest ended jobs go once there are too many.
@@ -2600,7 +2603,8 @@ Dictionary EditorMCPServer::_job_info(const Job &p_job, int p_from_line) const {
 	return d;
 }
 
-// OpenRAC Editor: a job's id from "id", or "job" as the tools that start one name it in their answer.
+// OpenRAC Editor: a job's id from "id", or "job" as the tools that start one name it in their
+// answer.
 static String _job_id_of(const Dictionary &p_args) {
 	return p_args.get("id", p_args.get("job", ""));
 }

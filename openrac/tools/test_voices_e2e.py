@@ -133,7 +133,9 @@ class WorkerProtocol(unittest.TestCase):
     def test_openai_style_server(self):
         _, body, _ = self.speak_through("openai", "/v1/audio/speech")
         self.assertTrue(body["ref_audio"].startswith("data:audio/wav;base64,"))
-        self.assertEqual((body["model"], body["response_format"], body["ref_text"]), ("some/model", "wav", "Ref words."))
+        self.assertEqual(
+            (body["model"], body["response_format"], body["ref_text"]), ("some/model", "wav", "Ref words.")
+        )
 
     def test_a_server_that_refuses_or_is_not_there_says_so(self):
         server = Server(status=422)
@@ -172,15 +174,60 @@ class Lab(unittest.TestCase):
         self.voices = self.data / "voices"
         self.space = Workspace.of(self.voices, "rac2", "ntsc")
         self.key = "0f0f0f0f0f0f0f0f"
-        lines = {"format": 1, "game": "rac2", "version": "ntsc", "disc": str(self.data / "disc.iso"), "clips": [
-            {"key": self.key, "lba": 10, "rate": 22050, "seconds": 2.0, "group": "Level speech", "name": "L9_bang_e",
-             "base": "L9_bang", "levels": [9], "language": "en", "lines": [
-                 {"id": f"{self.key}:0", "start": 0.0, "end": 2.0, "text": "Watch out, Ratchet!", "text_source": "listened",
-                  "voice": "en-0", "character": None, "character_source": ""}]},
-            {"key": "1e1e1e1e1e1e1e1e", "lba": 20, "rate": 22050, "seconds": 3.0, "group": "Level speech",
-             "name": "L9_ok_e", "base": "L9_ok", "levels": [9], "language": "en", "lines": [
-                 {"id": "1e1e1e1e1e1e1e1e:0", "start": 0.0, "end": 3.0, "text": "On my way.", "text_source": "listened",
-                  "voice": "en-0", "character": None, "character_source": ""}]}]}
+        lines = {
+            "format": 1,
+            "game": "rac2",
+            "version": "ntsc",
+            "disc": str(self.data / "disc.iso"),
+            "clips": [
+                {
+                    "key": self.key,
+                    "lba": 10,
+                    "rate": 22050,
+                    "seconds": 2.0,
+                    "group": "Level speech",
+                    "name": "L9_bang_e",
+                    "base": "L9_bang",
+                    "levels": [9],
+                    "language": "en",
+                    "lines": [
+                        {
+                            "id": f"{self.key}:0",
+                            "start": 0.0,
+                            "end": 2.0,
+                            "text": "Watch out, Ratchet!",
+                            "text_source": "listened",
+                            "voice": "en-0",
+                            "character": None,
+                            "character_source": "",
+                        }
+                    ],
+                },
+                {
+                    "key": "1e1e1e1e1e1e1e1e",
+                    "lba": 20,
+                    "rate": 22050,
+                    "seconds": 3.0,
+                    "group": "Level speech",
+                    "name": "L9_ok_e",
+                    "base": "L9_ok",
+                    "levels": [9],
+                    "language": "en",
+                    "lines": [
+                        {
+                            "id": "1e1e1e1e1e1e1e1e:0",
+                            "start": 0.0,
+                            "end": 3.0,
+                            "text": "On my way.",
+                            "text_source": "listened",
+                            "voice": "en-0",
+                            "character": None,
+                            "character_source": "",
+                        }
+                    ],
+                },
+            ],
+        }
         self.space.save(lines)
         for item in lines["clips"]:
             pcm, rate, _ = self.read(tone_wav(item["seconds"], 22050, 150.0, 0.0))
@@ -236,7 +283,8 @@ class Lab(unittest.TestCase):
                 self.assertEqual(used, [f"audio/{self.key}.wav"])
                 self.assertEqual(manifest["game"], "rac2")
             else:
-                # An OpenRAC whose game does not play Going Commando's sound packs yet: said, never put in.
+                # An OpenRAC whose game does not play Going Commando's sound packs yet: said, never
+                # put in.
                 with self.assertRaisesRegex(RuntimeError, "not one the game takes"):
                     session.pack()
                 self.assertFalse((self.data / "overrides" / "packs").exists()
@@ -275,8 +323,19 @@ class Lab(unittest.TestCase):
 
     def test_the_command_line_and_the_docks_process(self):
         env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-        base = [sys.executable, str(HERE / "voice_lab.py"), "--data", str(self.data), "--game", "rac2", "--version", "ntsc"]
-        done = subprocess.run(base + ["summary"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
+        base = [
+            sys.executable,
+            str(HERE / "voice_lab.py"),
+            "--data",
+            str(self.data),
+            "--game",
+            "rac2",
+            "--version",
+            "ntsc",
+        ]
+        done = subprocess.run(
+            base + ["summary"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=120
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         result = json.loads(done.stdout.strip().splitlines()[-1][len(voice_lab.RESULT):])
         self.assertEqual(result["result"]["lines"], 2)

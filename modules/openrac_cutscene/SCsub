@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+"""Builds the cutscene module into the editor (read by SCons)."""
 from misc.utility.scons_hints import *
 
 Import("env")

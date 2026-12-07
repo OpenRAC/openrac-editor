@@ -155,10 +155,13 @@ class UpdateGodot(unittest.TestCase):
 
             def broken(*_):
                 raise KeyError("boom")
-            report = openrac_editor.update_godot(dest, [0], True, fake_godot(openrac_editor.GODOT_SCHEMA), openrac_editor.GODOT_SCHEMA,
-                                          carry=broken)
+            report = openrac_editor.update_godot(
+                dest, [0], True, fake_godot(openrac_editor.GODOT_SCHEMA), openrac_editor.GODOT_SCHEMA, carry=broken
+            )
             self.assertTrue(report["carried"][0]["failed"])
-            self.assertEqual(openrac_editor.level_schema(dest / "level_00" / "levels" / "level_00"), openrac_editor.GODOT_SCHEMA)
+            self.assertEqual(
+                openrac_editor.level_schema(dest / "level_00" / "levels" / "level_00"), openrac_editor.GODOT_SCHEMA
+            )
 
 
     def test_a_level_exported_again_stays_the_same_planet(self):

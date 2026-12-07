@@ -4,13 +4,13 @@ extends EditorInspectorPlugin
 ## level (rc1_foreign_level metadata, the Assets dock's "Add with its own logic"): where its logic
 ## runs from, and what to expect of it. editor/foreign_classes.py packs it.
 
-const BehaviourInspector = preload("behaviour_inspector.gd")
-
 ## Where the switch's changes go, so Ctrl+Z takes them back (plugin.gd sets it).
 var undo_redo: EditorUndoRedoManager
 
 ## A level's name by its number, or "" (the dock knows the levels read).
 var level_name: Callable = func(_level: int) -> String: return ""
+
+const BehaviourInspector = preload("behaviour_inspector.gd")
 
 
 func _can_handle(object: Object) -> bool:

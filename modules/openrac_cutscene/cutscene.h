@@ -68,8 +68,9 @@ private:
 	int hero_sequence = 0;
 	TypedArray<Dictionary> variants;
 
-	// The editor's view of the held hero: the level's hero marker stands in its rest pose, so a copy
-	// of it plays the held hero's sequence in its place (not saved), the marker hidden meanwhile.
+	// The editor's view of the held hero: the level's hero marker stands in its rest pose, so a
+	// copy of it plays the held hero's sequence in its place (not saved), the marker hidden
+	// meanwhile.
 	Node3D *hero_preview = nullptr;
 	ObjectID hero_marker;
 	uint64_t hero_marker_looked = 0;
@@ -175,8 +176,9 @@ public:
 	// their path beside it.
 	Dictionary to_cutscene(PackedStringArray *r_problems = nullptr, Dictionary *r_files = nullptr) const;
 	Error export_cutscene(String *r_path = nullptr) const;
-	// The other way: a .cutscene's camera, actors, lines, sounds and events as children and timeline
-	// tracks of this cutscene, which must have none yet. Returns what could not be kept, in words.
+	// The other way: a .cutscene's camera, actors, lines, sounds and events as children and
+	// timeline tracks of this cutscene, which must have none yet. Returns what could not be kept,
+	// in words.
 	PackedStringArray from_cutscene(const Dictionary &p_data);
 	Error import_cutscene(const String &p_path, PackedStringArray *r_problems = nullptr);
 
@@ -337,10 +339,11 @@ public:
 	// Bakes `p_source` (an animation of the Skeleton3D `p_skeleton`) into the actor's pose file,
 	// one frame per 30 Hz frame from 0 to its end at `p_start` seconds. With an empty `p_map` the
 	// skeleton's joint_NNN bones are the joints and give their turn, place and scale as they are;
-	// else the map's bones turn the joints of `p_target` (the actor's model if null) from their rest,
-	// as a layer's retarget does. Writes cutscenes/poses/<cutscene>_<actor>.bin beside the level
-	// scene and returns what it could not do (empty when all went well).
-	String bake_pose(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map, double p_start, Node *p_target);
+	// else the map's bones turn the joints of `p_target` (the actor's model if null) from their
+	// rest, as a layer's retarget does. Writes cutscenes/poses/<cutscene>_<actor>.bin beside the
+	// level scene and returns what it could not do (empty when all went well).
+	String bake_pose(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map, double p_start,
+			Node *p_target);
 	void set_pose_source(const String &p_path);
 	String get_pose_source() const;
 	void set_pose_animation(const String &p_name);
@@ -350,8 +353,8 @@ public:
 	void set_pose_start(double p_seconds);
 	double get_pose_start() const;
 	Callable get_bake_pose_action();
-	// Another actor (or the hero's figure) this one rides on from `ride_start` to `ride_end` (0: to the
-	// end): in the game it keeps its place against the carrier from then on.
+	// Another actor (or the hero's figure) this one rides on from `ride_start` to `ride_end` (0: to
+	// the end): in the game it keeps its place against the carrier from then on.
 	void set_ride_on(const NodePath &p_actor);
 	NodePath get_ride_on() const;
 	void set_ride_start(double p_seconds);

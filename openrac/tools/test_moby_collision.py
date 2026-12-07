@@ -79,7 +79,9 @@ class FormatTest(unittest.TestCase):
         blob = mc.parse(data)
         self.assertEqual(mc.write(blob), data)
         sphere, joint, cylinder, capsule = blob.primitives
-        self.assertEqual((sphere.kind, sphere.centre, sphere.radius, sphere.queries), (1, (10.0, -20.0, 300.0), 512.0, 3))
+        self.assertEqual(
+            (sphere.kind, sphere.centre, sphere.radius, sphere.queries), (1, (10.0, -20.0, 300.0), 512.0, 3)
+        )
         self.assertEqual((joint.joints, joint.radius, joint.centre), ((3,), 256.0, (0.0, 0.0, 64.0)))
         self.assertEqual((cylinder.height, cylinder.radius), (900.0, 400.0))
         self.assertEqual((capsule.joints, capsule.radius, capsule.end), ((1, 4), 128.0, True))
@@ -255,7 +257,11 @@ class SceneTest(unittest.TestCase):
         files = {}
 
         def add(scene):
-            files.update(mcs.add_class_collision_nodes(scene, blob, positions, 0.5, class_id, level_dir, "res://levels/level_03")["files"])
+            files.update(
+                mcs.add_class_collision_nodes(
+                    scene, blob, positions, 0.5, class_id, level_dir, "res://levels/level_03"
+                )["files"]
+            )
         path = level_dir / "mobys" / f"moby_{class_id}.tscn"
         write_marker(path, class_id, f"{class_id} crate", None, "crate", None, add)
         mcs.write_manifest(level_dir, {class_id: f"mobys/moby_{class_id}.tscn"}, files)
@@ -382,8 +388,9 @@ class SceneTest(unittest.TestCase):
         model = Path(self.tmp.name) / "model.glb"
         gltf = Gltf()
         rows = [p for t in cube() for p in t]
-        gltf.doc["meshes"].append({"name": "m", "primitives": [{"attributes": {"POSITION": gltf.floats(rows, bounds=True)},
-                                                                 "mode": 4}]})
+        gltf.doc["meshes"].append(
+            {"name": "m", "primitives": [{"attributes": {"POSITION": gltf.floats(rows, bounds=True)}, "mode": 4}]}
+        )
         gltf.node("m", 0)
         model.write_bytes(gltf.glb())
         out = Path(self.tmp.name) / "blob.bin"

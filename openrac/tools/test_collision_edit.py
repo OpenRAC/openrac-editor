@@ -224,7 +224,9 @@ metadata/rc1_surface = 12
 
     def test_a_box_in_a_moved_folder_is_read_with_the_folders_transform(self):
         tile = next(iter(self.manifest["tiles"]))
-        text = self.text.replace(f'[node name="{tile}" parent="Game/Collision"', f'[node name="{tile}" parent="Game/Collision/Rocks"')
+        text = self.text.replace(
+            f'[node name="{tile}" parent="Game/Collision"', f'[node name="{tile}" parent="Game/Collision/Rocks"'
+        )
         text += '''
 [sub_resource type="BoxMesh" id="box"]
 size = Vector3(2, 2, 2)
@@ -251,9 +253,11 @@ metadata/rc1_surface = 12
 
     def test_move_a_tile(self):
         tile = next(iter(self.manifest["tiles"]))
-        text = self.text.replace(f'[node name="{tile}" parent="Game/Collision" instance=ExtResource("{tile.lower()}")]',
-                                 f'[node name="{tile}" parent="Game/Collision" instance=ExtResource("{tile.lower()}")]\n'
-                                 'transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)')
+        text = self.text.replace(
+            f'[node name="{tile}" parent="Game/Collision" instance=ExtResource("{tile.lower()}")]',
+            f'[node name="{tile}" parent="Game/Collision" instance=ExtResource("{tile.lower()}")]\n'
+            'transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2)',
+        )
         found = self.read(text)
         new, changes, _ = cs.pack_block(self.block, found)
         moved = {(col.canonical(t[:3]), t[3]) for t in col.decode(new).triangles}

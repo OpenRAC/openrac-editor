@@ -140,7 +140,9 @@ class Settings(unittest.TestCase):
             self.assertLess(text.index("planet/name=\"Mine\""), text.index("[rendering]"))
             self.assertIn('planet/name="no"', text)
             planet.set_setting(project, planet.NAME, "Again")
-            self.assertEqual(text.count("planet/"), (project / "project.godot").read_text(encoding="utf-8").count("planet/"))
+            self.assertEqual(
+                text.count("planet/"), (project / "project.godot").read_text(encoding="utf-8").count("planet/")
+            )
 
     def test_carried_to_a_level_exported_again(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -263,7 +265,9 @@ class AddPlanet(unittest.TestCase):
                         planet.set_setting(project, planet.NAME, "World")
                     into = root / f"overrides-{code}-{case}"
                     with self.assertRaises(overrides.PackError) as caught:
-                        self.add(project, into, refuse="  not packed: a camera moved\n" if case == "refused edit" else "")
+                        self.add(
+                            project, into, refuse="  not packed: a camera moved\n" if case == "refused edit" else ""
+                        )
                     self.assertEqual(planet.code_of(caught.exception), code)
                     self.assertIn(words, str(caught.exception))
                     self.assertFalse((into / "packs").exists() and any((into / "packs").iterdir()),
@@ -284,7 +288,9 @@ class AddPlanet(unittest.TestCase):
             fake_pack()(None, None, project, packed, {})
             for n, given in enumerate([project, root / "projects", project / "levels" / "level_02"]):
                 with self.subTest(given=given):
-                    manifest = map_mod.export_map(packed, given, root / f"out{n}", "W", 2, destination=True, map_id="w.1")
+                    manifest = map_mod.export_map(
+                        packed, given, root / f"out{n}", "W", 2, destination=True, map_id="w.1"
+                    )
                     self.assertEqual(manifest["map"]["spawn"], [210.5, 170.25, 25.0])
 
 
@@ -303,7 +309,9 @@ class Launcher(unittest.TestCase):
     def test_the_action_adds_to_the_launchers_packs_folder(self):
         actions = json.loads((HERE.parent / "editor.json").read_text(encoding="utf-8"))["versions"]
         found = [(key, a) for key, listed in actions.items() for a in listed if a["id"] == "editor-new-planet"]
-        self.assertEqual([key for key, _ in found], ["rac1/pal", "rac1/ntsc", "rac1/pal1", "rac1/jp"], "every Ratchet & Clank disc")
+        self.assertEqual(
+            [key for key, _ in found], ["rac1/pal", "rac1/ntsc", "rac1/pal1", "rac1/jp"], "every Ratchet & Clank disc"
+        )
         args = found[0][1]["args"]
         self.assertEqual(args[1:5], ["planet", "{disc}", "{projects}/level_{level}", "{data}/overrides"])
 

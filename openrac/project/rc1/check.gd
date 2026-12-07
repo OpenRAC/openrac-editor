@@ -15,17 +15,10 @@ extends SceneTree
 ## separately, as are the class scenes' own collision (each one's hidden
 ## Collision node: its primitives and triangles).
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
-
 ## The nodes under Game that hold the gameplay data (editor/gamedata.py's GROUPS).
 const GAMEPLAY: Array[String] = ["LevelSettings", "LightSets", "LightZones", "MobyGroups", "Cameras", "Sounds",
 	"Volumes", "Paths", "GrindPaths"]
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _initialize() -> void:
 	var failed: int = 0
@@ -160,7 +153,8 @@ func moby_count(root: Node) -> int:
 	return count
 
 
-## The triangles of a collision layer (Game/Collision, Game/HeroWalls), which must be hidden by default.
+## The triangles of a collision layer (Game/Collision, Game/HeroWalls), which must be hidden by
+## default.
 func collision_triangles(root: Node, path: String) -> int:
 	var layer := root.get_node_or_null(path) as Node3D
 

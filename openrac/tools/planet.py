@@ -20,7 +20,8 @@ from pathlib import Path
 
 import overrides
 
-# project.godot's section and keys (the editor's plugin registers the same: openrac_library/plugin.gd).
+# project.godot's section and keys (the editor's plugin registers the same:
+# openrac_library/plugin.gd).
 SECTION = "openrac"
 NAME = "planet/name"
 ID = "planet/id"
@@ -189,7 +190,9 @@ def make_planet(disc, survey: dict, project: Path, out: Path, keep_problems: boo
         report = (packed / "changes.txt").read_text(encoding="utf-8")
         refused = [line.strip() for line in report.splitlines() if line.lstrip().startswith("not packed:")]
         if refused:
-            raise PlanetError("Some edits could not be packed:\n" + "\n".join(f"  {line}" for line in refused), INCOMPLETE)
+            raise PlanetError(
+                "Some edits could not be packed:\n" + "\n".join(f"  {line}" for line in refused), INCOMPLETE
+            )
         try:
             import map_check
         except ImportError:                       # no numpy: not checked (the release brings it)

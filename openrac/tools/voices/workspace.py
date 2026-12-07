@@ -70,7 +70,7 @@ class Workspace:
             raise ValueError(f"{game}/{version} is not a game and disc version")
         return cls(Path(voices) / f"{game}-{version}")
 
-    # ---- the files -------------------------------------------------------------------------------
+    # --- The files ---
 
     @property
     def lines_file(self) -> Path:
@@ -115,7 +115,7 @@ class Workspace:
     def save_characters(self, data: dict) -> None:
         write_json(self.characters_file, data)
 
-    # ---- looking things up -----------------------------------------------------------------------
+    # --- Looking things up ---
 
     @staticmethod
     def lines(data: dict):

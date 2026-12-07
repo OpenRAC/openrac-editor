@@ -52,7 +52,7 @@ def answer(message: dict) -> None:
     _ANSWERS.flush()
 
 
-# ---- sound files (standard library) ------------------------------------------------------------
+# --- Sound files (standard library) ---
 
 
 def read_wav(path: str) -> tuple[list[float], int]:
@@ -142,7 +142,7 @@ def resample(samples: list[float], source: int, target: int) -> list[float]:
     return out
 
 
-# ---- the models ---------------------------------------------------------------------------------
+# --- The models ---
 
 
 class Backend:
@@ -320,7 +320,7 @@ BACKENDS = {"chatterbox": Chatterbox, "qwen3": Qwen3, "voxcpm": VoxCPM, "zonos3"
             "openai": OpenAI}
 
 
-# ---- listening: words and voices ----------------------------------------------------------------
+# --- Listening: words and voices ---
 
 
 class Listener:
@@ -337,7 +337,8 @@ class Listener:
             from faster_whisper import WhisperModel
             compute = "float16" if self.device == "cuda" else "int8"
             self.whisper = WhisperModel(model, device="cuda" if self.device == "cuda" else "cpu", compute_type=compute)
-        # A processor reads greedily: five beams take about three times as long for the same words here.
+        # A processor reads greedily: five beams take about three times as long for the same words
+        # here.
         segments, info = self.whisper.transcribe(path, language=language, beam_size=5 if self.device == "cuda" else 1,
                                                  vad_filter=False,
                                                  condition_on_previous_text=False)
@@ -351,8 +352,10 @@ class Listener:
         if self.speaker is None:
             from speechbrain.inference.speaker import EncoderClassifier
             self.speaker = EncoderClassifier.from_hparams(
-                source="speechbrain/spkrec-ecapa-voxceleb", run_opts={"device": "cuda" if self.device == "cuda" else "cpu"},
-                savedir=os.path.join(os.environ.get("HF_HOME", "."), "speechbrain-ecapa"))
+                source="speechbrain/spkrec-ecapa-voxceleb",
+                run_opts={"device": "cuda" if self.device == "cuda" else "cpu"},
+                savedir=os.path.join(os.environ.get("HF_HOME", "."), "speechbrain-ecapa"),
+            )
         samples, rate = read_wav(path)
         samples = resample(samples, rate, 16000)
         if len(samples) < 1600:
@@ -363,7 +366,7 @@ class Listener:
         return [round(v / norm, 6) for v in vector]
 
 
-# ---- the loop -----------------------------------------------------------------------------------
+# --- The loop ---
 
 
 def versions() -> dict:

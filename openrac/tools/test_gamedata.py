@@ -150,7 +150,7 @@ class GameData(unittest.TestCase):
     def pvar_at(self, g: bytes, index: int, at: int) -> int:
         return gp.offset(g, gp.DATA) + gp.pvar_table(g, index + 1)[index][0] + at
 
-    # --- the sections ---
+    # --- The sections ---
 
     def test_sections_write_back_as_read(self):
         g = self.g
@@ -187,7 +187,9 @@ class GameData(unittest.TestCase):
             gd.shape_body((0.0,) * 12, None)
 
     def test_scene_values_are_read(self):
-        self.assertEqual(gd.parse_value('[1, 2.5, -3, 1e-05, "a\\"b", true, null]'), [1, 2.5, -3, 1e-05, 'a"b', True, None])
+        self.assertEqual(
+            gd.parse_value('[1, 2.5, -3, 1e-05, "a\\"b", true, null]'), [1, 2.5, -3, 1e-05, 'a"b', True, None]
+        )
         self.assertEqual(gd.parse_value('{\n"points": PackedVector3Array(1, 2, 3)\n}')["points"].args, [1, 2, 3])
         self.assertEqual(gd.parse_value("Array[int]([1, 2])"), [1, 2])
         self.assertTrue(math.isnan(gd.parse_value("nan")))
@@ -198,7 +200,7 @@ class GameData(unittest.TestCase):
                           gd.word_value(struct.pack("<i", 7)), gd.word_value(struct.pack("<I", 0x80000000))],
                          [2.5, -1, 7, -(1 << 31)])
 
-    # --- the scene ---
+    # --- The scene ---
 
     def test_the_scene_shows_the_data(self):
         nodes, _ = gd.parse_scene(self.text)
@@ -237,9 +239,11 @@ class GameData(unittest.TestCase):
         moved = edit(text, "BoltCrate_0001", "transform", "Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 8, 9)")
         out, changes, problems = self.pack(moved)
         self.assertEqual((changes, problems), (["BoltCrate_0001: moved"], []))
-        self.assertTrue(all(gp.offset(self.g, gp.MOBYS) <= i < gp.offset(self.g, gp.GROUPS) for i in changed_bytes(self.g, out)))
+        self.assertTrue(
+            all(gp.offset(self.g, gp.MOBYS) <= i < gp.offset(self.g, gp.GROUPS) for i in changed_bytes(self.g, out))
+        )
 
-    # --- pvars and links ---
+    # --- Pvars and links ---
 
     def test_a_pvar_word(self):
         out, changes, problems = self.pack(edit(self.text, "BoltCrate_0000", "metadata/rc1_pvar",
@@ -280,7 +284,9 @@ class GameData(unittest.TestCase):
         self.assertIn("needs 12 words", problems[0])
 
     def test_a_link(self):
-        out, changes, problems = self.pack(edit(self.text, "BoltCrate_0000", "metadata/rc1_link_20", '"BoltCrate_0001"'))
+        out, changes, problems = self.pack(
+            edit(self.text, "BoltCrate_0000", "metadata/rc1_link_20", '"BoltCrate_0001"')
+        )
         self.assertEqual((changes, problems), (["BoltCrate_0000: pvars"], []))
         self.assertEqual(struct.unpack_from("<i", out, self.pvar_at(out, 0, 0x20))[0], 1)
         out, _, _ = self.pack(edit(self.text, "BoltCrate_0000", "metadata/rc1_link_20", '"-1"'))
@@ -294,7 +300,9 @@ class GameData(unittest.TestCase):
         BoltCrate_0000 is new, and a link may name it."""
         text = re.sub(r'\[node name="BoltCrate_0001"[^\n]*\n(?:(?!\[)[^\n]*\n)*', "", self.text)
         copy = re.search(r'\[node name="BoltCrate_0000"[^\n]*\n(?:(?!\[)[^\n]*\n)*', text).group(0)
-        copy = copy.replace('name="BoltCrate_0000"', 'name="BoltCrate_0000b"').replace("rc1_pv_speed = 7.5", "rc1_pv_speed = 1.5")
+        copy = copy.replace('name="BoltCrate_0000"', 'name="BoltCrate_0000b"').replace(
+            "rc1_pv_speed = 7.5", "rc1_pv_speed = 1.5"
+        )
         text = text.replace('[node name="Class7_0002"', copy + '\n[node name="Class7_0002"')
         text = edit(text, "BoltCrate_0000", "metadata/rc1_link_20", '"BoltCrate_0000b"')
         out, changes, problems = self.pack(text)
@@ -307,7 +315,7 @@ class GameData(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<i", out, self.pvar_at(out, new_pvar, 0x20))[0], 1)   # Class7_0002, now 1
         self.assertIn("BoltCrate_0000b: pvars", changes)
 
-    # --- groups ---
+    # --- Groups ---
 
     def test_a_group_list(self):
         text = edit(self.text, "MobyGroups", "metadata/rc1_group_0", '["BoltCrate_0000"]')
@@ -328,7 +336,7 @@ class GameData(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual(gp.groups(out), [[1], [2, 0], [2, 0]])
 
-    # --- volumes, paths, cameras, sounds, settings ---
+    # --- Volumes, paths, cameras, sounds, settings ---
 
     def test_a_volume_moved(self):
         out, changes, problems = self.pack(edit(self.text, "Cuboid_0000", "transform",
@@ -390,10 +398,12 @@ class GameData(unittest.TestCase):
     def test_an_added_grind_path_gets_its_lengths(self):
         # The game walks a rail by each point's length to the next (sample_path): with the -1 of a
         # new point Ratchet never catches it.
-        text = self.text + ('\n[sub_resource type="Curve3D" id="rail"]\n_data = {\n"points": PackedVector3Array('
-                            '0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 0),'
-                            '\n"tilts": PackedFloat32Array(0, 0, 0)\n}\npoint_count = 3\n'
-                            '\n[node name="MyRail" type="Path3D" parent="Game/GrindPaths"]\ncurve = SubResource("rail")\n')
+        text = self.text + (
+            '\n[sub_resource type="Curve3D" id="rail"]\n_data = {\n"points": PackedVector3Array('
+            '0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 0),'
+            '\n"tilts": PackedFloat32Array(0, 0, 0)\n}\npoint_count = 3\n'
+            '\n[node name="MyRail" type="Path3D" parent="Game/GrindPaths"]\ncurve = SubResource("rail")\n'
+        )
         out, changes, problems = self.pack(text)
         self.assertEqual((changes, problems), (["MyRail: added as GrindPath_0001"], []))
         rail = gd.read_grind_paths(out)[1]["points"]
@@ -493,7 +503,8 @@ class GameData(unittest.TestCase):
 
     def test_the_background_colour_packs_where_the_game_reads_it(self):
         # rc1_background: the settings' first three words, which the gameplay loader hands to
-        # SetBackgroundColor (the frame's clear colour), and what the extractor now bakes the sky over.
+        # SetBackgroundColor (the frame's clear colour), and what the extractor now bakes the sky
+        # over.
         text = edit(self.text, "LevelSettings", "metadata/rc1_background", "[200, 100, 50]")
         out, changes, problems = self.pack(text)
         self.assertEqual((problems, changes), ([], ["level settings: background"]))
@@ -519,7 +530,7 @@ class GameData(unittest.TestCase):
         self.assertEqual((out, changes), (self.g, []))
         self.assertEqual(len(problems), 3)
 
-    # --- light sets and zones ---
+    # --- Light sets and zones ---
 
     def test_light_sets_and_zones_are_read(self):
         sets = gd.read_light_sets(self.g)
@@ -539,7 +550,9 @@ class GameData(unittest.TestCase):
         nodes, _ = gd.parse_scene(self.text)
         self.assertEqual(len(gd.meta_of(nodes["Game/LightSets"])["set_0"]), 16)
         zone = gd.meta_of(nodes["Game/LightZones/LightZone_0000"])
-        self.assertEqual((zone["colour_b"], zone["set_b"], zone["on"], zone["reach"]), ([96, 90, 80, 128], 0, True, 5.0))
+        self.assertEqual(
+            (zone["colour_b"], zone["set_b"], zone["on"], zone["reach"]), ([96, 90, 80, 128], 0, True, 5.0)
+        )
         self.assertEqual([round(v, 5) for v in gd.transform_of(nodes["Game/LightZones/LightZone_0000"])],
                          [4.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 3.0, 10.0, 20.0, 30.0])
 
@@ -597,11 +610,13 @@ class GameData(unittest.TestCase):
         self.assertEqual(gd.read_light_zones(out), gd.read_light_zones(self.g))
 
     def test_bad_light_data_is_not_packed(self):
-        for node, key, value, says in (("LightSets", "metadata/rc1_set_5", "[" + ", ".join(["0.5"] * 16) + "]", "none left out"),
-                                       ("LightSets", "metadata/rc1_set_0", "[1, 2]", "16 numbers"),
-                                       ("LightZone_0000", "metadata/rc1_colour_a", "[300, 0, 0]", "from 0 to 255"),
-                                       ("LightZone_0000", "metadata/rc1_set_b", "16", "from 0 to 15"),
-                                       ("LightZone_0000", "metadata/rc1_reach", "-1.0", "above 0")):
+        for node, key, value, says in (
+            ("LightSets", "metadata/rc1_set_5", "[" + ", ".join(["0.5"] * 16) + "]", "none left out"),
+            ("LightSets", "metadata/rc1_set_0", "[1, 2]", "16 numbers"),
+            ("LightZone_0000", "metadata/rc1_colour_a", "[300, 0, 0]", "from 0 to 255"),
+            ("LightZone_0000", "metadata/rc1_set_b", "16", "from 0 to 15"),
+            ("LightZone_0000", "metadata/rc1_reach", "-1.0", "above 0"),
+        ):
             with self.subTest(key=key):
                 out, changes, problems = self.pack(edit(self.text, node, key, value))
                 self.assertEqual((out, changes), (self.g, []))

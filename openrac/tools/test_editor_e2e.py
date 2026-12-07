@@ -103,8 +103,13 @@ def projects(root: Path) -> Path:
     # The extractor's texture defaults (godot.py), so a drawing editor does not import them again.
     text += ('\n[importer_defaults]\n\ntexture={\n"compress/mode": 0,\n"detect_3d/compress_to": 0,\n'
              '"mipmaps/generate": true\n}\n')
-    settings.write_text(re.sub(r'enabled=PackedStringArray\((.*)\)',
-                               lambda m: f'enabled=PackedStringArray({m.group(1)}, "res://addons/openrac_e2e/plugin.cfg")', text))
+    settings.write_text(
+        re.sub(
+            r'enabled=PackedStringArray\((.*)\)',
+            lambda m: f'enabled=PackedStringArray({m.group(1)}, "res://addons/openrac_e2e/plugin.cfg")',
+            text,
+        )
+    )
     return here
 
 
@@ -171,8 +176,9 @@ class AssetsDockEndToEnd(unittest.TestCase):
         self.assertEqual(len(result["times"]), SCENARIOS, result["times"])
 
     # Every size the OpenRAC docks and Inspector sections set follows the editor's display scale
-    # (Editor Settings): at 200% (a 4K screen) each is twice what it is at 100%, text included. A size
-    # typed in pixels stays the same and shows tiny, as the Assets dock's colour legend once did.
+    # (Editor Settings): at 200% (a 4K screen) each is twice what it is at 100%, text included. A
+    # size typed in pixels stays the same and shows tiny, as the Assets dock's colour legend once
+    # did.
     def test_every_size_follows_the_display_scale(self):
         runs = {scale: run_editor(self, "ui_sizes", scale=scale) for scale in (1.0, 2.0)}
         self.assertEqual([runs[scale]["editor_scale"] for scale in runs], [1.0, 2.0])
@@ -184,7 +190,8 @@ class AssetsDockEndToEnd(unittest.TestCase):
             for path, entry in controls.items():
                 for key, value in entry.items():
                     # Rounded to whole pixels at each scale (a pixel either way), and a size made of
-                    # the editor's own theme sizes may grow a little more than twice (they round up).
+                    # the editor's own theme sizes may grow a little more than twice (they round
+                    # up).
                     if not 2 * value - 2 <= large[root][path][key] <= 2.25 * value + 2:
                         wrong.append(f"{root}/{path} {key}: {value} at 100%, {large[root][path][key]} at 200%")
         self.assertEqual(wrong, [], "\n".join(wrong[:40]))

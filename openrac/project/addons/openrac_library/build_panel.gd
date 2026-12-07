@@ -3,10 +3,6 @@ extends PanelContainer
 ## The build's status in the middle of the editor: its step, a bar, the time and the log.
 ## After a failure it stays open, so the log can be copied.
 
-# =============================================================================
-# VARIABLES
-# =============================================================================
-
 ## A sign beside the title: building, or failed.
 var icon: TextureRect
 ## What runs: "Building your level", or "The build stopped".
@@ -30,9 +26,8 @@ var close_button: Button
 ## When the build began, in ms (Time.get_ticks_msec()).
 var began: int = 0
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
+## A counted step: "pack 3/19 5" (the step, done of all, the level last done).
+static var COUNTED := RegEx.create_from_string("^([a-z]+) (\\d+)/(\\d+)(?: (\\d+))?$")
 
 ## How openrac_editor.py and the packer say the step they are on (progress_line.py).
 const PROGRESS: String = "openrac-progress: "
@@ -48,9 +43,6 @@ const STEP_WORDS: Dictionary = {
 	"audio": "Writing sounds",
 }
 
-## A counted step: "pack 3/19 5" (the step, done of all, the level last done).
-static var COUNTED := RegEx.create_from_string("^([a-z]+) (\\d+)/(\\d+)(?: (\\d+))?$")
-
 ## The panel's width. Sizes here are at 100% scale.
 const WIDTH := 560
 ## The log's height when shown.
@@ -60,16 +52,9 @@ const MARGIN := 24
 ## Between the panel's rows.
 const GAP := 12
 
-# =============================================================================
-# SIGNALS
-# =============================================================================
-
 ## Stop pressed while the build runs.
 signal stop_pressed
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _init() -> void:
 	name = "OpenRACBuildPanel"

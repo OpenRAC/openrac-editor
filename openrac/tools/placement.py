@@ -56,7 +56,7 @@ CLASS = re.compile(r"_(\d+)\.(?:glb|tscn)$")
 KINDS = {"Game/Mobys": "moby", "Game/Ties": "tie", "Game/Shrubs": "shrub"}
 
 
-# --- reading ---
+# --- Reading ---
 
 def read_matrix(text: str) -> tuple[np.ndarray, np.ndarray]:
     """A Transform3D's basis (rows, as the scene lists them) and origin."""
@@ -148,7 +148,12 @@ def model_of(project: Path, res: str) -> tuple[Path, np.ndarray] | None:
         m = RESOURCE.match(line)
         if m:
             ids[m.group(2)] = m.group(1)
-    model = re.search(r'^\[node name="Model" parent="\."[^\n]*? instance=ExtResource\("([^"]+)"\)\]\n(transform = Transform3D\(([^)]*)\))?', text, re.M)
+    model = re.search(
+        r'^\[node name="Model" parent="\."[^\n]*? instance=ExtResource\("([^"]+)"\)\]\n'
+        r'(transform = Transform3D\(([^)]*)\))?',
+        text,
+        re.M,
+    )
     if not model or model.group(1) not in ids:
         return None
     m = np.eye(4)
@@ -236,7 +241,7 @@ def convex_hull(P: np.ndarray) -> np.ndarray:
     return np.array(lower[:-1] + upper[:-1])
 
 
-# --- the ground ---
+# --- The ground ---
 
 class Ground:
     """The level's drawn ground: the floor's height under any point and the walls in any box."""
@@ -441,7 +446,7 @@ def tris_of(project, entry) -> np.ndarray:
     return T
 
 
-# --- setting things down ---
+# --- Setting things down ---
 
 def settle(ground: Ground, shape: Shape, basis: np.ndarray, origin: np.ndarray, hard: bool, water=None, name="",
            move=True, taken=None):
@@ -504,7 +509,9 @@ def settle_low(shape, basis, origin, look, height):
     # A turn too small to see is no change (a wide patch's edge can float on a slight bump).
     if not lowered and (basis is not turned or turn_degrees(start, basis) < TURN_OK):
         return start, origin, None, None
-    done = ", ".join((["turned with the slope"] if basis is turned else []) + ([f"lowered {drop:.2f}"] if lowered else []))
+    done = ", ".join(
+        (["turned with the slope"] if basis is turned else []) + ([f"lowered {drop:.2f}"] if lowered else [])
+    )
     return basis, origin + np.array([0, 0, -drop if lowered else 0.0]), done, None
 
 
@@ -610,7 +617,9 @@ def wall_inside(ground, shape, basis, origin, name="", floor_top=None, mobys=Fal
     out: touching a wall, or a small detail, is fine."""
     ps = shape.pose(basis)
     lo, hi = ps.lo + origin, ps.hi + origin
-    lo[2] = max(ps.bottom + origin[2] + 0.15 * ps.height, (floor_top if floor_top is not None else -1e9) + 0.1 * ps.height)
+    lo[2] = max(
+        ps.bottom + origin[2] + 0.15 * ps.height, (floor_top if floor_top is not None else -1e9) + 0.1 * ps.height
+    )
     if lo[2] >= hi[2] - 0.05 * ps.height:
         return False
     centre = (lo + hi) / 2
@@ -632,7 +641,7 @@ def tilt(basis: np.ndarray, up: np.ndarray, most: float = None) -> np.ndarray:
     return R @ basis
 
 
-# --- a whole scene ---
+# --- A whole scene ---
 
 def scene_path(project: Path) -> Path:
     found = sorted(Path(project).glob("levels/level_*/level_*.tscn"))

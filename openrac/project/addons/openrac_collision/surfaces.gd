@@ -5,10 +5,6 @@ extends RefCounted
 ## out of some of the game's queries. The game has no table of surfaces: the names below are
 ## inferences from how its code tests them (editor/README.md, Collision).
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
-
 ## The surface id without anything special about it, most of every level.
 const DEFAULT_SURFACE: int = 0x1f
 
@@ -58,9 +54,6 @@ const SOUNDS: PackedStringArray = ["Step sound 1", "Step sound 2", "Step sound 3
 ## The golden-ratio step that spreads the other ids around the colour wheel.
 const HUE_STEP: float = 0.381966
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 ## The display colour of a type byte's surface id, as the tiles' materials have it.
 static func colour(kind: int) -> Color:

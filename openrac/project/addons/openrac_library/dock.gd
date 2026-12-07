@@ -6,36 +6,6 @@ extends EditorDock
 ## for another level's moby that can come with its own logic, white for the rest (its look only, as
 ## static scenery, or on a class's logic).
 
-const Library = preload("library.gd")
-const AssetList = preload("asset_list.gd")
-const BehaviourInspector = preload("behaviour_inspector.gd")
-
-## The filter's choices.
-const SHOW_ALL: int = 0
-const SHOW_HERE: int = 1
-const SHOW_THIS_GAME: int = 2
-const SHOW_OTHER_GAMES: int = 3
-const SHOW_IMPORTS: int = 4
-
-## The names of assets this level has (placed with the game's logic).
-const FULL_COLOUR: Color = Color(0.55, 0.9, 0.55)
-## Another level's moby that can come with its own logic (library.gd import_refusal()).
-const IMPORT_COLOUR: Color = Color(0.55, 0.78, 1.0)
-## The rest: its look only.
-const LOOK_COLOUR: Color = Color(0.92, 0.92, 0.92)
-
-## The legend's text, a little smaller than the editor's: this times the editor's font size.
-const LEGEND_FONT: float = 12.0 / 14.0
-
-## Rows the level tree grows to before it scrolls (fit_tree()).
-const TREE_ROWS: int = 8
-
-## Previews made at most this many a frame, the rest in later frames.
-const PREVIEWS_PER_FRAME: int = 2
-
-## Previews kept on disk, so the dock shows them at once next time.
-const PREVIEW_CACHE: String = "user://asset_previews"
-
 var plugin: EditorPlugin
 
 ## The level the edited scene is (library.gd here_of()), or empty.
@@ -83,6 +53,36 @@ var note: Label
 var classes_menu: PopupMenu
 ## The colour legend's lines.
 var legend: VBoxContainer
+
+const Library = preload("library.gd")
+const AssetList = preload("asset_list.gd")
+const BehaviourInspector = preload("behaviour_inspector.gd")
+
+## The filter's choices.
+const SHOW_ALL: int = 0
+const SHOW_HERE: int = 1
+const SHOW_THIS_GAME: int = 2
+const SHOW_OTHER_GAMES: int = 3
+const SHOW_IMPORTS: int = 4
+
+## The names of assets this level has (placed with the game's logic).
+const FULL_COLOUR: Color = Color(0.55, 0.9, 0.55)
+## Another level's moby that can come with its own logic (library.gd import_refusal()).
+const IMPORT_COLOUR: Color = Color(0.55, 0.78, 1.0)
+## The rest: its look only.
+const LOOK_COLOUR: Color = Color(0.92, 0.92, 0.92)
+
+## The legend's text, a little smaller than the editor's: this times the editor's font size.
+const LEGEND_FONT: float = 12.0 / 14.0
+
+## Rows the level tree grows to before it scrolls (fit_tree()).
+const TREE_ROWS: int = 8
+
+## Previews made at most this many a frame, the rest in later frames.
+const PREVIEWS_PER_FRAME: int = 2
+
+## Previews kept on disk, so the dock shows them at once next time.
+const PREVIEW_CACHE: String = "user://asset_previews"
 
 
 func _init() -> void:
@@ -349,14 +349,13 @@ func show_report(text: String, failed: bool = false) -> void:
 	report.text = text
 
 	if failed:
-		report.add_theme_color_override("font_color", EditorInterface.get_editor_theme().get_color("warning_color", "Editor"))
+		report.add_theme_color_override("font_color",
+				EditorInterface.get_editor_theme().get_color("warning_color", "Editor"))
 	else:
 		report.remove_theme_color_override("font_color")
 
 
-# =============================================================================
-# THE LEVELS
-# =============================================================================
+# --- The levels ---
 
 ## Finds the levels again and lists them by game, disc and level.
 func rescan() -> void:
@@ -396,7 +395,8 @@ func rescan() -> void:
 
 		for kind in Library.KINDS:
 			var kind_item: TreeItem = tree.create_item(level_item)
-			kind_item.set_text(0, {"mobys": "Objects", "ties": "Big scenery", "shrubs": "Small scenery"}.get(kind, kind.capitalize()))
+			kind_item.set_text(0,
+					{"mobys": "Objects", "ties": "Big scenery", "shrubs": "Small scenery"}.get(kind, kind.capitalize()))
 			kind_item.set_metadata(0, {"level": level, "kind": kind})
 
 		level_item.collapsed = true
@@ -418,9 +418,7 @@ func assets_of(level: Dictionary) -> Array:
 	return assets_by_level[key]
 
 
-# =============================================================================
-# THE LIST
-# =============================================================================
+# --- The list ---
 
 ## Fills the list from the tree's selection, the search and the filter. With nothing selected, a
 ## search looks in every level (read as it goes); without a search, the edited level is shown.
@@ -550,8 +548,8 @@ func chosen_planet() -> String:
 	return planet.get_item_text(planet.selected) if planet != null and planet.selected > 0 else ""
 
 
-## Whether ASSET is what WORDS look for: its class number, or each word in its name or its
-## planet's, in any order ("turret gaspar", "gaspar turret" and "turret_gaspar" find turret_gaspar_1).
+## Whether ASSET is what WORDS look for: its class number, or each word in its name or its planet's,
+## in any order ("turret gaspar", "gaspar turret" and "turret_gaspar" find turret_gaspar_1).
 static func matches(asset: Dictionary, words: String) -> bool:
 	if words.is_empty() or str(asset["class"]) == words:
 		return true
@@ -606,7 +604,8 @@ func show_classes() -> void:
 	for number in here["classes"]["mobys"]:
 		# The dock's own name, as the list shows it, else the class scene's.
 		var label: String = Library.asset_name(String(here["game"]), "mobys", int(number))
-		entries.append([label if not label.is_empty() else Library.class_label(here["classes"]["mobys"][number], number),
+		entries.append([label if not label.is_empty() else Library.class_label(here["classes"]["mobys"][number],
+				number),
 			int(number)])
 
 	entries.sort_custom(func(a: Array, b: Array) -> bool: return a[0].naturalnocasecmp_to(b[0]) < 0)
@@ -632,9 +631,7 @@ func add(index: int) -> void:
 		plugin.add_in_view(asset)
 
 
-# =============================================================================
-# PREVIEWS
-# =============================================================================
+# --- Previews ---
 
 ## Shown until an asset's picture is made: a plain cube outline in COLOUR, drawn at the list's own
 ## size so it stays sharp (the editor's 16 px icons blur when scaled up).
@@ -710,7 +707,8 @@ func make_preview(asset: Dictionary) -> void:
 static func standing(mesh: Mesh, front: Vector3 = Vector3(1, 0, 0)) -> ArrayMesh:
 	var turned := ArrayMesh.new()
 	# The front goes to z (to the camera), the game's up to y and the side between them to x.
-	var ahead: Vector3 = Vector3(front.x, front.y, 0).normalized() if not Vector3(front.x, front.y, 0).is_zero_approx() \
+	var ahead: Vector3 = Vector3(front.x, front.y, 0).normalized() if not Vector3(front.x, front.y,
+			0).is_zero_approx() \
 		else Vector3(1, 0, 0)
 	var axes: Basis = Basis(Vector3(0, 0, 1).cross(ahead), Vector3(0, 0, 1), ahead).transposed()
 

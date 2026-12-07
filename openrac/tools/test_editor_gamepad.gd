@@ -4,6 +4,13 @@ extends EditorPlugin
 ## Input, as a real pad's driver does) in a headless editor, checks what each did and writes the
 ## results to the file named after --, then quits.
 
+var checks: Array = []
+var times: Dictionary = {}
+var scenario: String = ""
+var out_path: String = ""
+var started: int = 0
+var finished: bool = false
+
 const MOST_SECONDS: float = 90.0
 
 const SCENARIOS: PackedStringArray = ["first_press_focuses", "dpad_moves", "dpad_repeats", "next_panel", "tabs",
@@ -19,13 +26,6 @@ const LEFT_X := 6
 const LEFT_Y := 7
 const RIGHT_X := 8
 const RIGHT_Y := 9
-
-var checks: Array = []
-var times: Dictionary = {}
-var scenario: String = ""
-var out_path: String = ""
-var started: int = 0
-var finished: bool = false
 
 
 func _enter_tree() -> void:
@@ -103,13 +103,15 @@ func tap(index: JoyButton) -> void:
 
 
 func release_all() -> void:
-	for b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER,
+	for b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER,
+			JOY_BUTTON_RIGHT_SHOULDER,
 			JOY_BUTTON_BACK, JOY_BUTTON_START, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN,
 			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		button(b, false)
 	for b in [TOUCH_LEFT, TOUCH_RIGHT, PRESS_LEFT, PRESS_RIGHT]:
 		button(b, false)
-	for a in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+	for a in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y, JOY_AXIS_TRIGGER_LEFT,
+			JOY_AXIS_TRIGGER_RIGHT]:
 		axis(a, 0.0)
 	await frames(3)
 	# Close whatever a scenario left open.
@@ -246,7 +248,8 @@ func tabs() -> void:
 	await frames(2)
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
 	check("RB goes to the next tab", container.current_tab != before, container.current_tab)
-	check("and focus goes into it", focus() != null and container.get_current_tab_control().is_ancestor_of(focus()), focus())
+	check("and focus goes into it", focus() != null and container.get_current_tab_control().is_ancestor_of(focus()),
+			focus())
 	await tap(JOY_BUTTON_LEFT_SHOULDER)
 	check("LB comes back", container.current_tab == before, container.current_tab)
 
@@ -347,7 +350,8 @@ func number_field() -> void:
 	await frames(5)
 	var slider: Range = null
 	for c in EditorInterface.get_inspector().find_children("*", "EditorSpinSlider", true, false):
-		if c.is_visible_in_tree() and not c.read_only and c.focus_mode == Control.FOCUS_ALL and (c.value < c.max_value or c.allow_greater):
+		if c.is_visible_in_tree() and not c.read_only and c.focus_mode == Control.FOCUS_ALL and (c.value < c.max_value
+				or c.allow_greater):
 			slider = c
 			break
 	if slider == null:
@@ -450,7 +454,8 @@ func empty_panel() -> void:
 		await tap(JOY_BUTTON_BACK)
 		stuck = stuck or focus() == last
 		last = focus()
-	check("View never stays put", not stuck and dock.is_visible_in_tree(), "%s, shown %s" % [last, dock.is_visible_in_tree()])
+	check("View never stays put", not stuck and dock.is_visible_in_tree(),
+			"%s, shown %s" % [last, dock.is_visible_in_tree()])
 	remove_dock(dock)
 	dock.queue_free()
 	await frames(3)
@@ -494,7 +499,8 @@ func settings_dialog() -> void:
 	var inspector := owner
 	while inspector and inspector.get_class() != "SectionedInspector" and inspector.get_class() != "EditorInspector":
 		inspector = inspector.get_parent()
-	check("View, then down: a setting", owner != null and inspector != null and owner.get_class() != "EditorInspector", owner)
+	check("View, then down: a setting", owner != null and inspector != null and owner.get_class() != "EditorInspector",
+			owner)
 	await tap(JOY_BUTTON_B)
 	await frames(10)
 	check("B closes it", not dialog.visible)
@@ -518,7 +524,8 @@ func properties_rows() -> void:
 	var tall: float = first.size.y
 	await tap(JOY_BUTTON_A)
 	await frames(3)
-	check("A on a section opens or closes it", not is_equal_approx(first.size.y, tall), "%s to %s" % [tall, first.size.y])
+	check("A on a section opens or closes it", not is_equal_approx(first.size.y, tall),
+			"%s to %s" % [tall, first.size.y])
 	await tap(JOY_BUTTON_A)
 	await frames(3)
 	var rows: Array = [focus()]
@@ -538,7 +545,8 @@ func properties_rows() -> void:
 	EditorInterface.get_selection().clear()
 
 
-## The d-pad stays in its panel: down past the last row of the Level list's panel is not another panel.
+## The d-pad stays in its panel: down past the last row of the Level list's panel is not another
+## panel.
 func stays_in_panel() -> void:
 	var tree := level_tree()
 	tree.grab_focus()
@@ -572,7 +580,8 @@ func tabs_wrap() -> void:
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
 	check("RB on the last tab goes to the first", container.current_tab == 0, container.current_tab)
 	await tap(JOY_BUTTON_LEFT_SHOULDER)
-	check("LB on the first goes to the last", container.current_tab == container.get_tab_count() - 1, container.current_tab)
+	check("LB on the first goes to the last", container.current_tab == container.get_tab_count() - 1,
+			container.current_tab)
 
 
 func fly() -> void:
@@ -586,7 +595,8 @@ func fly() -> void:
 	var moved := camera.global_position - start.origin
 	var forward := -start.basis.z
 	forward.y = 0
-	check("the left stick flies forward", moved.length() > 0.1 and moved.normalized().dot(forward.normalized()) > 0.9, moved)
+	check("the left stick flies forward", moved.length() > 0.1 and moved.normalized().dot(forward.normalized()) > 0.9,
+			moved)
 	check("level, not up or down", absf(moved.y) < 0.01, moved)
 	var y0 := camera.global_position.y
 	axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)
@@ -601,7 +611,8 @@ func fly() -> void:
 	await frames(20)
 	var look1 := -camera.global_transform.basis.z
 	check("the right stick turns the view", look0.angle_to(look1) > 0.1, look0.angle_to(look1))
-	check("the left stick did not move the focus", focus() and focus().get_parent().get_class() == "Node3DEditorViewport", focus())
+	check("the left stick did not move the focus", focus()
+			and focus().get_parent().get_class() == "Node3DEditorViewport", focus())
 
 
 func turn_and_undo() -> void:
@@ -659,7 +670,8 @@ func carry_put_back() -> void:
 	check("B puts it back", moby().global_position.is_equal_approx(before), moby().global_position)
 	button(JOY_BUTTON_X, false)
 	await frames(3)
-	check("and letting go of X then moves nothing", moby().global_position.is_equal_approx(before), moby().global_position)
+	check("and letting go of X then moves nothing", moby().global_position.is_equal_approx(before),
+			moby().global_position)
 
 
 func bar() -> Control:
@@ -682,7 +694,9 @@ func hint() -> void:
 	click.pressed = false
 	Input.parse_input_event(click)
 	await get_tree().create_timer(0.6).timeout
-	check("a mouse click puts the mouse's hints in it", bar().is_visible_in_tree() and bar().get_hint_text().contains("Undo") and not bar().get_hint_text().begins_with("A:"), bar().get_hint_text())
+	check("a mouse click puts the mouse's hints in it", bar().is_visible_in_tree()
+			and bar().get_hint_text().contains("Undo") and not bar().get_hint_text().begins_with("A:"),
+			bar().get_hint_text())
 	EditorInterface.get_editor_settings().set_setting("interface/editor/display/hints", false)
 	await get_tree().create_timer(0.6).timeout # It slides away.
 	check("with Hints off, the mouse hides it", not bar().is_visible_in_tree())
@@ -743,7 +757,8 @@ func touch_click() -> void:
 	await mouse_to(target.get_global_transform_with_canvas() * (target.size / 2))
 	button(PRESS_RIGHT, true)
 	await frames(3)
-	check("pressing the right touchpad holds the left mouse button", Input.get_mouse_button_mask() & MOUSE_BUTTON_MASK_LEFT != 0)
+	check("pressing the right touchpad holds the left mouse button",
+			Input.get_mouse_button_mask() & MOUSE_BUTTON_MASK_LEFT != 0)
 	button(PRESS_RIGHT, false)
 	await frames(3)
 	check("and lets go", Input.get_mouse_button_mask() & MOUSE_BUTTON_MASK_LEFT == 0)

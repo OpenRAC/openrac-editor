@@ -40,8 +40,20 @@ def box(lo, hi):
     x0, y0, z0 = lo
     x1, y1, z1 = hi
     c = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-    faces = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6),
-             (3, 0, 4), (3, 4, 7)]
+    faces = [
+        (0, 2, 1),
+        (0, 3, 2),
+        (4, 5, 6),
+        (4, 6, 7),
+        (0, 1, 5),
+        (0, 5, 4),
+        (1, 2, 6),
+        (1, 6, 5),
+        (2, 3, 7),
+        (2, 7, 6),
+        (3, 0, 4),
+        (3, 4, 7),
+    ]
     return [[c[a], c[b], c[d]] for a, b, d in faces]
 
 
@@ -77,8 +89,10 @@ class Placement(unittest.TestCase):
         write_glb(level / "mobys" / "moby_1246.glb", box((-12, -12, 0), (12, 12, 24)), animated=True)  # an enemy
         for c in (500, 13, 1246):
             (level / "mobys" / f"moby_{c}.tscn").write_text(
-                f'[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_{c}.glb" id="model"]\n\n'
-                f'[node name="Moby_{c}" type="Node3D"]\n\n[node name="Model" parent="." instance=ExtResource("model")]\n'
+                f'[gd_scene format=3]\n\n'
+                f'[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_{c}.glb" id="model"]\n\n'
+                f'[node name="Moby_{c}" type="Node3D"]\n\n'
+                '[node name="Model" parent="." instance=ExtResource("model")]\n'
                 "transform = Transform3D(0.041666668, 0, 0, 0, 0.041666668, 0, 0, 0, 0.041666668, 0, 0, 0)\n")
         write_glb(level / "shrubs" / "shrub_1.glb", box((-0.5, -0.5, 0), (0.5, 0.5, 0.8)))      # a bush
         write_glb(level / "shrubs" / "shrub_2.glb", box((-1, -1, 0), (1, 1, 0.05)))            # rings in the sand
@@ -96,15 +110,22 @@ class Placement(unittest.TestCase):
         uid = (lambda n: f' uid="uid://b{n}x"') if saved else (lambda n: "")
         extra = (lambda n: f" unique_id={1000 + n}") if saved else (lambda n: "")
         lines = ['[gd_scene format=3]', '']
-        lines += [f'[ext_resource type="PackedScene"{uid(i)} path="res://{path}" id="{rid}"]' for i, (rid, path) in enumerate(files)]
+        lines += [
+            f'[ext_resource type="PackedScene"{uid(i)} path="res://{path}" id="{rid}"]'
+            for i, (rid, path) in enumerate(files)
+        ]
         lines += ['', f'[node name="Level" type="Node3D"{extra(0)}]', '',
                   f'[node name="Game" type="Node3D" parent="."{extra(1)}]', '',
                   f'[node name="Terrain" parent="Game"{extra(2)} instance=ExtResource("terrain")]', '']
         for i, (name, kind, cls, xform) in enumerate(things):
             parent = {"moby": "Game/Mobys", "shrub": "Game/Shrubs"}[kind]
             groups = ' groups=["openrac"]' if saved else ""
-            lines += [f'[node name="{name}" parent="{parent}"{extra(10 + i)}{groups} instance=ExtResource("{kind}_{cls}")]',
-                      f"transform = {xform}", "metadata/rc1_index = 0", ""]
+            lines += [
+                f'[node name="{name}" parent="{parent}"{extra(10 + i)}{groups} instance=ExtResource("{kind}_{cls}")]',
+                f"transform = {xform}",
+                "metadata/rc1_index = 0",
+                "",
+            ]
         self.scene.write_text("\n".join(lines), encoding="utf-8")
 
     def placed(self, **kw):
@@ -128,15 +149,20 @@ class Placement(unittest.TestCase):
         # The editor's save adds uid=, unique_id= and groups=: the things must still be seen.
         level = self.project / "levels" / "level_00"
         moby = level / "mobys" / "moby_500.tscn"
-        moby.write_text(moby.read_text().replace('type="PackedScene" path=', 'type="PackedScene" uid="uid://cmodel" path=')
-                        .replace('[node name="Model" parent="."', '[node name="Model" parent="." unique_id=7'))
+        moby.write_text(
+            moby.read_text()
+            .replace('type="PackedScene" path=', 'type="PackedScene" uid="uid://cmodel" path=')
+            .replace('[node name="Model" parent="."', '[node name="Model" parent="." unique_id=7')
+        )
         self.write([("Crate", "moby", 500, transform(0, 0, 0.5)), ("Up", "shrub", 1, transform(3, 0, 0.6))], saved=True)
         self.assertEqual(placement.main(self.project, check=True), 1)
         report = self.placed()
         self.assertIn("lowered", report["Crate"]["done"])
         self.assertAlmostEqual(self.origin("Crate")[2], 0.0, delta=0.02)
         self.assertAlmostEqual(self.origin("Up")[2], 0.0, delta=0.02)
-        self.assertIn('[node name="Crate" parent="Game/Mobys" unique_id=1010 groups=["openrac"]', self.scene.read_text())
+        self.assertIn(
+            '[node name="Crate" parent="Game/Mobys" unique_id=1010 groups=["openrac"]', self.scene.read_text()
+        )
         import map_check
         nodes = {n[0]: n[2] for n in map_check.scene_nodes(self.scene.read_text())}
         self.assertEqual(nodes["Crate"], "levels/level_00/mobys/moby_500.tscn")

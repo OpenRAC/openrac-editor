@@ -50,7 +50,10 @@ class Ties(unittest.TestCase):
             if index == 1:
                 node[1] = "transform = Transform3D(1, 0, 0, 0, 2, 0, 0, 0, 3, 21, 2, 3)"   # moved, each axis its scale
                 return node
-            copy = [node[0].replace("Tie_0002", "Tie_0003"), "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 8, 9)"]
+            copy = [
+                node[0].replace("Tie_0002", "Tie_0003"),
+                "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 8, 9)",
+            ]
             return node + [""] + copy + node[2:]
         out, changes, problems = self.pack(scene(self.ties, edit))
         self.assertEqual(problems, [])
@@ -63,7 +66,9 @@ class Ties(unittest.TestCase):
         self.assertEqual(out[2]["uid"], self.ties[2]["uid"])                       # takes after what it copies
 
     def test_a_class_the_level_lacks_is_refused(self):
-        text = scene(self.ties).replace('path="res://levels/level_00/ties/tie_2021.glb"', 'path="res://levels/level_00/ties/tie_9.glb"')
+        text = scene(self.ties).replace(
+            'path="res://levels/level_00/ties/tie_2021.glb"', 'path="res://levels/level_00/ties/tie_9.glb"'
+        )
         out, changes, problems = pack_family(read_scene_nodes(text, "Ties", "tie"), self.ties, {2020, 2021}, VALUES)
         self.assertIn("class 9 is not one of the level's", problems[0])
 

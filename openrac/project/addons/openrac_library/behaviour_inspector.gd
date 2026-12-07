@@ -5,6 +5,8 @@ extends EditorInspectorPlugin
 ## and moving, kept as rc1_behaviour metadata, which
 ## editor/behaviours.py packs and the game's map player plays. Undoable.
 
+var undo_redo: EditorUndoRedoManager
+
 ## Each preset's numbers, their defaults and steps (editor/behaviours.py PRESETS), and a hint.
 const PRESETS: Dictionary = {
 	"spin": {"speed": [90.0, -3600.0, 3600.0, "degrees a second"]},
@@ -22,9 +24,8 @@ const LABELS: Dictionary = {"spin": "Spin", "bob": "Bob", "patrol": "Patrol", "o
 	"face_hero": "Face Ratchet", "follow": "Follow Ratchet", "wander": "Wander"}
 
 ## The animation metadata: the one it plays standing, and the one while it moves.
-const ANIMATIONS: Array = [["sequence", "Standing animation", "Its own"], ["walk_sequence", "Moving animation", "Same as standing"]]
-
-var undo_redo: EditorUndoRedoManager
+const ANIMATIONS: Array = [["sequence", "Standing animation", "Its own"],
+		["walk_sequence", "Moving animation", "Same as standing"]]
 
 
 func _can_handle(object: Object) -> bool:
@@ -90,7 +91,8 @@ func section(node: Node3D) -> Control:
 	return box
 
 
-func number_row(node: Node3D, key: String, label: String, value: float, low: float, high: float, step: float) -> Control:
+func number_row(node: Node3D, key: String, label: String, value: float, low: float, high: float,
+		step: float) -> Control:
 	var row := HBoxContainer.new()
 	var name := Label.new()
 	name.text = label

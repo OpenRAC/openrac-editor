@@ -104,7 +104,8 @@ def update_godot(dest: Path, levels: list[int], split: bool, export, schema: int
             todo.append(i)
         elif (again or level_schema(level_dir(i)) != schema or not whole(i) or
               (gameplay_source is not None and
-               json.loads((level_dir(i) / "level.json").read_text(encoding="utf-8")).get("gameplay_source") != gameplay_source)):
+               json.loads((level_dir(i) / "level.json").read_text(encoding="utf-8")).get("gameplay_source")
+               != gameplay_source)):
             report["replaced"].append(i)
             todo.append(i)
         else:
@@ -176,7 +177,8 @@ def export_godot(out: Path, levels: list[int], anywhere: bool, split: bool, expo
         return f"OpenRAC Editor project{'s, one per level' if split else ''}: {dest}"
     report = update_godot(dest, levels, split, export, GODOT_SCHEMA, gameplay_source, carry, again)
     for done in report["carried"]:
-        # One line per level for the launcher (the launcher hides these lines: launcher/src/lib/toolErrors.ts, MARKERS).
+        # One line per level for the launcher (the launcher hides these lines:
+        # launcher/src/lib/toolErrors.ts, MARKERS).
         print(f"openrac-carry: {json.dumps(done, separators=(',', ':'))}", flush=True)
     said = [f"OpenRAC Editor project{'s' if split else ''} in {dest}:"]
     if report["kept"]:
@@ -582,8 +584,11 @@ def main() -> None:
                              "backups folder and their edits are carried onto the fresh ones")
     packing = commands.add_parser("pack")
     packing.add_argument("iso", type=Path)
-    packing.add_argument("project", type=Path,
-                         help="the OpenRAC Editor project the levels were edited in, or the folder of per-level projects")
+    packing.add_argument(
+        "project",
+        type=Path,
+        help="the OpenRAC Editor project the levels were edited in, or the folder of per-level projects",
+    )
     packing.add_argument("out", type=Path, help="where the packed levels go (under assets/ or build/)")
     packing.add_argument("--anywhere", action="store_true",
                          help="OUT may be outside this repository (the installed launcher's data folder)")
@@ -598,7 +603,9 @@ def main() -> None:
     adding.add_argument("iso", type=Path, help="the disc, or \"remembered\": the one the projects were read from")
     adding.add_argument("project", type=Path, help="one level's project (a project per level)")
     adding.add_argument("overrides", type=Path, help="the launcher's packs folder (<data>/overrides) to add it to")
-    adding.add_argument("--anywhere", action="store_true", help="accepted for the launcher; the planet goes to OVERRIDES")
+    adding.add_argument(
+        "--anywhere", action="store_true", help="accepted for the launcher; the planet goes to OVERRIDES"
+    )
     adding.add_argument("--keep-problems", action="store_true",
                         help="add it even when the level has problems a player would see (check-map)")
     for name, about in (("check", "pack every level of a level project's folder into a throwaway folder and "
@@ -706,7 +713,9 @@ def main() -> None:
                 remember_disc(args.project.resolve(), args.iso)
                 print(result["report"], end="")
                 print(f"Packed {result['levels']} level(s), {result['mobys']} edit(s): {result['dest']}")
-                program = args.states if args.states is None or args.states.is_file() else args.states.with_suffix(".exe")
+                program = (
+                    args.states if args.states is None or args.states.is_file() else args.states.with_suffix(".exe")
+                )
                 if program is not None and program.is_file() and args.data and args.levels:
                     import moby_states
                     for line in moby_states.after_pack(program, args.data, args.levels, result["dest"], args.project,

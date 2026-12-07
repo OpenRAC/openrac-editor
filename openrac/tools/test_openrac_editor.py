@@ -90,7 +90,9 @@ class SecondExportTests(unittest.TestCase):
         self.assertEqual(oe.level_schema(self.scene(dest, 1).parent), oe.GODOT_SCHEMA)
         backups = list((self.data / "levels" / "pal-backups").iterdir())
         self.assertEqual(len(backups), 1)
-        self.assertIn("my edit", (backups[0] / "level_01" / "levels" / "level_01" / "level_01.tscn").read_text(encoding="utf-8"))
+        self.assertIn(
+            "my edit", (backups[0] / "level_01" / "levels" / "level_01" / "level_01.tscn").read_text(encoding="utf-8")
+        )
 
     def test_godot_one_project_for_every_level(self):
         dest = self.data / "godot"
@@ -218,7 +220,8 @@ class CheckAndPlay(unittest.TestCase):
             with self.assertRaises(FormatError) as caught:
                 oe.remembered_disc(level)
             self.assertEqual(caught.exception.code, "file-missing")
-            # The launcher has no "Extract the levels" button once levels are there: name what it shows.
+            # The launcher has no "Extract the levels" button once levels are there: name what it
+            # shows.
             self.assertIn("press Pack", str(caught.exception))
             iso = Path(tmp) / "disc.iso"
             iso.write_bytes(b"x")
@@ -270,7 +273,10 @@ class CheckAndPlay(unittest.TestCase):
     def test_on_a_mac_the_game_draws_with_vulkan_like_the_launcher(self):
         with mock.patch.object(oe.sys, "platform", "darwin"), mock.patch.dict(oe.os.environ, {}, clear=True):
             self.assertEqual(oe.game_environment()["OPENRAC_GL_API"], "vulkan")
-        with mock.patch.object(oe.sys, "platform", "darwin"), mock.patch.dict(oe.os.environ, {"OPENRAC_GL_API": "desktop"}):
+        with (
+            mock.patch.object(oe.sys, "platform", "darwin"),
+            mock.patch.dict(oe.os.environ, {"OPENRAC_GL_API": "desktop"}),
+        ):
             self.assertEqual(oe.game_environment()["OPENRAC_GL_API"], "desktop")
         with mock.patch.object(oe.sys, "platform", "linux"), mock.patch.dict(oe.os.environ, {}, clear=True):
             self.assertNotIn("OPENRAC_GL_API", oe.game_environment())
@@ -299,7 +305,9 @@ class CheckAndPlay(unittest.TestCase):
                               r'transform = Transform3D\(([^)]*)\)', text)
             values = [float(v) for v in found.group(2).split(",")]
             values[0], values[3], values[6] = -values[0], -values[3], -values[6]
-            scene.write_text(text[:found.start(2)] + ", ".join(map(str, values)) + text[found.end(2):], encoding="utf-8")
+            scene.write_text(
+                text[: found.start(2)] + ", ".join(map(str, values)) + text[found.end(2) :], encoding="utf-8"
+            )
             check = subprocess.run([sys.executable, str(tool), "check", str(level)], capture_output=True, text=True)
             self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
             problems = [line for line in check.stdout.splitlines() if line.startswith("openrac-problem: ")]
@@ -346,7 +354,9 @@ class CheckAndPlay(unittest.TestCase):
                               r'transform = Transform3D\(([^)]*)\)', text)
             values = [float(v) for v in found.group(2).split(",")]
             values[9] += 1.0
-            scene.write_text(text[:found.start(2)] + ", ".join(map(str, values)) + text[found.end(2):], encoding="utf-8")
+            scene.write_text(
+                text[: found.start(2)] + ", ".join(map(str, values)) + text[found.end(2) :], encoding="utf-8"
+            )
             stats = level / "levels" / "level_00" / "level.json"
             original = json.loads(stats.read_text(encoding="utf-8"))
             for version in (PAL1, JP):

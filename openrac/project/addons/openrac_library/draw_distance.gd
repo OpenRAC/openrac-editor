@@ -5,11 +5,11 @@ extends RefCounted
 ## draws far less of a big level. Set on the renderer only: nothing of it is saved, and the nodes'
 ## own visibility range comes back when the light mode is off.
 
-## The groups under Game whose instances carry rc1_draw_distance.
-const GROUPS: PackedStringArray = ["Ties", "Shrubs"]
-
 ## The scenes drawn at the game's distances now, by instance id.
 static var lit: Dictionary = {}
+
+## The groups under Game whose instances carry rc1_draw_distance.
+const GROUPS: PackedStringArray = ["Ties", "Shrubs"]
 
 
 ## Whether the editor runs in its light mode (the editor sets EditorInterface's meta).

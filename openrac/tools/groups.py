@@ -302,4 +302,6 @@ if __name__ == "__main__":
     sys.argv = [a for a in sys.argv if a != "--debug"]
     if len(sys.argv) not in (4, 5) or sys.argv[1] != "write":
         sys.exit(__doc__)
-    print(f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows")
+    print(
+        f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows"
+    )

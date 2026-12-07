@@ -42,8 +42,8 @@ public:
 	EditorIntro();
 };
 
-// OpenRAC Editor: while a gamepad is used, a gold frame glides from one focused control to the next,
-// so the eye follows where the focus went.
+// OpenRAC Editor: while a gamepad is used, a gold frame glides from one focused control to the
+// next, so the eye follows where the focus went.
 class EditorFocusGlide : public Control {
 	GDCLASS(EditorFocusGlide, Control);
 

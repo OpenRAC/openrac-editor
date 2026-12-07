@@ -23,7 +23,8 @@ from collections import Counter, defaultdict
 SAME_VOICE = 0.5
 # Voices whose centres are this close are merged (rac1: Qwark's two recording sessions are 0.58).
 MERGE = 0.6
-# Lines shorter than this make an unreliable print: they join the nearest voice, but never start one.
+# Lines shorter than this make an unreliable print: they join the nearest voice, but never start
+# one.
 SURE_SECONDS = 1.2
 ROUNDS = 4
 
@@ -71,7 +72,9 @@ def group(items: list[tuple[str, list[float], float]], same: float = SAME_VOICE,
     for _ in range(ROUNDS):
         if not centres:
             break
-        assignment = {ident: max(range(len(centres)), key=lambda k: dot(prints[ident], centres[k])) for ident in sure_ids}
+        assignment = {
+            ident: max(range(len(centres)), key=lambda k: dot(prints[ident], centres[k])) for ident in sure_ids
+        }
         members = [[i for i in sure_ids if assignment[i] == k] for k in range(len(centres))]
         kept = [k for k in range(len(centres)) if members[k]]
         centres = [centre([prints[m] for m in members[k]]) for k in kept]

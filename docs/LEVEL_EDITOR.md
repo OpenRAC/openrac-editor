@@ -1050,9 +1050,9 @@ told apart by its size and SHA-1 (`wads.identify`). Its three discs hold the
 same table of contents layout and the same levels but for a few files, and go
 through the same readers: only the executable's normal table moves (v2.00's is
 at `0x238E80`). A level is numbered as the game numbers it (its level header's
-number), so the folders have gaps: Going Commando 0–20, 22–26 and 30 (the
-Insomniac Museum); Up Your Arsenal 1–55 but for 15, 25, 37 and 38;
-Deadlocked 0–74 with its multiplayer maps and split-screen copies. The
+number), so the folders have gaps: Going Commando 0 to 20, 22 to 26 and 30 (the
+Insomniac Museum); Up Your Arsenal 1 to 55 but for 15, 25, 37 and 38;
+Deadlocked 0 to 74 with its multiplayer maps and split-screen copies. The
 launcher's Mods page lists them by name.
 
 | What | Going Commando | Up Your Arsenal | Deadlocked |

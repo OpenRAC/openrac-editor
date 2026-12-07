@@ -298,13 +298,19 @@ def info(t, near=None):
     nz = N[:, 2]
     total = float(A.sum())
     out = {
-        "triangles": int(len(A)), "area_m2": round(total), "triangles_per_100m2": round(len(A) / total * 100, 1),
+        "triangles": int(len(A)),
+        "area_m2": round(total),
+        "triangles_per_100m2": round(len(A) / total * 100, 1),
         "median_edge": round(float(np.median(E)), 2),
-        "flat": round(float(A[nz > 0.9].sum() / total), 2), "slope": round(float(A[(nz <= 0.9) & (nz >= 0.3)].sum() / total), 2),
-        "wall": round(float(A[np.abs(nz) < 0.3].sum() / total), 2), "overhang": round(float(A[nz < -0.3].sum() / total), 2),
-        "light_mean": round(float(lum.mean()), 2), "light_spread": round(float(lum.std()), 2),
+        "flat": round(float(A[nz > 0.9].sum() / total), 2),
+        "slope": round(float(A[(nz <= 0.9) & (nz >= 0.3)].sum() / total), 2),
+        "wall": round(float(A[np.abs(nz) < 0.3].sum() / total), 2),
+        "overhang": round(float(A[nz < -0.3].sum() / total), 2),
+        "light_mean": round(float(lum.mean()), 2),
+        "light_spread": round(float(lum.std()), 2),
         "in_shadow": round(float(A[lum < 0.4].sum() / total), 2),
-        "textures": len(T), "top_textures": sorted(((k, round(v / total, 3)) for k, v in T.items()), key=lambda x: -x[1])[:10],
+        "textures": len(T),
+        "top_textures": sorted(((k, round(v / total, 3)) for k, v in T.items()), key=lambda x: -x[1])[:10],
         "nodes": [n for n, _, _ in t.nodes],
     }
     if U:
@@ -505,7 +511,12 @@ def value_noise3(q, seed=0, octaves=1):
         f = f * f * (3 - 2 * f)
 
         def h(dx, dy, dz):
-            x = (i[:, 0] + dx) * 73856093 ^ (i[:, 1] + dy) * 19349663 ^ (i[:, 2] + dz) * 83492791 ^ (seed + o) * 2654435761
+            x = (
+                (i[:, 0] + dx) * 73856093
+                ^ (i[:, 1] + dy) * 19349663
+                ^ (i[:, 2] + dz) * 83492791
+                ^ (seed + o) * 2654435761
+            )
             x = (x ^ (x >> 13)) * 1274126177
             return ((x ^ (x >> 16)) & 0xFFFF) / 65535.0
         v = 0
@@ -647,7 +658,9 @@ def bake_light(t, args, others=()):
         # a mid grey times the colour there now.
         alb = getattr(p, "albedo", None)
         if alb is None:
-            alb = 0.45 * np.clip(p.attrs["COLOR_0"][:, :3], 0, 2) if "COLOR_0" in p.attrs else np.full((len(P), 3), 0.45)
+            alb = (
+                0.45 * np.clip(p.attrs["COLOR_0"][:, :3], 0, 2) if "COLOR_0" in p.attrs else np.full((len(P), 3), 0.45)
+            )
         tri_albedo.append(np.asarray(alb, np.float64)[p.faces].mean(1))
     tris = np.concatenate(tris)
     tri_albedo = np.clip(np.concatenate(tri_albedo), 0, 0.95)
@@ -658,7 +671,14 @@ def bake_light(t, args, others=()):
         x0, y0 = np.percentile(V[:, 0], 2), np.percentile(V[:, 1], 2)
         x1, y1 = np.percentile(V[:, 0], 98), np.percentile(V[:, 1], 98)
     inside = (V[:, 0] >= x0) & (V[:, 0] <= x1) & (V[:, 1] >= y0) & (V[:, 1] <= y1)
-    region = [x0, y0, x1, y1, float(V[inside, 2].min()) if inside.any() else 0, float(V[inside, 2].max()) if inside.any() else 1]
+    region = [
+        x0,
+        y0,
+        x1,
+        y1,
+        float(V[inside, 2].min()) if inside.any() else 0,
+        float(V[inside, 2].max()) if inside.any() else 1,
+    ]
     tc = tris.mean(1)
     near = (tc[:, 0] > x0 - 60) & (tc[:, 0] < x1 + 60) & (tc[:, 1] > y0 - 60) & (tc[:, 1] < y1 + 60)
     bounce = float(getattr(args, "bounce", 0.0) or 0.0)
@@ -742,9 +762,13 @@ def bake_light(t, args, others=()):
             m = m & ~keep
         p.attrs["COLOR_0"][m] = col[m]
         k += n
-    return {"vertices": int(inside.sum()), "in_shadow": round(float((shadow[inside] > 0.5).mean()), 2) if inside.any() else 0,
-            "mean_ao": round(float(ao[inside].mean()), 2) if inside.any() else 0, "region": [round(v, 1) for v in region],
-            "lights": len(lights)}
+    return {
+        "vertices": int(inside.sum()),
+        "in_shadow": round(float((shadow[inside] > 0.5).mean()), 2) if inside.any() else 0,
+        "mean_ao": round(float(ao[inside].mean()), 2) if inside.any() else 0,
+        "region": [round(v, 1) for v in region],
+        "lights": len(lights),
+    }
 
 
 def bake_models(t, args):
@@ -898,7 +922,11 @@ def rock_density(P, rock):
     bulge = rock.get("bulge", 0.15)
     taper = rock.get("taper", 0.2)
     # Profile: narrow foot (undercut), wide shoulder at 70%, rounded top.
-    prof = (1 - under * np.clip(1 - t / 0.6, 0, 1) ** 1.5) * (1 + bulge * np.exp(-((t - 0.72) / 0.18) ** 2)) * (1 - taper * t)
+    prof = (
+        (1 - under * np.clip(1 - t / 0.6, 0, 1) ** 1.5)
+        * (1 + bulge * np.exp(-(((t - 0.72) / 0.18) ** 2)))
+        * (1 - taper * t)
+    )
     prof = prof * np.where(t > 0.9, np.sqrt(np.clip(1 - ((t - 0.9) / 0.1) ** 2, 0, 1)) * 0.5 + 0.5, 1)
     sx, sy = rock.get("stretch", [1.0, 1.0])
     ang = math.radians(rock.get("yaw", 0))
@@ -1069,8 +1097,15 @@ def build(t, recipe, args):
         c = Terrain.__new__(Terrain)
         c.path = Path(args.collision); c.json = {"asset": {"version": "2.0"}}
         c.images, c.textures, c.samplers = [], [], []
-        c.materials = [{"name": f"rc1_surface_{recipe.get('surface', 0x1F):02x}", "pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.5, 0.5, 1]}}]
-        c.nodes = [["RocksCollision", None, [Prim(0, {"POSITION": cV, "NORMAL": np.tile([0, 0, 1.0], (len(cV), 1))}, cF)]]]
+        c.materials = [
+            {
+                "name": f"rc1_surface_{recipe.get('surface', 0x1F):02x}",
+                "pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.5, 0.5, 1]},
+            }
+        ]
+        c.nodes = [
+            ["RocksCollision", None, [Prim(0, {"POSITION": cV, "NORMAL": np.tile([0, 0, 1.0], (len(cV), 1))}, cF)]]
+        ]
         c.save(args.collision)
         out["collision_triangles"] = int(len(cF))
     return out
@@ -1108,7 +1143,9 @@ def auto_texture(t, recipe, args):
                 for dy in (-1, 0, 1):
                     best = max(best, key.get((int(q[0] // cell) + dx, int(q[1] // cell) + dy), -1e9))
             lip[i] = 0 < best - q[2] < recipe.get("lip", 4.0)
-    creep = value_noise3(centre / 24.0, 9, 2) > 1 - recipe.get("creepers", 0.42)   # creepers: the share of walls they cover
+    creep = value_noise3(centre / 24.0, 9, 2) > 1 - recipe.get(
+        "creepers", 0.42
+    )  # creepers: the share of walls they cover
     kind = np.full(len(centre), "wall", dtype=object)
     kind[creep] = "creeper"
     kind[lip] = "lip"
@@ -1129,7 +1166,9 @@ def auto_texture(t, recipe, args):
         if not sel.any():
             continue
         used, inverse = np.unique(p.faces[sel].reshape(-1), return_inverse=True)
-        prims.append(Prim(t.material_for(styles[name]), {k: v[used] for k, v in p.attrs.items()}, inverse.reshape(-1, 3)))
+        prims.append(
+            Prim(t.material_for(styles[name]), {k: v[used] for k, v in p.attrs.items()}, inverse.reshape(-1, 3))
+        )
     node[2] = prims
     tile = recipe.get("tile", 3.0)
     tiles = recipe.get("tiles", {})            # a kind's own tile size, e.g. {"wall": 5}
@@ -1259,18 +1298,28 @@ def stroke(t, args, op):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="terrain", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog="terrain", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="op", required=True)
-    s = sub.add_parser("info"); s.add_argument("terrain"); s.add_argument("--near", type=float, nargs=3, metavar=("X", "Y", "R"))
+    s = sub.add_parser("info")
+    s.add_argument("terrain")
+    s.add_argument("--near", type=float, nargs=3, metavar=("X", "Y", "R"))
     s = sub.add_parser("undo"); s.add_argument("terrain")
-    s = sub.add_parser("uv"); s.add_argument("terrain"); s.add_argument("--tile", type=float, default=3.0); add_brush(s); add_filters(s)
-    s = sub.add_parser("paint"); s.add_argument("terrain"); s.add_argument("--texture", required=True,
-                                                                          help="the picture, as the glb names it (textures/terrain_0003.png)")
+    s = sub.add_parser("uv")
+    s.add_argument("terrain")
+    s.add_argument("--tile", type=float, default=3.0)
+    add_brush(s)
+    add_filters(s)
+    s = sub.add_parser("paint")
+    s.add_argument("terrain")
+    s.add_argument("--texture", required=True, help="the picture, as the glb names it (textures/terrain_0003.png)")
     add_brush(s); add_filters(s)
     s.add_argument("--noise", type=float, default=0.0, help="paint in patches this many units wide")
     s.add_argument("--coverage", type=float, default=0.5, help="with --noise: the share of faces painted")
-    s = sub.add_parser("sculpt"); s.add_argument("terrain"); s.add_argument("--mode", required=True,
-                                                                           choices=["raise", "lower", "smooth", "roughen", "flatten"])
+    s = sub.add_parser("sculpt")
+    s.add_argument("terrain")
+    s.add_argument("--mode", required=True, choices=["raise", "lower", "smooth", "roughen", "flatten"])
     add_brush(s)
     s = sub.add_parser("bake-light"); s.add_argument("terrain")
     s.add_argument("--sun", type=float, nargs=2, default=[-40.0, 50.0], metavar=("AZIMUTH", "ELEVATION"))
@@ -1287,12 +1336,22 @@ def main(argv=None):
                    help="light bounced once off the surfaces round, times this (0: a warm guess from below)")
     s.add_argument("--sun-samples", type=int, default=1, help="sun directions for soft shadows")
     s.add_argument("--sun-soft", type=float, default=0.0, help="the sun's width in degrees (soft shadow edges)")
-    s.add_argument("--keep-tint", action="store_true", help="multiply by the colours there now instead of replacing them")
+    s.add_argument(
+        "--keep-tint", action="store_true", help="multiply by the colours there now instead of replacing them"
+    )
     s.add_argument("--models", nargs="*", default=[], help="model glbs baked with the terrain (each shades the others)")
-    s.add_argument("--model-tint", type=float, default=0.0, help="with --models: their light times this (0: as the terrain)")
+    s.add_argument(
+        "--model-tint", type=float, default=0.0, help="with --models: their light times this (0: as the terrain)"
+    )
     s.add_argument("--subdivide", type=float, default=0.0, help="with --models: split their faces to this size first")
-    s.add_argument("--glow", type=float, default=0.0, help="with --models: vertices brighter than this keep their colour")
-    s.add_argument("--lights", help="a json list of point lights: {\"at\": [x, y, z], \"colour\": [r, g, b], \"radius\": r, \"size\": s} (a size: soft shadows)")
+    s.add_argument(
+        "--glow", type=float, default=0.0, help="with --models: vertices brighter than this keep their colour"
+    )
+    s.add_argument(
+        "--lights",
+        help="a json list of point lights: "
+        "{\"at\": [x, y, z], \"colour\": [r, g, b], \"radius\": r, \"size\": s} (a size: soft shadows)",
+    )
     s = sub.add_parser("rock-add"); s.add_argument("terrain")
     s.add_argument("--at", type=float, nargs=3, required=True, metavar=("X", "Y", "Z_FOOT"))
     s.add_argument("--radius", type=float, required=True); s.add_argument("--height", type=float, required=True)
@@ -1315,10 +1374,25 @@ def main(argv=None):
         if args.op == "rock-clear":
             recipe["rocks"] = []
         else:
-            recipe.setdefault("rocks", []).append({
-                "x": args.at[0], "y": args.at[1], "z0": args.at[2], "z1": args.at[2] + args.height, "radius": args.radius,
-                "undercut": args.undercut, "bulge": args.bulge, "taper": args.taper, "roughness": args.roughness,
-                "layering": args.layering, "layer": args.layer, "yaw": args.yaw, "warp": args.warp, "stretch": args.stretch, "seed": args.seed})
+            recipe.setdefault("rocks", []).append(
+                {
+                    "x": args.at[0],
+                    "y": args.at[1],
+                    "z0": args.at[2],
+                    "z1": args.at[2] + args.height,
+                    "radius": args.radius,
+                    "undercut": args.undercut,
+                    "bulge": args.bulge,
+                    "taper": args.taper,
+                    "roughness": args.roughness,
+                    "layering": args.layering,
+                    "layer": args.layer,
+                    "yaw": args.yaw,
+                    "warp": args.warp,
+                    "stretch": args.stretch,
+                    "seed": args.seed,
+                }
+            )
         rpath.write_text(json.dumps(recipe, indent=1) + "\n", encoding="utf-8", newline="\n")
         result = {"rocks": len(recipe["rocks"]), "recipe": str(rpath)}
     else:

@@ -13,8 +13,14 @@ extends RefCounted
 ## What an asset does when placed (status()):
 ## - FULL: this level has its class, so it is the game's own moby, tie or shrub (the class scene
 ##   or model of this level is placed, and pack writes a record);
-## - LOOK: anything else, placed as static scenery under Game/StaticAssets (openrac/tools/static_assets.py
-##   bakes it into the level's terrain at pack, with collision when rc1_static_collision is on).
+## - LOOK: anything else, placed as static scenery under Game/StaticAssets
+##   (openrac/tools/static_assets.py bakes it into the level's terrain at pack, with collision when
+##   rc1_static_collision is on).
+
+static var names_by_game: Dictionary = {}
+
+## Each level folder's placed moby classes, by its scene's time: {dir: [time, {class: true}]}.
+static var placed_cache: Dictionary = {}
 
 const KINDS: PackedStringArray = ["mobys", "ties", "shrubs"]
 
@@ -48,12 +54,15 @@ const FOLDERS_SETTING: String = "openrac/library/folders"
 ## ("kind<TAB>class<TAB>name", then the model's front when front_of() guesses it wrong: x, -x, y
 ## or -y), read once.
 const NAMES_DIR: String = "res://addons/openrac_library/names"
-static var names_by_game: Dictionary = {}
+
+## A 1x1 white PNG, in base64.
+const WHITE_PNG: String = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+
+## How thin a model is on y, against its other sides, to count as flat (front_of()).
+const FLAT: float = 0.35
 
 
-# =============================================================================
-# WHERE THINGS ARE
-# =============================================================================
+# --- Where things are ---
 
 ## This project's game and disc, from where it sits: {"game", "disc", "games"}, where "games" is
 ## the folder that holds the game folders (assets/levels, or <install>/active).
@@ -185,9 +194,7 @@ static func level_name(title: String, every_level: bool) -> String:
 	return name.left(name.rfind(" (")) if name.contains(" (") else name
 
 
-# =============================================================================
-# ASSETS
-# =============================================================================
+# --- Assets ---
 
 ## A level's assets: [{"kind", "class", "name", "model", "scene", "scale", "game", "disc", "level",
 ## "level_name", "dir"}], mobys first, by class. "model" is the class's .glb (absolute), "scene" its
@@ -266,8 +273,8 @@ static func status(asset: Dictionary, here: Dictionary) -> String:
 	return FULL if classes.has(int(asset["class"])) else LOOK
 
 
-## Why ASSET cannot come into the level HERE with its own class and logic (editor/foreign_classes.py),
-## or "" when it can.
+## Why ASSET cannot come into the level HERE with its own class and logic
+## (editor/foreign_classes.py), or "" when it can.
 static func import_refusal(asset: Dictionary, here: Dictionary) -> String:
 	if asset.is_empty() or here.is_empty():
 		return "Open a level first."
@@ -298,8 +305,8 @@ static func import_refusal(asset: Dictionary, here: Dictionary) -> String:
 
 
 ## Why ASSET cannot come into the level HERE with a simple move of the editor (walk, patrol, follow
-## Ratchet...) in place of its own logic, or "" when it can: any object of this level, and any object
-## of another level of the disc, made by the game even (its class's code never runs then).
+## Ratchet...) in place of its own logic, or "" when it can: any object of this level, and any
+## object of another level of the disc, made by the game even (its class's code never runs then).
 static func simple_refusal(asset: Dictionary, here: Dictionary) -> String:
 	if asset.is_empty() or here.is_empty():
 		return "Open a level first."
@@ -372,10 +379,6 @@ static func original_classes(dir: String, level: int) -> Variant:
 	return found
 
 
-## Each level folder's placed moby classes, by its scene's time: {dir: [time, {class: true}]}.
-static var placed_cache: Dictionary = {}
-
-
 ## The moby classes placed in the level at DIR (its scene's moby_<class>.tscn resources), or null
 ## without its scene. pack copies an imported class's start from such a moby, so a class only the
 ## game's code makes cannot come.
@@ -426,9 +429,7 @@ static func here_of(scene_path: String) -> Dictionary:
 		"dir": dir, "classes": classes}
 
 
-# =============================================================================
-# BRINGING AN ASSET IN
-# =============================================================================
+# --- Bringing an asset in ---
 
 ## The res:// file to place for ASSET in the level HERE: this level's own class scene or model for
 ## a FULL asset; else a static copy of its model under res://library (made once, imported).
@@ -597,10 +598,6 @@ static func scene_of(path: String) -> Node3D:
 	return scene
 
 
-## A 1x1 white PNG, in base64.
-const WHITE_PNG: String = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
-
-
 ## The .glb at PATH with its textures inside it as data, so that reading it never asks the editor
 ## to import a file (outside the project, or under SKINS_DIR); empty when it cannot be read.
 static func self_contained(path: String) -> PackedByteArray:
@@ -649,10 +646,6 @@ static func front_of(path: String) -> Vector3:
 		return Vector3(0, 1, 0)
 
 	return Vector3(1, 0, 0)
-
-
-## How thin a model is on y, against its other sides, to count as flat (front_of()).
-const FLAT: float = 0.35
 
 
 ## The animations' names of the model at PATH, in order (a skin's: "seq_00"...).
@@ -705,9 +698,9 @@ static func import_files(files: PackedStringArray) -> void:
 	filesystem.reimport_files(files)
 
 
-## The model as static scenery (openrac/tools/static_assets.py validate()): no skin, no animation and no
-## bone weights, its mesh as it is stored (the class's bind pose). The skeleton's joints go too:
-## without the skin they are empty nodes, a long chain in the Level list.
+## The model as static scenery (openrac/tools/static_assets.py validate()): no skin, no animation
+## and no bone weights, its mesh as it is stored (the class's bind pose). The skeleton's joints go
+## too: without the skin they are empty nodes, a long chain in the Level list.
 static func still(json: Dictionary) -> void:
 	json.erase("skins")
 	json.erase("animations")
@@ -898,8 +891,10 @@ static func named_front(game: String, kind: String, number: int) -> String:
 ## The side of ASSET's model to show and turn to the camera, in its own axes: the names table's
 ## when it gives one, else front_of()'s guess.
 static func front_for(asset: Dictionary) -> Vector3:
-	var named: String = named_front(String(asset.get("game", "")), String(asset.get("kind", "")), int(asset.get("class", -1)))
-	var sides: Dictionary = {"x": Vector3(1, 0, 0), "-x": Vector3(-1, 0, 0), "y": Vector3(0, 1, 0), "-y": Vector3(0, -1, 0)}
+	var named: String = named_front(String(asset.get("game", "")), String(asset.get("kind", "")),
+			int(asset.get("class", -1)))
+	var sides: Dictionary = {"x": Vector3(1, 0, 0), "-x": Vector3(-1, 0, 0), "y": Vector3(0, 1, 0),
+			"-y": Vector3(0, -1, 0)}
 
 	if sides.has(named):
 		return sides[named]

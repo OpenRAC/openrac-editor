@@ -12,7 +12,8 @@ way, keeping the model loaded between lines.
     python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc listen --languages en
     python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc voices
     python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc name --voice en-3 --character Clank
-    python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc speak --model chatterbox-multilingual --line KEY:0
+    python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc speak \
+        --model chatterbox-multilingual --line KEY:0
     python3 openrac/tools/voice_lab.py --data DATA --game rac1 --version ntsc pack
 
 DATA is the launcher's data folder: the work goes in DATA/voices, the pack in DATA/overrides.
@@ -81,7 +82,7 @@ class Session:
             self.speaker.close()
             self.speaker = None
 
-    # ---- commands --------------------------------------------------------------------------------
+    # --- Commands ---
 
     def hardware(self, **_) -> dict:
         return hardware.detect()

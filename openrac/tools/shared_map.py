@@ -111,7 +111,11 @@ def diff(target: bytes, bases: list[tuple[int, bytes]], own: bytearray) -> list[
     n = len(target)
     while p < n:
         s = None
-        if 0 <= last_end and last_end + BLOCK <= len(joined) and joined[last_end:last_end + BLOCK] == target[p:p + BLOCK]:
+        if (
+            0 <= last_end
+            and last_end + BLOCK <= len(joined)
+            and joined[last_end : last_end + BLOCK] == target[p : p + BLOCK]
+        ):
             s = last_end
         elif p + BLOCK <= n:
             s = index.get(target[p:p + BLOCK])
@@ -171,9 +175,7 @@ def wad_spans(data: bytes) -> list[tuple[int, int, bytes]]:
     return found
 
 
-# =============================================================================
-# DISC MODELS PLACED IN THE LEVEL (static imports baked into terrain.glb)
-# =============================================================================
+# --- Disc models placed in the level (static imports baked into terrain.glb) ---
 
 def _glb(data: bytes) -> tuple[dict, int]:
     """A GLB's JSON and where its binary chunk's bytes start in the file."""
@@ -226,7 +228,8 @@ def static_parts(project: Path, levels: Path, sources: Sources) -> list[tuple[by
                 except (KeyError, MapError):
                     continue
                 by_bytes.setdefault(port_bytes[at:at + count * width * size], (at, count, width, size))
-            # triangles() gives each node's primitives in this order: the same walk names their world.
+            # triangles() gives each node's primitives in this order: the same walk names their
+            # world.
             walk = []
             for index, node in enumerate(document.list("nodes")):
                 if "mesh" not in node:
@@ -235,7 +238,9 @@ def static_parts(project: Path, levels: Path, sources: Sources) -> list[tuple[by
                 flip = 1 if static_assets.determinant(world) < 0 else 0
                 for primitive in document.list("meshes")[node["mesh"]]["primitives"]:
                     walk.append((world, gltf_read.invert(world), flip, primitive))
-            for (world, inverse, flip, primitive), (attrs, order, _) in zip(walk, static_assets.triangles(document, matrix)):
+            for (world, inverse, flip, primitive), (attrs, order, _) in zip(
+                walk, static_assets.triangles(document, matrix)
+            ):
                 raw = {k: _raw(document, v) for k, v in primitive["attributes"].items()}
                 for key, kind, m in (("POSITION", "point", world), ("NORMAL", "normal", inverse)):
                     if key in attrs and raw.get(key) in by_bytes:
@@ -261,9 +266,7 @@ def _raw(document, index: int) -> bytes:
     return bytes(data[at:at + a["count"] * width * size])
 
 
-# =============================================================================
-# THE MAP
-# =============================================================================
+# --- The map ---
 
 def make(planet: Path, out: Path, about: dict, disc, survey: dict, levels: Path, project: Path) -> dict:
     """Writes OUT, the map of the planet pack PLANET (Add as Planet's), whose game bytes come from
@@ -418,9 +421,7 @@ def _file_parts(rel, data, replaces, disc, sources, levels, donors, statics, own
     return parts
 
 
-# =============================================================================
-# EXPORT
-# =============================================================================
+# --- Export ---
 
 def default_levels(version: str) -> Path:
     """The extracted levels of OpenRAC beside the editor, for VERSION."""

@@ -133,9 +133,28 @@ class EditorMCP(unittest.TestCase):
 
     def test_1_lists_the_level_tools_resources_and_prompts(self):
         names = {t["name"] for t in self.tools}
-        for name in ("project_info", "level_check", "planet_set", "planet_add", "class_list", "class_search",
-                     "moby_list", "moby_add", "level_place", "level_check_map", "moby_set", "moby_remove", "ground_at", "cutscene_write",
-                     "cutscene_add", "cutscene_check", "cutscene_frame", "job_wait", "batch", "undo"):
+        for name in (
+            "project_info",
+            "level_check",
+            "planet_set",
+            "planet_add",
+            "class_list",
+            "class_search",
+            "moby_list",
+            "moby_add",
+            "level_place",
+            "level_check_map",
+            "moby_set",
+            "moby_remove",
+            "ground_at",
+            "cutscene_write",
+            "cutscene_add",
+            "cutscene_check",
+            "cutscene_frame",
+            "job_wait",
+            "batch",
+            "undo",
+        ):
             self.assertIn(name, names)
         prompts = {p["name"] for p in self.editor.rpc("prompts/list")["result"]["prompts"]}
         self.assertIn("cutscene_dialogue", prompts)
@@ -204,9 +223,12 @@ class EditorMCP(unittest.TestCase):
         self.assertEqual(planet.settings(self.editor.project).get(planet.ID), "museum.1234abcd")
 
     def test_3d_an_add_while_another_comes_in_waits(self):
-        flag = ('for p in editor.get_base_control().find_children("*", "", true, false):\n'
-                '\tif p.get_script() != null and String(p.get_script().resource_path).ends_with("openrac_library/dock.gd"):\n'
-                '\t\tp.plugin.waiting_for_import = %s\n\t\treturn true\nreturn false')
+        flag = (
+            'for p in editor.get_base_control().find_children("*", "", true, false):\n'
+            '\tif p.get_script() != null and '
+            'String(p.get_script().resource_path).ends_with("openrac_library/dock.gd"):\n'
+            '\t\tp.plugin.waiting_for_import = %s\n\t\treturn true\nreturn false'
+        )
         self.assertTrue(self.editor.call("run_gdscript", {"code": flag % "true"})["result"])
         answer = self.editor.call("moby_add", {"class": 11, "position": [40, 0, 0]})
         self.assertEqual(answer.get("state"), "running", answer)
@@ -235,10 +257,11 @@ class EditorMCP(unittest.TestCase):
         self.assertIn("Meeting", [c["name"] for c in self.editor.call("cutscene_list")["cutscenes"]])
         back = self.editor.call("cutscene_get", {"name": "Meeting"})["document"]
         self.assertEqual(back["length"], 300)
-        # The editor keeps the camera as the game plays it: keys sampled along each shot, a cut where
-        # each shot starts.
+        # The editor keeps the camera as the game plays it: keys sampled along each shot, a cut
+        # where each shot starts.
         self.assertEqual([k["t"] for k in back["camera"]["keys"] if k.get("cut")], [0, 121])
-        # Looking at an actor: towards where its track has it (2, 2, 0 and a unit up), from (3, 0, 1.6).
+        # Looking at an actor: towards where its track has it (2, 2, 0 and a unit up), from (3, 0,
+        # 1.6).
         turn = next(k for k in back["camera"]["keys"] if k["t"] == 121)["rotation"]
         self.assertAlmostEqual(turn[2], math.atan2(2, -1), delta=0.05)
         self.assertEqual(back["subtitles"][0]["text"]["en"], "Hello there.")
@@ -263,8 +286,8 @@ class EditorMCP(unittest.TestCase):
         self.assertTrue(info["why_not"])
         self.assertIn(info["why_not"][:20], self.editor.error("level_check"))
 
-        # A headless editor draws nothing, so a picture through a cutscene's camera fails at once and
-        # says so (an editor with a window answers with a job that ends with the picture).
+        # A headless editor draws nothing, so a picture through a cutscene's camera fails at once
+        # and says so (an editor with a window answers with a job that ends with the picture).
         self.editor.call("cutscene_write", {"name": "Look", "document": {"length": 60, "camera": {"keys": [
             {"t": 0, "eye": [8, 8, 4], "look_at": [1, 2, 1], "cut": True}]}}})
         self.assertIn("headless", self.editor.error("cutscene_frame", {"name": "Look", "t": 10}))

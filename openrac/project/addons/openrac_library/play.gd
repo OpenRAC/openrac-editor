@@ -9,11 +9,6 @@ extends HBoxContainer
 ## editor-open): --openrac-python, --openrac-tools, --openrac-packed, and for play --openrac-data,
 ## --openrac-levels and --openrac-states (the game program sits beside the states program).
 
-## The button's gold, as the game's bolts.
-const GOLD := Color("f5c040")
-## The build's status in the middle of the editor.
-const BuildPanel = preload("build_panel.gd")
-
 var play_button: Button
 var dialog: AcceptDialog
 var problems: ItemList
@@ -29,6 +24,11 @@ var stopped: bool = false
 var panel: BuildPanel
 ## Fix in the dialog when the map has problems (openrac_editor.py check-map --fix).
 var fix_button: Button
+
+## The button's gold, as the game's bolts.
+const GOLD := Color("f5c040")
+## The build's status in the middle of the editor.
+const BuildPanel = preload("build_panel.gd")
 
 
 func _init() -> void:
@@ -100,7 +100,8 @@ func style_button() -> void:
 	play_button.custom_minimum_size = Vector2(maxf(150 * scale, widest + 70 * scale), 0)
 	play_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var dark := Color("1d1608")
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color",
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
+			"font_hover_pressed_color",
 			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
 		play_button.add_theme_color_override(state, dark)
 	play_button.add_theme_color_override("font_disabled_color", dark * Color(1, 1, 1, 0.6))
@@ -159,8 +160,8 @@ static func this_level() -> Dictionary:
 	return {}
 
 
-## The game program beside the states program STATES (openrac-rac1-pal-states -> openrac-rac1-pal), or
-## "". Only the program's own name changes: a folder with "-states" in it stays as it is.
+## The game program beside the states program STATES (openrac-rac1-pal-states -> openrac-rac1-pal),
+## or "". Only the program's own name changes: a folder with "-states" in it stays as it is.
 static func game_beside(states: String) -> String:
 	if states.is_empty():
 		return ""
@@ -407,7 +408,8 @@ func show_result(code: int, lines: PackedStringArray) -> void:
 	# Next to the problem list the text takes what it needs, up to a few lines; alone it fills the
 	# dialog. Either way a longer text scrolls.
 	var text_height: float = summary.get_minimum_size().y
-	summary_scroll.custom_minimum_size.y = minf(text_height, 120 * EditorInterface.get_editor_scale()) if problems.visible else 0.0
+	summary_scroll.custom_minimum_size.y = minf(text_height,
+			120 * EditorInterface.get_editor_scale()) if problems.visible else 0.0
 	summary_scroll.size_flags_vertical = Control.SIZE_FILL if problems.visible else Control.SIZE_EXPAND_FILL
 	dialog.size = wanted
 	dialog.popup_centered_clamped(wanted, 0.8)

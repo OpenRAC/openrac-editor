@@ -4,14 +4,6 @@ extends EditorDock
 ## shows what the plugin (plugin.gd) tells it and passes each button to it; the edits themselves
 ## are in level_faces.gd and class_collision.gd.
 
-const Surfaces = preload("surfaces.gd")
-const Help = preload("help.gd")
-const ClassCollision = preload("class_collision.gd")
-
-# =============================================================================
-# VARIABLES
-# =============================================================================
-
 ## The plugin that does what the buttons ask.
 var plugin: EditorPlugin
 
@@ -72,9 +64,9 @@ var mode_option: OptionButton
 ## The help page.
 var help_text: RichTextLabel
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
+const Surfaces = preload("surfaces.gd")
+const Help = preload("help.gd")
+const ClassCollision = preload("class_collision.gd")
 
 ## The finest step a position takes across (the leaves' grid), in game units.
 const STEP_ACROSS: float = 0.0625
@@ -85,9 +77,6 @@ const SWATCH: Vector2 = Vector2(18, 14)
 ## The width a wrapped label keeps, at a display scale of 100%.
 const TEXT_WIDTH: float = 220.0
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _init() -> void:
 	title = "Collision"
@@ -482,7 +471,8 @@ func enable(group: String, on: bool) -> void:
 
 ## The type byte the controls give.
 func chosen_kind() -> int:
-	return Surfaces.type_byte(surface_option.get_selected_id(), sound_option.get_selected_id(), excluded_check.button_pressed)
+	return Surfaces.type_byte(surface_option.get_selected_id(), sound_option.get_selected_id(),
+			excluded_check.button_pressed)
 
 
 ## The vector of three spin boxes.

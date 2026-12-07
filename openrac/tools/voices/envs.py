@@ -137,7 +137,7 @@ class Home:
             env.pop(name, None)
         return env
 
-    # ---- uv -------------------------------------------------------------------------------------
+    # --- Uv ---
 
     def own_uv(self, system: str = sys.platform) -> Path:
         return self.root / "uv" / ("uv.exe" if system == "win32" else "uv")
@@ -188,7 +188,7 @@ class Home:
     def uv(self, report=lambda text: None) -> Path:
         return self.find_uv() or self.fetch_uv(report)
 
-    # ---- environments ---------------------------------------------------------------------------
+    # --- Environments ---
 
     def install_commands(self, uv: Path, ident: str, python: str, packages: list[str], backend: str | None,
                          system: str = sys.platform) -> list[list[str]]:

@@ -65,7 +65,7 @@ PARENTS = ("Game/Collision", "Game/HeroWalls")
 EDITS = ("rc1_removed", "rc1_added", "rc1_hero_removed")  # the plugin's metadata on Game/Collision
 
 
-# --- export --------------------------------------------------------------------------------------
+# --- Export ---
 
 def tile_of(p: tuple) -> tuple[int, int]:
     return (sum(q[0] for q in p) // 3 // TILE, sum(q[1] for q in p) // 3 // TILE)
@@ -141,7 +141,7 @@ def add_collision_nodes(scene, res: str, manifest: dict) -> None:
                        instance=scene.resource("PackedScene", f"{res}/{entry['file']}", name.lower()))
 
 
-# --- reading the scene ---------------------------------------------------------------------------
+# --- Reading the scene ---
 
 HEAD = re.compile(r'^\[(\w+)((?:\s+\w+=(?:"[^"]*"|\w+\([^)]*\)|[\w.-]+))*)\s*\]$')
 ATTR = re.compile(r'(\w+)=("([^"]*)"|\w+\("([^"]*)"\)|[\w.-]+)')
@@ -334,7 +334,11 @@ def unchanged(project: Path, level_dir: Path, nodes: list[dict], manifest: dict)
     seen = set()
     for node in nodes:
         entry = written.get(node["name"])
-        if entry is None or node["parent"] not in PARENTS or node["instance"] != f"res://{level_dir.relative_to(project).as_posix()}/{entry['file']}":
+        if (
+            entry is None
+            or node["parent"] not in PARENTS
+            or node["instance"] != f"res://{level_dir.relative_to(project).as_posix()}/{entry['file']}"
+        ):
             return False
         if transform_of(node) != IDENTITY or surface_of(node) is not None:
             return False
@@ -455,7 +459,7 @@ def scene_collision(project: Path, level_dir: Path, text: str) -> dict | None:
     return result
 
 
-# --- packing -------------------------------------------------------------------------------------
+# --- Packing ---
 
 def pack_block(block: bytes, scene: dict) -> tuple[bytes | None, list[str], list[str]]:
     """The collision block with the scene's edits (None when they change nothing), what changed,
@@ -528,7 +532,7 @@ def tile_name(key: tuple) -> str:
     return f"Tile_{x:02}_{y:02}"
 
 
-# --- the level data: core and index with the new block -------------------------------------------
+# --- The level data: core and index with the new block ---
 
 def core_with(core: bytes, index: bytes, at: int, room: int, block: bytes) -> tuple[bytes, bytes, list[str]]:
     """The core data and core index with BLOCK as the level's collision. It is written where the
@@ -556,7 +560,9 @@ def core_with(core: bytes, index: bytes, at: int, room: int, block: bytes) -> tu
         f"(the level's memory after the core moves up {len(out) - len(core)} bytes)"]
 
 
-def level_data_patches(data: bytes, core: bytes, index: bytes, original_index: bytes, compress) -> list[tuple[int, bytes]]:
+def level_data_patches(
+    data: bytes, core: bytes, index: bytes, original_index: bytes, compress
+) -> list[tuple[int, bytes]]:
     """The level data's changed byte runs, (offset in the data, bytes) whole sectors, for a new core
     (compressed into the room of the disc's core stream, padded with zeros) and index. DATA is the
     level data as on the disc (its sectors)."""

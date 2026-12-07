@@ -5,11 +5,6 @@ extends RefCounted
 ## (voice_lab.py's RESULT and PROGRESS prefixes) on a thread of its own, so the editor never waits.
 ## poll() hands what arrived to the editor's thread.
 
-const RESULT: String = "openrac-voices: "
-const PROGRESS: String = "openrac-voices-progress: "
-## Lines the process printed for people, kept to say why it stopped.
-const KEPT_LINES: int = 30
-
 var pipe: Dictionary = {}
 var reader: Thread
 var error_reader: Thread
@@ -18,13 +13,20 @@ var lock := Mutex.new()
 var inbox: Array = []
 var last_lines: PackedStringArray = []
 var next_id: int = 0
-## Each command waiting for its answer, by id: [command, Callable(ok: bool, result: Variant, error: String)].
+## Each command waiting for its answer, by id: [command, Callable(ok: bool, result: Variant, error:
+## String)].
 var pending: Dictionary = {}
 var stopped_told: bool = false
 
+const RESULT: String = "openrac-voices: "
+const PROGRESS: String = "openrac-voices-progress: "
+## Lines the process printed for people, kept to say why it stopped.
+const KEPT_LINES: int = 30
+
 
 ## The command line for the process: voice_lab.py with the folders the launcher named.
-static func arguments(tools: String, data: String, overrides: String, game: String, version: String) -> PackedStringArray:
+static func arguments(tools: String, data: String, overrides: String, game: String,
+		version: String) -> PackedStringArray:
 	var args := PackedStringArray([tools.path_join("voice_lab.py"), "--data", data])
 
 	if overrides != "":

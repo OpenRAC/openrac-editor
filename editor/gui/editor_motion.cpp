@@ -91,13 +91,14 @@ double EditorIntro::_now() const {
 	return clock;
 }
 
-// Everything on the intro is sized from the window, so it keeps its proportions from a small window to a big one.
+// Everything on the intro is sized from the window, so it keeps its proportions from a small window
+// to a big one.
 float EditorIntro::_unit() const {
 	return MAX((float)EDSCALE, get_size().y / 720.0f);
 }
 
-// Follows the progress dialog: new text shows at once (a fade on each change flickered, as steps change several
-// times a second), and the last text fades out a moment after the dialog goes quiet.
+// Follows the progress dialog: new text shows at once (a fade on each change flickered, as steps
+// change several times a second), and the last text fades out a moment after the dialog goes quiet.
 double EditorIntro::_loading_alpha(double p_now) {
 	const String current = leave_at < 0 && ProgressDialog::get_singleton() ? ProgressDialog::get_singleton()->get_state_text() : String();
 	if (!current.is_empty()) {
@@ -174,7 +175,8 @@ void EditorIntro::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_PROCESS: {
-			// While the editor loads, frames come seldom: a long wait moves the show on only a little.
+			// While the editor loads, frames come seldom: a long wait moves the show on only a
+			// little.
 			const uint64_t now_usec = OS::get_singleton()->get_ticks_usec();
 			if (last_usec != 0) {
 				clock += MIN((now_usec - last_usec) / 1000000.0, 0.1);
@@ -220,7 +222,8 @@ void EditorIntro::_notification(int p_what) {
 			if (logo.is_null()) {
 				return;
 			}
-			// The logo rises and comes up; when leaving it grows a little as it fades (into the editor).
+			// The logo rises and comes up; when leaving it grows a little as it fades (into the
+			// editor).
 			const double in = ease_out(phase(t, LOGO_IN, LOGO_IN_END));
 			const float grow = 0.94 + 0.06 * in + 0.08 * gone;
 			const Size2 logo_size = logo->get_size() * grow;
@@ -228,8 +231,8 @@ void EditorIntro::_notification(int p_what) {
 			const Vector2 logo_pos = center - logo_size / 2 + Vector2(0, 18 * unit * (1.0 - in)); // Dead centre.
 			draw_texture_rect(logo, Rect2(logo_pos, logo_size), false, Color(1, 1, 1, in * alpha));
 
-			// What is loading right now, small in the bottom right corner. The last thing stays a moment,
-			// so quick steps can still be read.
+			// What is loading right now, small in the bottom right corner. The last thing stays a
+			// moment, so quick steps can still be read.
 			const double text_alpha = _loading_alpha(t);
 			if (text_alpha > 0.0) {
 				const Ref<Font> main = get_theme_font(SNAME("main"), EditorStringName(EditorFonts));

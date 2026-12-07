@@ -81,7 +81,9 @@ def after_pack(program: Path, data: Path, levels: Path, packed: Path, project: P
             key = moby["key"]
             moby["name"] = names[key] if 0 <= key < len(names) else None
         result["packed"], result["names"] = True, names
-        (folder / "moby_states.json").write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+        (folder / "moby_states.json").write_text(
+            json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        )
         lines.append(f"level {number:02}: moby start states updated")
     return lines
 
@@ -110,7 +112,9 @@ def main() -> None:
             result = states(program, args.data, args.levels, number, args.ticks)
         except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError) as error:
             sys.exit(f"level {number}: moby start states failed ({error})")
-        (folder / "moby_states.json").write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+        (folder / "moby_states.json").write_text(
+            json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        )
         print(f"level {number}: {len(result['mobys'])} mobys")
 
 

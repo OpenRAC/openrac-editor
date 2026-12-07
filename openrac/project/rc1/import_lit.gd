@@ -5,10 +5,6 @@ extends EditorScenePostImport
 ## it at level load, a moby's its own colours. Godot's glTF import keeps the colours but leaves
 ## its materials unaware of them. Display only: nothing here runs in the game.
 
-# =============================================================================
-# METHODS
-# =============================================================================
-
 ## The shader that lights a tie or shrub as the game does (one colour per light slot).
 const LIT_OBJECT: Shader = preload("res://rc1/lit_object.gdshader")
 

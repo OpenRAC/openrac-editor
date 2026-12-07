@@ -1,20 +1,21 @@
 @tool
 extends EditorInspectorPlugin
 ## The Planet section in the Properties of a level (the top object in the Level list): the name the
-## ship's menu shows when the level is added as a new planet (openrac/tools/planet.py). It is kept in
-## project.godot ([openrac] planet/name), as the editor has no Project Settings window.
-## Share Map writes the level as one .openrac-map file players add in OpenRAC and play
-## (openrac/tools/shared_map.py): the maker's own bytes only, the game's come from each player's disc.
+## ship's menu shows when the level is added as a new planet (openrac/tools/planet.py). It is kept
+## in project.godot ([openrac] planet/name), as the editor has no Project Settings window. Share Map
+## writes the level as one .openrac-map file players add in OpenRAC and play
+## (openrac/tools/shared_map.py): the maker's own bytes only, the game's come from each player's
+## disc.
+
+## The export running in the background, and its result window.
+static var worker: Thread
+static var result: AcceptDialog
 
 const Play = preload("play.gd")
 
 const NAME_SETTING: String = "openrac/planet/name"
 const ID_SETTING: String = "openrac/planet/id"
 const AUTHOR_SETTING: String = "openrac/map/author"
-
-## The export running in the background, and its result window.
-static var worker: Thread
-static var result: AcceptDialog
 
 ## What the ship's menu shows at most (planet.py MOST_NAME).
 const MOST_NAME: int = 40

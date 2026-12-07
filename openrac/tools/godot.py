@@ -143,8 +143,9 @@ class LevelWriter(levelwrite.LevelWriter):
         problems = level.problems if fmt.lenient else None
         self.write_environment(level_sky(level, fmt))
         self.scene.node("Game", ".", "Node3D", transform=transform(GAME_TO_GODOT))
-        # The terrain lit as the game lights it at level load: Ratchet & Clank's (lighting) and Going
-        # Commando's (world_lighting), as the port's writer does; the other games' go out unlit.
+        # The terrain lit as the game lights it at level load: Ratchet & Clank's (lighting) and
+        # Going Commando's (world_lighting), as the port's writer does; the other games' go out
+        # unlit.
         lit = self.normals is not None and (fmt.lighting or fmt.world_lighting)
         lights = (light_bank(level.gameplay), self.normals) if lit else None
         self.write_terrain(terrain(level.block(unpack("<I", level.index, 0x08)[0]), lod, lights, problems)
@@ -185,9 +186,11 @@ class LevelWriter(levelwrite.LevelWriter):
         if tables is None:
             return
         spark = effects.spark_texture(self.level)
-        pictures = {"ball": (f"fx_{effects.BALL_TEXTURE}.png", effects.effect_texture(self.level, effects.BALL_TEXTURE)),
-                    "ring": (f"fx_{effects.RING_TEXTURE}.png", effects.effect_texture(self.level, effects.RING_TEXTURE)),
-                    "spark": (f"part_{spark}.png", None if spark is None else effects.particle_texture(self.level, spark))}
+        pictures = {
+            "ball": (f"fx_{effects.BALL_TEXTURE}.png", effects.effect_texture(self.level, effects.BALL_TEXTURE)),
+            "ring": (f"fx_{effects.RING_TEXTURE}.png", effects.effect_texture(self.level, effects.RING_TEXTURE)),
+            "spark": (f"part_{spark}.png", None if spark is None else effects.particle_texture(self.level, spark)),
+        }
         if any(texture is None for _, texture in pictures.values()):
             return
         out = self.dir / "effects"
@@ -223,8 +226,8 @@ class LevelWriter(levelwrite.LevelWriter):
         rotation_order XYZ makes the Inspector show the game's own Euler
         angles (R = Rz * Ry * Rx); the transform itself is exact either way.
         """
-        # The class names and update functions are Ratchet & Clank's (moby_classes.tsv, games/rac1/decomp):
-        # another game's class numbers mean other classes.
+        # The class names and update functions are Ratchet & Clank's (moby_classes.tsv,
+        # games/rac1/decomp): another game's class numbers mean other classes.
         names = moby_class_names() if self.fmt.class_names else {}
         readable = readable_names() if self.fmt.class_names else {}
         logic = moby_logic(self.level.id) if self.fmt.class_names else {}
@@ -272,15 +275,19 @@ class LevelWriter(levelwrite.LevelWriter):
             return [m.mesh] + ([m.metal] if m.metal is not None else [])
         shown = [mesh for p in placements if p["class_id"] in models for mesh in meshes(models[p["class_id"]])]
         animated = [m.skeleton for m in models.values() if m.skeleton is not None]
-        self.stats["mobys"] = {"classes": len(set(classes) | placed),
-                               "named_classes": sum(c in names for c in set(classes) | placed),
-                               "instances": len(placements), "model_classes": len(models),
-                               "class_triangles": sum(mesh.triangles for m in models.values() for mesh in meshes(m)),
-                               "textures": len({key for m in models.values() for mesh in meshes(m) for key in mesh.faces}),
-                               "mesh_instances": len(shown), "triangles": sum(m.triangles for m in shown),
-                               "animated_classes": len(animated),
-                               "bones": sum(len(s.joints) + sum(j.post_scale for j in s.joints) for s in animated),
-                               "animations": sum(len(s.animations) for s in animated)}
+        self.stats["mobys"] = {
+            "classes": len(set(classes) | placed),
+            "named_classes": sum(c in names for c in set(classes) | placed),
+            "instances": len(placements),
+            "model_classes": len(models),
+            "class_triangles": sum(mesh.triangles for m in models.values() for mesh in meshes(m)),
+            "textures": len({key for m in models.values() for mesh in meshes(m) for key in mesh.faces}),
+            "mesh_instances": len(shown),
+            "triangles": sum(m.triangles for m in shown),
+            "animated_classes": len(animated),
+            "bones": sum(len(s.joints) + sum(j.post_scale for j in s.joints) for s in animated),
+            "animations": sum(len(s.animations) for s in animated),
+        }
         if self.editable_collision:
             self.stats["mobys"]["collision"] = collision
             moby_collision_scene.write_manifest(self.dir, written, files)
@@ -300,7 +307,9 @@ class LevelWriter(levelwrite.LevelWriter):
         scale, = unpack("<f", core, start + 0x24)
 
         def add(scene) -> None:
-            stats = moby_collision_scene.add_class_collision_nodes(scene, blob, joints, scale, class_id, self.dir, self.res)
+            stats = moby_collision_scene.add_class_collision_nodes(
+                scene, blob, joints, scale, class_id, self.dir, self.res
+            )
             totals["classes"] += 1 if blob is not None else 0
             totals["primitives"] += stats["primitives"]
             totals["triangles"] += stats["triangles"]
@@ -399,11 +408,16 @@ def write_project(project: Path, levels: list[int], region: str = "PAL", game: s
                 else f"Ratchet & Clank levels ({region})")
     else:
         fmt = games.FORMATS[game]
-        # Going Commando plays and its moby edits are packed back. The other later games are early access.
+        # Going Commando plays and its moby edits are packed back. The other later games are early
+        # access.
         tag = "" if game == "rac2" else ", early access"
         name = (f"{fmt.title}: {fmt.level_name(levels[0])} ({region}{tag})" if len(levels) == 1
                 else f"{fmt.title} levels ({region}{tag})")
-    (project / "project.godot").write_text(PROJECT.format(main=main, name=name, addons=", ".join(f'"{cfg}"' for _, cfg in ADDONS)), encoding="utf-8", newline="\n")
+    (project / "project.godot").write_text(
+        PROJECT.format(main=main, name=name, addons=", ".join(f'"{cfg}"' for _, cfg in ADDONS)),
+        encoding="utf-8",
+        newline="\n",
+    )
     refresh_editor_files(project)
 
 

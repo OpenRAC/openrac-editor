@@ -3,15 +3,15 @@ extends SceneTree
 ## (voices_lab.gd) in the editor, against voice_lab.py on a workspace the Python half made.
 ## User arguments: the result file, Python, the tools folder, the data folder.
 
-const Lab = preload("res://addons/openrac_library/voices_lab.gd")
-const VoicesDock = preload("res://addons/openrac_library/voices_dock.gd")
-
 var steps: Dictionary = {}
 var stage: int = 0
 var frames: int = 0
 var lab: Lab
 var dock: VoicesDock
 var answers: Array = []
+
+const Lab = preload("res://addons/openrac_library/voices_lab.gd")
+const VoicesDock = preload("res://addons/openrac_library/voices_dock.gd")
 
 
 func _process(_delta: float) -> bool:
@@ -37,7 +37,8 @@ func _process(_delta: float) -> bool:
 			lab.poll()
 			if answers.size() == 3 or frames > 3000:
 				steps["answers"] = answers.map(func(a: Array) -> Array: return [a[0], a[1], a[3]])
-				steps["device"] = answers[0][2].get("device", "") if answers.size() > 0 and answers[0][2] is Dictionary else ""
+				steps["device"] = answers[0][2].get("device",
+						"") if answers.size() > 0 and answers[0][2] is Dictionary else ""
 				steps["clank_lines"] = answers[1][2]["total"] if answers.size() > 1 and answers[1][2] is Dictionary else -1
 				steps["busy_after"] = lab.busy()
 				lab.stop()
@@ -48,7 +49,8 @@ func _process(_delta: float) -> bool:
 				start_dock(args)
 				stage = 2
 		2:
-			if (dock.model_list.item_count > 0 and dock.voice_tree.get_root() != null and dock.line_tree.get_root() != null) or frames > 6000:
+			if (dock.model_list.item_count > 0 and dock.voice_tree.get_root() != null
+					and dock.line_tree.get_root() != null) or frames > 6000:
 				steps["models_listed"] = dock.model_list.item_count
 				steps["hardware_text"] = dock.hardware_label.text
 				steps["disc_text"] = dock.disc_label.text

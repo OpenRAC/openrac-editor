@@ -60,7 +60,7 @@ SHAPES = {"SphereMesh": mc.SPHERE, "CylinderMesh": mc.CYLINDER, "CapsuleMesh": m
 KINDS = {name: kind for kind, name in mc.KIND_NAMES.items()}
 
 
-# --- the class: its blob and its joints ------------------------------------------------------------
+# --- The class: its blob and its joints ---
 
 def class_collision(core: bytes, start: int) -> tuple[int, mc.Blob | None]:
     """The offset (+0x10) of the class at START in the core data, and its blob (None without one)."""
@@ -100,7 +100,7 @@ def joint_at(joints: list, j: int) -> tuple:
     return joints[j] if 0 <= j < len(joints) else (0.0, 0.0, 0.0)
 
 
-# --- export ----------------------------------------------------------------------------------------
+# --- Export ---
 
 def number(x: float) -> str:
     from godot import number as n
@@ -231,7 +231,7 @@ def write_manifest(level_dir: Path, scenes: dict[int, str], files: dict[str, str
     (level_dir / "mobys" / MANIFEST).write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
-# --- reading a class scene back --------------------------------------------------------------------
+# --- Reading a class scene back ---
 
 def meta(node: dict, key: str):
     value = node["properties"].get(f"metadata/rc1_{key}")
@@ -439,7 +439,7 @@ def scene_blob(project: Path, text: str, disc: mc.Blob | None, joints: list) -> 
     return True, blob, []
 
 
-# --- the class scene from a command ----------------------------------------------------------------
+# --- The class scene from a command ---
 
 def replace_in_scene(path: Path, blob: mc.Blob) -> None:
     """Puts BLOB (made by moby_collision.generate) into a class scene's Collision node in place of
@@ -458,7 +458,9 @@ def replace_in_scene(path: Path, blob: mc.Blob) -> None:
         raise FormatError(f"{path}: not inside an OpenRAC Editor project")
     blocks = [b for b in re.split(r"\n+(?=\[)", text.strip("\n"))]
     # The old shapes go, folders under Collision and their shapes too (scene_blob reads them all).
-    blocks = [b for b in blocks if not (b.startswith("[node ") and re.search(r'parent="Collision[/"]', b.splitlines()[0]))]
+    blocks = [
+        b for b in blocks if not (b.startswith("[node ") and re.search(r'parent="Collision[/"]', b.splitlines()[0]))
+    ]
     while True:  # resources no remaining block refers to
         used = set(re.findall(r'(?:Ext|Sub)Resource\("([^"]+)"\)', "\n".join(blocks)))
         keep = [b for b in blocks if not (re.match(r"\[(ext|sub)_resource ", b) and
@@ -489,7 +491,7 @@ def replace_in_scene(path: Path, blob: mc.Blob) -> None:
     path.write_text("\n\n".join(out) + "\n", encoding="utf-8", newline="\n")
 
 
-# --- packing ---------------------------------------------------------------------------------------
+# --- Packing ---
 
 def unchanged_scenes(level_dir: Path) -> bool:
     """Whether every class scene and collision file is as the export wrote it (mobys/collision.json)."""
@@ -556,7 +558,9 @@ def pack_classes(level, project: Path, level_dir: Path) -> tuple[dict[int, bytes
     return edits, changes, problems
 
 
-def core_with_classes(core: bytes, index: bytes, level, edits: dict[int, bytes | None]) -> tuple[bytes, bytes, list[str]]:
+def core_with_classes(
+    core: bytes, index: bytes, level, edits: dict[int, bytes | None]
+) -> tuple[bytes, bytes, list[str]]:
     """The core data and index with each edited class's blob: in its place when it fits (the rest
     of that room zeroed); else at the end of the core data (16-byte aligned, as the disc's), its old
     place zeroed, the class header's +0x10 pointing there and the index's core size (+0x8C)

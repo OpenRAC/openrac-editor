@@ -23,10 +23,6 @@ extends Node3D
 ## drawn faint with the project setting openrac/editor/show_hidden_mobys. Display only: nothing
 ## of it is saved.
 
-# =============================================================================
-# VARIABLES
-# =============================================================================
-
 ## The model's animation player, or null for a class without sequences.
 var player: AnimationPlayer
 
@@ -52,32 +48,7 @@ static var found_frame: int = -SEARCH_EVERY
 ## added to the scene wakes them (wake_followers), so hundreds of mobys cost nothing until then.
 static var sleepers: PackedInt64Array = []
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
-
-## Frames between searches for a cutscene in the edited scene.
-const SEARCH_EVERY: int = 30
-
-## The class rules (rc1/class_rules.json).
-const RULES_PATH: String = "res://rc1/class_rules.json"
-
-## The project setting that draws hidden mobys faint instead of not at all.
-const SHOW_HIDDEN: String = "openrac/editor/show_hidden_mobys"
-
-## How faint a hidden moby is drawn with SHOW_HIDDEN.
-const GHOST: float = 0.75
-
-## Spawn flag bits of a level moby record (load_level_gameplay): spawned while its mission is not
-## done (1), once it is (2); gone for good once killed or picked up (8, or 4 without 8).
-const SPAWN_BEFORE: int = 1
-const SPAWN_AFTER: int = 2
-const SPAWN_SAVED: int = 4
-const SPAWN_ONCE: int = 8
-
-# =============================================================================
-# START STATE
-# =============================================================================
+# --- Start state ---
 
 ## Whether the game keeps it hidden when the level starts.
 var hidden_at_start: bool = false
@@ -121,12 +92,28 @@ var game_state: Dictionary = {}
 ## (class_rules.json "drawn_by_code" and "effect"), or empty.
 var code_effect: String = ""
 
+## Frames between searches for a cutscene in the edited scene.
+const SEARCH_EVERY: int = 30
+
+## The class rules (rc1/class_rules.json).
+const RULES_PATH: String = "res://rc1/class_rules.json"
+
+## The project setting that draws hidden mobys faint instead of not at all.
+const SHOW_HIDDEN: String = "openrac/editor/show_hidden_mobys"
+
+## How faint a hidden moby is drawn with SHOW_HIDDEN.
+const GHOST: float = 0.75
+
+## Spawn flag bits of a level moby record (load_level_gameplay): spawned while its mission is not
+## done (1), once it is (2); gone for good once killed or picked up (8, or 4 without 8).
+const SPAWN_BEFORE: int = 1
+const SPAWN_AFTER: int = 2
+const SPAWN_SAVED: int = 4
+const SPAWN_ONCE: int = 8
+
 ## The effect nodes rc1/moby.gd adds, display only (not saved: they have no owner).
 const EFFECT_NODES: PackedStringArray = ["NanotechEffect", "ElectricGateEffect", "GameHeightEffect"]
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _ready() -> void:
 	apply_light()
@@ -443,7 +430,8 @@ func set_class_rule(text: String) -> bool:
 		return false
 
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH)) if FileAccess.file_exists(RULES_PATH) else {}
-	# A file that does not read as JSON is left as it is: writing over it would lose its other rules.
+	# A file that does not read as JSON is left as it is: writing over it would lose its other
+	# rules.
 	if not parsed is Dictionary or not parsed.get("classes", {}) is Dictionary:
 		push_warning(RULES_PATH + " is not a JSON object with \"classes\"; nothing was saved.")
 		return false
@@ -541,7 +529,8 @@ func decide_start() -> void:
 		hidden_at_start = true
 		depends_on_game = true
 		may_change = true
-		start_reasons.append(String(rule.get("hidden_if_pvar_reason", "Hidden by the game (%s)." % rule["hidden_if_pvar"])))
+		start_reasons.append(String(rule.get("hidden_if_pvar_reason",
+				"Hidden by the game (%s)." % rule["hidden_if_pvar"])))
 
 	# Volumes the camera must be inside, or outside, for its code to draw it.
 	if rule.has("camera_volumes"):

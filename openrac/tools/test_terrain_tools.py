@@ -127,7 +127,8 @@ class TerrainTest(unittest.TestCase):
         terrain.main(["bake-light", str(self.path), "--models", str(model), "--lights", str(lights), "--glow", "1.2",
                       "--sun", "0", "-89", "--ao", "4", "--cell", "0.5"])
         t, m = terrain.Terrain(self.path), terrain.Terrain(model)
-        P = np.concatenate([q.pos for _, _, q in t.prims()]); C = np.concatenate([q.attrs["COLOR_0"] for _, _, q in t.prims()])
+        P = np.concatenate([q.pos for _, _, q in t.prims()])
+        C = np.concatenate([q.attrs["COLOR_0"] for _, _, q in t.prims()])
         lit = C[np.argmin(np.linalg.norm(P - [20, 16, 0], axis=1)), 0]
         hidden = C[np.argmin(np.linalg.norm(P - [20, 24, 0], axis=1)), 0]
         self.assertGreater(lit, hidden + 0.3)

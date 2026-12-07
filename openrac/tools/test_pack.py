@@ -10,8 +10,17 @@ import unittest
 import gameplay as gp
 from godot import transform
 from mobys import FIELDS, POINTER, RECORD, SIZE, USUAL, moby_instances
-from pack import (RAC1_SPAWN_ID_COUNT, terrain_notes, VANILLA_RAM_BYTES, needs_expanded_ram, pack_level, placement, scene_mobys,
-                  stable_spawn_ids, virtual_range)
+from pack import (
+    RAC1_SPAWN_ID_COUNT,
+    terrain_notes,
+    VANILLA_RAM_BYTES,
+    needs_expanded_ram,
+    pack_level,
+    placement,
+    scene_mobys,
+    stable_spawn_ids,
+    virtual_range,
+)
 
 
 def gameplay(records: list[dict]) -> bytes:
@@ -94,7 +103,9 @@ class PackLevel(unittest.TestCase):
         """Godot adds a type and a unique_id to the node, writes rc1_class on each instance and
         rounds floats its own way."""
         def as_godot(index, node):
-            node[0] = node[0].replace(' parent=', ' type="Node3D" parent=').replace(" instance=", " unique_id=77 instance=")
+            node[0] = (
+                node[0].replace(' parent=', ' type="Node3D" parent=').replace(" instance=", " unique_id=77 instance=")
+            )
             return node + ["metadata/rc1_class = 500", 'metadata/rc1_class_name = "BoltCrate"',
                            'metadata/rc1_source = "games/rac1/decomp/src/example.c"',
                            'metadata/rc1_update = "UpdateCrate"']
@@ -126,7 +137,9 @@ class PackLevel(unittest.TestCase):
         out, changes, problems = pack_level(0, self.data, scene(self.data, edit))
         self.assertEqual(changes, ["Moby_0002: class 500 -> 7, values"])
         after = moby_instances(out)[2]
-        self.assertEqual((after["class_id"], after["fields"]["spawn_id"], after["fields"]["draw_distance"]), (7, 99, 200))
+        self.assertEqual(
+            (after["class_id"], after["fields"]["spawn_id"], after["fields"]["draw_distance"]), (7, 99, 200)
+        )
 
     def test_an_imported_mobys_look_is_no_value(self):
         # The editor draws a moby of another level from this file (plugin.gd show_foreign_look).
@@ -259,9 +272,11 @@ class AddAndDelete(unittest.TestCase):
         import foreign_classes
         donor = foreign_classes.Donor(5, 77, dict(zip(FIELDS, RECORD.unpack(gp.records(self.data)[0])),
                                                   class_id=77, x=1.0, y=2.0, z=3.0), pvar=bytes(16))
-        text = scene(self.data) + ('\n[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_77.tscn" id="m77"]\n'
-                                   '[node name="Ship" parent="Game/Mobys" instance=ExtResource("m77")]\n'
-                                   "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6)\n")
+        text = scene(self.data) + (
+            '\n[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_77.tscn" id="m77"]\n'
+            '[node name="Ship" parent="Game/Mobys" instance=ExtResource("m77")]\n'
+            "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6)\n"
+        )
         out, changes, problems = pack_level(0, self.data, text, {500, 7, 77}, core_donors={77: donor})
         self.assertEqual((changes, problems), (["Ship: added, with the values of a moby of level 05"], []))
         added = dict(zip(FIELDS, RECORD.unpack(gp.records(out)[-1])))
@@ -269,9 +284,11 @@ class AddAndDelete(unittest.TestCase):
         self.assertGreaterEqual(added["pvar_index"], 0)
 
     def test_a_class_no_level_places_comes_with_a_simple_move_or_says_how(self):
-        text = scene(self.data) + ('\n[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_77.tscn" id="m77"]\n'
-                                   '[node name="Ship" parent="Game/Mobys" instance=ExtResource("m77")]\n'
-                                   "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6)\n")
+        text = scene(self.data) + (
+            '\n[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_77.tscn" id="m77"]\n'
+            '[node name="Ship" parent="Game/Mobys" instance=ExtResource("m77")]\n'
+            "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6)\n"
+        )
         out, changes, problems = pack_level(0, self.data, text + 'metadata/rc1_behaviour = "follow"\n', {500, 7, 77},
                                             made_here={"Ship"})
         self.assertEqual((out, changes, problems), (self.data, [], []))     # the mod makes it: no record
@@ -362,7 +379,9 @@ class Placement(unittest.TestCase):
                 validate_record_folders(nodes, 0)
 
     def test_scene_reader(self):
-        nodes = scene_mobys('[node name="X" parent="Game/Mobys"]\nmetadata/rc1_index = 4\nmetadata/rc1_colour = [1, 2, 3]\n')
+        nodes = scene_mobys(
+            '[node name="X" parent="Game/Mobys"]\nmetadata/rc1_index = 4\nmetadata/rc1_colour = [1, 2, 3]\n'
+        )
         self.assertEqual(nodes[0]["meta"], {"index": 4, "colour": [1, 2, 3]})
         self.assertEqual(nodes[0]["transform"][:3], (1.0, 0.0, 0.0))
 
@@ -443,7 +462,9 @@ class PackDisc(unittest.TestCase):
                 (project / "level_00/levels/level_00/level_00.tscn").write_text(scene(data, move))
                 self.assertEqual(pack(image, survey, project, out), (1, 1))
                 name = f"level_00/gameplay_{version.key}.wad"
-                self.assertEqual((out / "patches.tsv").read_text(encoding="utf-8").splitlines()[1], f"{lba}\t{sectors}\t{name}")
+                self.assertEqual(
+                    (out / "patches.tsv").read_text(encoding="utf-8").splitlines()[1], f"{lba}\t{sectors}\t{name}"
+                )
                 self.assertEqual(moby_instances(wad((out / name).read_bytes()))[1]["matrix"][12:15], [5.0, 6.0, 7.0])
                 self.assertEqual(moby_instances(wad((out / name).read_bytes()))[0], moby_instances(data)[0])
                 self.assertEqual(reads, [100])
@@ -458,7 +479,8 @@ class PackDisc(unittest.TestCase):
                 self.assertEqual(reads, [])
                 self.assertEqual((Path(tmp) / "again/patches.tsv").read_bytes(),
                                  (Path(tmp) / "untouched/patches.tsv").read_bytes())
-                # A file of the level changed (a collision tile, a class scene): packed in full again.
+                # A file of the level changed (a collision tile, a class scene): packed in full
+                # again.
                 (project / "level_00/levels/level_00/extra.glb").write_bytes(b"x")
                 self.assertEqual(pack(image, survey, project, Path(tmp) / "third"), (0, 0))
                 self.assertEqual(reads, [100])
@@ -536,7 +558,9 @@ class PackCutscenes(unittest.TestCase):
             scene_dir, out = Path(tmp) / "level_03", Path(tmp) / "packed" / "level_03"
             cutscenes = scene_dir / "cutscenes"
             (cutscenes / "audio").mkdir(parents=True)
-            (cutscenes / "hello.cutscene").write_text(json.dumps({"format": "openrac-cutscene", "version": 1, "length": 60}))
+            (cutscenes / "hello.cutscene").write_text(
+                json.dumps({"format": "openrac-cutscene", "version": 1, "length": 60})
+            )
             (cutscenes / "broken.cutscene").write_text("{not json")
             (cutscenes / "other.cutscene").write_text(json.dumps({"format": "something-else"}))
             (cutscenes / "list.cutscene").write_text("[]")
@@ -611,7 +635,9 @@ class PackCutscenes(unittest.TestCase):
             # In the pack: an error leaves it out, a warning keeps it.
             scene_dir, out = Path(tmp) / "level_03", Path(tmp) / "packed" / "level_03"
             (scene_dir / "cutscenes").mkdir(parents=True)
-            (scene_dir / "cutscenes" / "fine.cutscene").write_text(json.dumps(good | {"actors": [], "camera": {}, "sounds": []}))
+            (scene_dir / "cutscenes" / "fine.cutscene").write_text(
+                json.dumps(good | {"actors": [], "camera": {}, "sounds": []})
+            )
             (scene_dir / "cutscenes" / "wrong.cutscene").write_text(json.dumps(good | {"level": 5}))
             (scene_dir / "cutscenes" / "quiet.cutscene").write_text(json.dumps(
                 good | {"actors": [], "camera": {}, "sounds": [{"t": 1, "file": "audio/gone.wav"}]}))
@@ -647,7 +673,9 @@ class PackCutscenes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             scene_dir, out = Path(tmp) / "level_03", Path(tmp) / "packed" / "level_03"
             (scene_dir / "cutscenes").mkdir(parents=True)
-            (scene_dir / "cutscenes" / "a.cutscene").write_text(json.dumps({"format": "openrac-cutscene", "length": 60}))
+            (scene_dir / "cutscenes" / "a.cutscene").write_text(
+                json.dumps({"format": "openrac-cutscene", "length": 60})
+            )
             secret = Path(tmp) / "secret.txt"
             secret.write_text("private")
             try:
@@ -687,13 +715,16 @@ class PackCutscenes(unittest.TestCase):
                      'spawn_id = 149\n'
                      '\n[node name="Timeline" type="AnimationPlayer" parent="Game/Cutscenes/Intro"]\n')
             (level / "level_00.tscn").write_text(scene(data) + nodes)
-            (level / "cutscenes" / "intro.cutscene").write_text(json.dumps({"format": "openrac-cutscene", "length": 60}))
+            (level / "cutscenes" / "intro.cutscene").write_text(
+                json.dumps({"format": "openrac-cutscene", "length": 60})
+            )
             self.assertEqual(pack(Disc(), survey, project, out), (1, 1))
             self.assertTrue((out / "level_00/cutscenes/intro.cutscene").is_file())
             self.assertIn("cutscene intro", (out / "changes.txt").read_text(encoding="utf-8"))
             # Nothing else changed: no sector of the disc is replaced.
             self.assertEqual(len((out / "patches.tsv").read_text(encoding="utf-8").splitlines()), 1)
-            # A cutscene whose sound is missing still packs: the report notes it, nothing is refused.
+            # A cutscene whose sound is missing still packs: the report notes it, nothing is
+            # refused.
             (level / "cutscenes" / "quiet.cutscene").write_text(json.dumps(
                 {"format": "openrac-cutscene", "length": 60, "sounds": [{"t": 1, "file": "gone.wav"}]}))
             again = Path(tmp) / "again"

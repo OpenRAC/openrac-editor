@@ -14,34 +14,6 @@ extends Node3D
 ## (rc1/nanotech_sparks.gdshader). Everything moves with the cutscene preview's time when there
 ## is a cutscene, else with the editor's own. Display only: the node is not saved.
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
-
-## The ring's inner and outer radius (draw_nanotech_ball: 0.3, times 1.125 outside).
-const RING_INNER: float = 0.3
-const RING_OUTER: float = 0.3 * 1.125
-
-## The ring's inner corners' colour (0x20, 0x20, 0x80; alpha 0x80, pulsed by the shader).
-const RING_COLOUR := Color(0x20 / 255.0, 0x20 / 255.0, 0x80 / 255.0, 0x80 / 255.0)
-
-const BALL_SHADER: Shader = preload("res://rc1/nanotech_ball.gdshader")
-const RING_SHADER: Shader = preload("res://rc1/nanotech_ring.gdshader")
-const SHIMMER_SHADER: Shader = preload("res://rc1/nanotech_shimmer.gdshader")
-const SPARKS_SHADER: Shader = preload("res://rc1/nanotech_sparks.gdshader")
-
-## The sparks' longest trail, in frames, and their distance from the ball's centre.
-const TRAIL: int = 40
-const SPARK_RADIUS: float = 0.25
-
-## How often the effect moves on its own time (no cutscene), per second: each step redraws the
-## level, so it stays well below the screen's rate.
-const OWN_RATE: float = 30.0
-
-# =============================================================================
-# VARIABLES
-# =============================================================================
-
 ## The crate it belongs to.
 var crate: Node3D
 
@@ -65,9 +37,26 @@ var shown_transform: Transform3D = Transform3D(Basis(), Vector3.INF)
 ## The tables of every level read so far, by their file.
 static var tables_of: Dictionary = {}
 
-# =============================================================================
-# METHODS
-# =============================================================================
+## The ring's inner and outer radius (draw_nanotech_ball: 0.3, times 1.125 outside).
+const RING_INNER: float = 0.3
+const RING_OUTER: float = 0.3 * 1.125
+
+## The ring's inner corners' colour (0x20, 0x20, 0x80; alpha 0x80, pulsed by the shader).
+const RING_COLOUR := Color(0x20 / 255.0, 0x20 / 255.0, 0x80 / 255.0, 0x80 / 255.0)
+
+const BALL_SHADER: Shader = preload("res://rc1/nanotech_ball.gdshader")
+const RING_SHADER: Shader = preload("res://rc1/nanotech_ring.gdshader")
+const SHIMMER_SHADER: Shader = preload("res://rc1/nanotech_shimmer.gdshader")
+const SPARKS_SHADER: Shader = preload("res://rc1/nanotech_sparks.gdshader")
+
+## The sparks' longest trail, in frames, and their distance from the ball's centre.
+const TRAIL: int = 40
+const SPARK_RADIUS: float = 0.25
+
+## How often the effect moves on its own time (no cutscene), per second: each step redraws the
+## level, so it stays well below the screen's rate.
+const OWN_RATE: float = 30.0
+
 
 ## Adds the effect of the crate's look to it, or nothing when its level has no tables.
 static func attach(to: Node3D, effects_dir: String, shown: String) -> Node3D:
@@ -228,8 +217,10 @@ func set_sparks(material: ShaderMaterial) -> void:
 	var turn_axis := Vector3(cos(tilt) * cos(around), sin(tilt), cos(tilt) * sin(around))
 	var turn_angle: float = random.randf_range(PI / 4, PI / 2) * (1.0 if random.randf() < 0.5 else -1.0)
 
-	material.set_shader_parameter("offsets", PackedVector3Array(offsets.map(func(v: Vector3) -> Vector3: return v * SPARK_RADIUS)))
-	material.set_shader_parameter("axes", PackedVector3Array(axes.map(func(v: Vector3) -> Vector3: return v.normalized())))
+	material.set_shader_parameter("offsets",
+			PackedVector3Array(offsets.map(func(v: Vector3) -> Vector3: return v * SPARK_RADIUS)))
+	material.set_shader_parameter("axes",
+			PackedVector3Array(axes.map(func(v: Vector3) -> Vector3: return v.normalized())))
 	material.set_shader_parameter("turn_axis", turn_axis)
 	material.set_shader_parameter("turn_angle", turn_angle)
 
@@ -321,7 +312,8 @@ static func sparks_mesh() -> ArrayMesh:
 
 	for spark in range(8):
 		for age in range(TRAIL):
-			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1),
+					Vector2(-1, 1)]:
 				vertices.append(Vector3(corner.x, corner.y, 0))
 				uvs.append(Vector2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5))
 				custom.append_array([spark, age, 0, 0])

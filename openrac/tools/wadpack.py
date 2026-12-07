@@ -130,7 +130,8 @@ class _Writer:
                     return
                 continue
             if self.after_literals or len(data) <= 3:
-                # a match that copies nothing: it ends a literal run, and carries up to three literals
+                # a match that copies nothing: it ends a literal run, and carries up to three
+                # literals
                 take = len(data) if len(data) <= 3 else 0
                 self.fit(3 + take)
                 self.out += bytes((0x11, take, 0)) + data[:take]

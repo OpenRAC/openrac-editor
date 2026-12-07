@@ -46,7 +46,9 @@ class Skins(unittest.TestCase):
     def test_written_with_its_model_and_textures(self):
         text = scene("res://library/rac1/pal/level_03/mobys/moby_75.skin.glb")
         self.assertEqual([n["name"] for n in skins.skinned(text)], ["Vendor_as_RedShip"])
-        changes, problems = skins.write_skins(self.project, text, self.out, {"Vendor_as_RedShip": 300, "Vendor_0003": 3})
+        changes, problems = skins.write_skins(
+            self.project, text, self.out, {"Vendor_as_RedShip": 300, "Vendor_0003": 3}
+        )
         self.assertEqual(problems, [])
         self.assertEqual(changes, ["Vendor_as_RedShip: drawn as rac1/pal/level_03/mobys/75"])
         doc = json.loads((self.out / "skins.json").read_text(encoding="utf-8"))

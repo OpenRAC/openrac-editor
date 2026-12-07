@@ -44,7 +44,8 @@ def export_map(packed: Path, project: Path, out: Path, name: str, level: int,
     if description.strip():
         manifest["description"] = description.strip()[:300]
     prefix = f"level_{level:02}"
-    # The level's project, the folder of every level's project (--split), or the level folder itself.
+    # The level's project, the folder of every level's project (--split), or the level folder
+    # itself.
     level_dir = next((p for p in (project / "levels" / prefix, project / prefix / "levels" / prefix,
                                   project / prefix, project)
                       if (p / "terrain.glb").is_file()), None)
@@ -75,7 +76,8 @@ def export_map(packed: Path, project: Path, out: Path, name: str, level: int,
             raise overrides.PackError("A destination needs its editable level scene with a return ship")
         _, _, nodes = collision_scene.read_scene(scene.read_text(encoding="utf-8"))
         ship = next((n for n in nodes if n["name"] == "Ship" and n["parent"] == "Game/LevelSettings"), None)
-        # A level without a ship has it at the origin; any other place is one the player can land at.
+        # A level without a ship has it at the origin; any other place is one the player can land
+        # at.
         if ship is None or not any(collision_scene.transform_of(ship)[9:12]):
             raise overrides.PackError("Keep a working Ship under Game/LevelSettings for the return journey")
     files = {rel: path for rel, path in overrides.layer_files(packed).items()
@@ -115,7 +117,11 @@ def export_map(packed: Path, project: Path, out: Path, name: str, level: int,
     authoring = next((p for p in (level_dir, *level_dir.parents) if (p / 'project.godot').is_file()), project)
     if static_assets.placements(authoring, scene_text) or (packed_level / static_assets.STAMP).exists():
         _, _, current = static_assets.bake(authoring, level_dir, scene_text)
-        stamp = overrides.read_json(packed_level / static_assets.STAMP) if (packed_level / static_assets.STAMP).exists() else {}
+        stamp = (
+            overrides.read_json(packed_level / static_assets.STAMP)
+            if (packed_level / static_assets.STAMP).exists()
+            else {}
+        )
         if stamp.get('signature') != current['signature']:
             raise overrides.PackError('Static imports changed since packing; Pack the project again before export')
         terrain = packed_level / 'terrain.glb'
@@ -159,9 +165,15 @@ def export_map(packed: Path, project: Path, out: Path, name: str, level: int,
             target = stage / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
-        (stage / "patches.tsv").write_text("# first sector\tsectors\tfile\n" + "\n".join(patches) + "\n", encoding="utf-8", newline="\n")
-        (stage / "virtual.tsv").write_text("# first sector\tsectors\tfile\n" + "\n".join(virtual_rows) + "\n", encoding="utf-8", newline="\n")
-        (stage / overrides.MANIFEST).write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+        (stage / "patches.tsv").write_text(
+            "# first sector\tsectors\tfile\n" + "\n".join(patches) + "\n", encoding="utf-8", newline="\n"
+        )
+        (stage / "virtual.tsv").write_text(
+            "# first sector\tsectors\tfile\n" + "\n".join(virtual_rows) + "\n", encoding="utf-8", newline="\n"
+        )
+        (stage / overrides.MANIFEST).write_text(
+            json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n"
+        )
         _, _, _, problems = overrides.check(stage)
         if problems:
             raise overrides.PackError("\n".join(problems))
@@ -176,11 +188,17 @@ def main(argv=None) -> int:
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--name", required=True)
-    parser.add_argument("--map-id", help="stable creator-qualified identity, e.g. author.my-world; reuse it for updates")
+    parser.add_argument(
+        "--map-id", help="stable creator-qualified identity, e.g. author.my-world; reuse it for updates"
+    )
     parser.add_argument("--level", "--template-level", dest="level", type=int, required=True,
                         help="existing program/resources to reuse; NOT the new destination's number")
-    parser.add_argument("--destination", action="store_true", help="add a ship destination, preserving the original planet")
-    parser.add_argument("--spawn", type=float, nargs=3, metavar=("X", "Y", "Z"), help="defaults to Ratchet's scene position")
+    parser.add_argument(
+        "--destination", action="store_true", help="add a ship destination, preserving the original planet"
+    )
+    parser.add_argument(
+        "--spawn", type=float, nargs=3, metavar=("X", "Y", "Z"), help="defaults to Ratchet's scene position"
+    )
     parser.add_argument("--heading", type=float, help="heading in radians; defaults to Ratchet's scene heading")
     parser.add_argument("--keep-movies", action="store_true", help="keep the original disc's movie sequences")
     parser.add_argument("--keep-cutscenes", action="store_true", help="keep the template's in-game scenes")

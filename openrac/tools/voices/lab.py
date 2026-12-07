@@ -37,7 +37,8 @@ from .workspace import Workspace, read_json, read_wav, write_json, write_wav
 SPLIT_SECONDS = 8.0
 # Whisper parts shorter than this join their neighbour when a clip is split.
 SHORTEST_PART = 1.0
-# A line Whisper hears nothing in (this likely to be no speech, or no words) is left out of the dock.
+# A line Whisper hears nothing in (this likely to be no speech, or no words) is left out of the
+# dock.
 NO_SPEECH = 0.6
 # Whisper's language guess counts for a clip only when this sure.
 SURE_LANGUAGE = 0.6
@@ -59,7 +60,7 @@ def nothing(stage: str, done: int, total: int, text: str = "") -> None:
     pass
 
 
-# ---- sound in the standard library -----------------------------------------------------------------
+# --- Sound in the standard library ---
 
 
 def samples_of(pcm: bytes) -> array.array:
@@ -107,7 +108,7 @@ def level(data) -> float:
     return math.sqrt(sum(s * s for s in data) / len(data)) / 32768.0
 
 
-# ---- 1. read ---------------------------------------------------------------------------------------
+# --- 1. read ---
 
 
 def read_disc(disc: Path, voices: Path, report=nothing) -> Workspace:
@@ -148,7 +149,7 @@ def read_disc(disc: Path, voices: Path, report=nothing) -> Workspace:
     return space
 
 
-# ---- 2. listen -------------------------------------------------------------------------------------
+# --- 2. listen ---
 
 
 def clip_audio(disc: Path, lba: int) -> tuple[array.array, int]:
@@ -295,7 +296,7 @@ def listen(space: Workspace, home: envs.Home, languages: list[str] | None = None
             worker.close()
 
 
-# ---- 3. name ---------------------------------------------------------------------------------------
+# --- 3. name ---
 
 
 def name(space: Workspace, voice: str | None = None, line: str | None = None, character: str | None = None,
@@ -322,7 +323,7 @@ def name(space: Workspace, voice: str | None = None, line: str | None = None, ch
     return {"named": named, "spread": spread_to}
 
 
-# ---- 4. speak --------------------------------------------------------------------------------------
+# --- 4. speak ---
 
 
 def text_of(space: Workspace, line: dict) -> str:
@@ -549,7 +550,7 @@ def choose(space: Workspace, line_id: str, take: int | None) -> None:
     space.save_characters(chars)
 
 
-# ---- 5. pack ---------------------------------------------------------------------------------------
+# --- 5. pack ---
 
 
 FADE_SECONDS = 0.02

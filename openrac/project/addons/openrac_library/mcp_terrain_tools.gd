@@ -2,16 +2,16 @@
 extends RefCounted
 ## The terrain tools for AI assistants, on the editor's MCP server (docs/MCP.md, docs/TERRAIN.md).
 ## They work on the level's terrain mesh (levels/level_NN/terrain.glb) through
-## openrac/tools/terrain_tools.py, run as a job; the editor then imports the terrain again. Every change
-## keeps a backup first (terrain_undo takes it back). Places are the game's: x, y across, z up.
-## plugin.gd makes one and calls register() and unregister(); the Terrain panel (terrain_dock.gd)
-## runs the same commands.
-
-const Play = preload("play.gd")
+## openrac/tools/terrain_tools.py, run as a job; the editor then imports the terrain again. Every
+## change keeps a backup first (terrain_undo takes it back). Places are the game's: x, y across, z
+## up. plugin.gd makes one and calls register() and unregister(); the Terrain panel
+## (terrain_dock.gd) runs the same commands.
 
 var plugin: EditorPlugin
 var server: Object
 var names: PackedStringArray = []
+
+const Play = preload("play.gd")
 
 
 func register(on: Object, owner: EditorPlugin) -> void:
@@ -21,7 +21,8 @@ func register(on: Object, owner: EditorPlugin) -> void:
 	var brush := {
 		"at": prop("array", "The brush's middle [x, y, z]; left out: the whole terrain."),
 		"radius": prop("number", "The brush's radius in units (default 10)."),
-		"strength": prop("number", "How much: units for raise/lower/roughen, 0-1 for smooth/flatten and for paint's share (default 1)."),
+		"strength": prop("number",
+				"How much: units for raise/lower/roughen, 0-1 for smooth/flatten and for paint's share (default 1)."),
 		"hardness": prop("number", "0 soft edge to 1 hard edge (default 0.5)."),
 	}
 	var filters := {
@@ -39,10 +40,12 @@ func register(on: Object, owner: EditorPlugin) -> void:
 		{}, [], terrain_textures, read_only)
 	add("terrain_sculpt", "A sculpt brush on the terrain mesh (any shape, overhangs too): raise or lower along the "
 		+ "surface, smooth, roughen, or flatten to the brush's height. A job.",
-		merged(brush, {"mode": prop("string", "raise, lower, smooth, roughen or flatten.")}), ["mode", "at"], terrain_sculpt)
+		merged(brush, {"mode": prop("string", "raise, lower, smooth, roughen or flatten.")}), ["mode",
+				"at"], terrain_sculpt)
 	add("terrain_paint", "Gives the faces in a brush a ground picture (one per triangle, as the game draws them), "
 		+ "with slope and height filters and optional patches. A job.",
-		merged(merged(brush, filters), {"texture": prop("string", "The picture, e.g. textures/terrain_0003.png (terrain_textures)."),
+		merged(merged(brush, filters),
+				{"texture": prop("string", "The picture, e.g. textures/terrain_0003.png (terrain_textures)."),
 			"noise": prop("number", "Paint in patches this many units wide (0: everywhere in the brush)."),
 			"coverage": prop("number", "With noise: the share painted, 0-1.")}), ["texture"], terrain_paint)
 	add("terrain_uv", "Maps the pictures of the faces in a brush again by box projection (floors from above, walls "
@@ -56,9 +59,11 @@ func register(on: Object, owner: EditorPlugin) -> void:
 		"ambient": prop("number", "Light added everywhere, so no wall in shade goes black (default 0; 0.2 is soft)."),
 		"ao": prop("integer", "Sky directions for the occlusion (default 24; more is smoother, slower)."),
 		"models": prop("array", "Model glbs (res:// paths) baked with the terrain: each shades the others."),
-		"subdivide": prop("number", "With models: split their faces to this size first, so walls and floors show shadows (2 is good)."),
+		"subdivide": prop("number",
+				"With models: split their faces to this size first, so walls and floors show shadows (2 is good)."),
 		"glow": prop("number", "With models: vertices brighter than this keep their colour (flames, lamps; 0.9)."),
-		"lights": prop("array", "Point lights: [{at: [x, y, z], colour: [r, g, b], radius}], blocked by what stands between.")},
+		"lights": prop("array",
+				"Point lights: [{at: [x, y, z], colour: [r, g, b], radius}], blocked by what stands between.")},
 		[], terrain_bake_light)
 	add("terrain_rock_add", "Adds a rock to the terrain's rock recipe (terrain-rocks.json): a mesh shape with a "
 		+ "narrow foot (undercut), a bulging shoulder, a rounded top and layers, like Pokitaru's islands. "
@@ -66,10 +71,12 @@ func register(on: Object, owner: EditorPlugin) -> void:
 		"radius": prop("number", "Its radius."), "height": prop("number", "From the foot to the top."),
 		"undercut": prop("number", "0-0.8: how much narrower the foot is (overhang)."),
 		"bulge": prop("number", "0-0.5: the shoulder."), "taper": prop("number", "0-0.6: narrower toward the top."),
-		"roughness": prop("number", "0-0.6: broken rock."), "warp": prop("number", "0-0.8: how far the outline wanders."),
+		"roughness": prop("number", "0-0.6: broken rock."), "warp": prop("number",
+				"0-0.8: how far the outline wanders."),
 		"stretch": prop("array", "[sx, sy]: an oval."), "yaw": prop("number", "The oval's heading."),
 		"seed": prop("integer", "Another rock of the same size.")}, ["at", "radius", "height"], terrain_rock_add)
-	add("terrain_rocks_clear", "Empties the rock recipe (the Rocks mesh stays until the next build).", {}, [], terrain_rocks_clear)
+	add("terrain_rocks_clear", "Empties the rock recipe (the Rocks mesh stays until the next build).", {}, [],
+			terrain_rocks_clear)
 	add("terrain_build", "Turns the rock recipe into the terrain node Rocks: a closed mesh with overhangs, textured by "
 		+ "slope (grass tops, grass lips on the edges, rock walls, creepers, dark undersides) and mapped at 3 units "
 		+ "a tile. Then bake the light. A job.", {"step": prop("number", "Detail in units (default 2)."),
@@ -86,8 +93,10 @@ func unregister() -> void:
 	server = null
 
 
-func add(name: String, description: String, properties: Dictionary, required: Array, callable: Callable, annotations: Dictionary = {}) -> void:
-	server.register_tool(name, description, {"type": "object", "properties": properties, "required": required}, callable, annotations)
+func add(name: String, description: String, properties: Dictionary, required: Array, callable: Callable,
+		annotations: Dictionary = {}) -> void:
+	server.register_tool(name, description, {"type": "object", "properties": properties, "required": required},
+			callable, annotations)
 	names.append(name)
 
 
@@ -137,7 +146,8 @@ static func brush_args(args: Dictionary) -> PackedStringArray:
 		out.append("--at")
 		for v in args["at"]:
 			out.append(str(float(v)))
-	for key in ["radius", "strength", "hardness", "slope_min", "slope_max", "z_min", "z_max", "tile", "noise", "coverage"]:
+	for key in ["radius", "strength", "hardness", "slope_min", "slope_max", "z_min", "z_max", "tile", "noise",
+			"coverage"]:
 		if args.has(key) and args[key] != null:
 			out.append_array(["--" + key.replace("_", "-"), str(float(args[key]))])
 	if args.has("seed"):
@@ -165,7 +175,8 @@ static func finished(code: int, lines: PackedStringArray, changes: bool) -> Dict
 		if result is Dictionary:
 			break
 	if code != 0 or not result is Dictionary:
-		return {"ok": false, "error": "\n".join(lines.slice(-5)) if not lines.is_empty() else "terrain_tools.py did not run."}
+		return {"ok": false,
+				"error": "\n".join(lines.slice(-5)) if not lines.is_empty() else "terrain_tools.py did not run."}
 	if changes:
 		reimport.call_deferred()
 	(result as Dictionary)["ok"] = true
@@ -254,7 +265,8 @@ func terrain_bake_light(args: Dictionary) -> Variant:
 func terrain_rock_add(args: Dictionary) -> Variant:
 	if not args.get("at") is Array or (args["at"] as Array).size() != 3:
 		return fail("at: the rock's foot [x, y, z].")
-	var extra: PackedStringArray = ["--at", str(float(args["at"][0])), str(float(args["at"][1])), str(float(args["at"][2])),
+	var extra: PackedStringArray = ["--at", str(float(args["at"][0])), str(float(args["at"][1])),
+			str(float(args["at"][2])),
 		"--radius", str(float(args.get("radius", 10))), "--height", str(float(args.get("height", 20)))]
 	for key in ["undercut", "bulge", "taper", "roughness", "warp", "yaw"]:
 		if args.has(key):

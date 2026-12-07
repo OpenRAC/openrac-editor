@@ -93,7 +93,7 @@ def whole_line(item: dict) -> dict:
             "voice": None, "character": None, "character_source": ""}
 
 
-# ---- Ratchet & Clank ---------------------------------------------------------------------------
+# --- Ratchet & Clank ---
 
 
 def rac1_scene_parts(disc: Disc) -> dict[str, list[dict]]:
@@ -167,10 +167,12 @@ def rac1_clips(disc: Disc) -> list[dict]:
     return clips
 
 
-# ---- Going Commando -----------------------------------------------------------------------------
+# --- Going Commando ---
 
 
-def scan(disc: Disc, start: int = 0, end: int | None = None, report=lambda done, total: None) -> list[tuple[int, int, int, str]]:
+def scan(
+    disc: Disc, start: int = 0, end: int | None = None, report=lambda done, total: None
+) -> list[tuple[int, int, int, str]]:
     """Every VAG file that starts a sector between START and END: (sector, size, rate, name). A file
     found is skipped over, so a sector inside one is never taken for another."""
     end = min(end if end is not None else disc.size // SECTOR, disc.size // SECTOR)
@@ -220,7 +222,7 @@ def rac2_clips(disc: Disc, report=lambda done, total: None) -> list[dict]:
     return list(clips.values())
 
 
-# ---- both ---------------------------------------------------------------------------------------
+# --- Both ---
 
 
 def identify(path: Path) -> tuple[str, str]:

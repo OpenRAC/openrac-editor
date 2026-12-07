@@ -55,7 +55,9 @@ def chunk(index: int, end_tick: int, actors: list[tuple[int, list]], subtitles=(
 
 class GameScenes(unittest.TestCase):
     def test_letters(self):
-        self.assertEqual(gs.game_text(b"\x88coutez, c'\x8ctait \x85 vous ! \xae\xa9o\xaf  "), "Écoutez, c'était à vous ! ¡ño¿")
+        self.assertEqual(
+            gs.game_text(b"\x88coutez, c'\x8ctait \x85 vous ! \xae\xa9o\xaf  "), "Écoutez, c'était à vous ! ¡ño¿"
+        )
         self.assertEqual(gs.game_text(b"a\xffb"), "a?b")
 
     def test_camera_rotation(self):
@@ -67,7 +69,11 @@ class GameScenes(unittest.TestCase):
         _, pitch, yaw = gs.camera_rotation((1.2, 0.0, -math.pi / 2))
         self.assertAlmostEqual(pitch, math.pi / 2 - 1.2, places=4)
         self.assertAlmostEqual(yaw, 0.0, places=4)
-        self.assertAlmostEqual(gs.vertical_fov(math.tan(math.radians(32)) ), 2 * math.degrees(math.atan(math.tan(math.radians(32)) * 3 / 4)), places=4)
+        self.assertAlmostEqual(
+            gs.vertical_fov(math.tan(math.radians(32))),
+            2 * math.degrees(math.atan(math.tan(math.radians(32)) * 3 / 4)),
+            places=4,
+        )
 
     def test_a_scene(self):
         end = 150

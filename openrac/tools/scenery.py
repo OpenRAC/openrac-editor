@@ -32,7 +32,9 @@ def matrix_of(t: tuple) -> list[float]:
     return [v for column in columns for v in column] + [t[9], t[10], t[11], 1.0]
 
 
-def pack_family(nodes: list[dict], originals: list[dict], classes, values: tuple) -> tuple[list[dict] | None, list[str], list[str]]:
+def pack_family(
+    nodes: list[dict], originals: list[dict], classes, values: tuple
+) -> tuple[list[dict] | None, list[str], list[str]]:
     """The family's instances as the scene has them (None when it has them as the disc does),
     what changed, and what could not be packed."""
     changes, problems = [], []
@@ -67,7 +69,9 @@ def pack_family(nodes: list[dict], originals: list[dict], classes, values: tuple
             edits.append("moved")
         if node["class_id"] is not None and node["class_id"] != p["class_id"]:
             if node["class_id"] not in classes:
-                problems.append(f"{node['name']}: class {node['class_id']} is not one of the level's; its class is kept")
+                problems.append(
+                    f"{node['name']}: class {node['class_id']} is not one of the level's; its class is kept"
+                )
             else:
                 edits.append(f"class {p['class_id']} -> {node['class_id']}")
                 p["class_id"] = node["class_id"]

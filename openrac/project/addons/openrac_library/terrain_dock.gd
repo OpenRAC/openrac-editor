@@ -8,14 +8,6 @@ extends EditorDock
 ## recipe into the Rocks mesh. Every change keeps a backup (Undo). The work is
 ## openrac/tools/terrain_tools.py's (docs/TERRAIN.md), the same commands as the terrain_* MCP tools.
 
-const Tools = preload("mcp_terrain_tools.gd")
-
-const MODES: Array = [
-	["Raise", "sculpt", "raise"], ["Lower", "sculpt", "lower"], ["Smooth", "sculpt", "smooth"],
-	["Roughen", "sculpt", "roughen"], ["Flatten", "sculpt", "flatten"],
-	["Paint picture", "paint", ""], ["Map pictures again", "uv", ""],
-]
-
 var mode_list: OptionButton
 var picture_list: OptionButton
 var size_box: SpinBox
@@ -42,6 +34,14 @@ var camera: Camera3D = null
 var dragging := false
 var stroke: Array[Vector3] = []
 var pending: Array[Vector3] = []
+
+const Tools = preload("mcp_terrain_tools.gd")
+
+const MODES: Array = [
+	["Raise", "sculpt", "raise"], ["Lower", "sculpt", "lower"], ["Smooth", "sculpt", "smooth"],
+	["Roughen", "sculpt", "roughen"], ["Flatten", "sculpt", "flatten"],
+	["Paint picture", "paint", ""], ["Map pictures again", "uv", ""],
+]
 
 
 func _init() -> void:

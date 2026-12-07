@@ -280,7 +280,9 @@ def import_asset(source: Path, project: Path, level: int, name: str, at, collisi
     if first_section is None:
         raise ValueError('The level scene has no node declarations')
     insertion = first_section.start()
-    after = before[:insertion] + f'[ext_resource type="PackedScene" path="{uri}" id="{resource}"]\n\n' + before[insertion:]
+    after = (
+        before[:insertion] + f'[ext_resource type="PackedScene" path="{uri}" id="{resource}"]\n\n' + before[insertion:]
+    )
     if GROUP not in nodes:
         after += '\n[node name="StaticAssets" type="Node3D" parent="Game"]\n'
     after += (f'\n[node name="{name}" parent="{GROUP}" instance=ExtResource("{resource}")]\n'
@@ -290,8 +292,8 @@ def import_asset(source: Path, project: Path, level: int, name: str, at, collisi
     backups.mkdir(exist_ok=True)
     backup = backups / f'{scene.stem}-{uuid.uuid4().hex}.tscn'
     shutil.copyfile(scene, backup)
-    # The newest BACKUPS_KEPT of this scene stay; an older one is a whole level scene each.
-    # Only this rotation's own backups (<scene>-<32 hex>.tscn): other files there are someone else's.
+    # The newest BACKUPS_KEPT of this scene stay; an older one is a whole level scene each. Only
+    # this rotation's own backups (<scene>-<32 hex>.tscn): other files there are someone else's.
     ours = re.compile(re.escape(scene.stem) + r'-[0-9a-f]{32}\.tscn')
     kept = sorted((p for p in backups.glob(f'{scene.stem}-*.tscn') if ours.fullmatch(p.name)),
                   key=lambda p: p.stat().st_mtime, reverse=True)
@@ -318,7 +320,9 @@ def triangles(document, matrix):
         world = gltf_read.multiply(matrix, document.node_world(index))
         inverse = gltf_read.invert(world)
         for primitive in document.list('meshes')[node['mesh']]['primitives']:
-            attrs = {key: document.accessor(value) for key, value in primitive['attributes'].items() if key != '_LIGHT_SLOT'}
+            attrs = {
+                key: document.accessor(value) for key, value in primitive['attributes'].items() if key != '_LIGHT_SLOT'
+            }
             attrs['POSITION'] = [gltf_read.point(world, p) for p in attrs['POSITION']]
             if not all(math.isfinite(x) and abs(x) < 1e6 for p in attrs['POSITION'] for x in p):
                 raise ValueError('A static mesh has non-finite or out-of-range transformed vertices')
@@ -337,7 +341,11 @@ def triangles(document, matrix):
                                     if length else (1.0, 0.0, 0.0, 1.0))
                 attrs['TANGENT'] = tangents
             attrs.setdefault('COLOR_0', [(1.0, 1.0, 1.0, 1.0)] * len(attrs['POSITION']))
-            order = [v[0] for v in document.accessor(primitive['indices'])] if 'indices' in primitive else list(range(len(attrs['POSITION'])))
+            order = (
+                [v[0] for v in document.accessor(primitive['indices'])]
+                if 'indices' in primitive
+                else list(range(len(attrs['POSITION'])))
+            )
             if len(order) % 3 or any(i < 0 or i >= len(attrs['POSITION']) for i in order):
                 raise ValueError('A static mesh has invalid triangle indices')
             if determinant(world) < 0:
@@ -400,12 +408,17 @@ def bake(project: Path, level_dir: Path, text: str):
         for material in copy.deepcopy(document.list('materials')):
             remap_material(material, texture_offset)
             target.doc['materials'].append(material)
-        target.doc['extensionsUsed'] = sorted(set(target.doc.get('extensionsUsed', [])) | set(document.doc.get('extensionsUsed', [])))
+        target.doc['extensionsUsed'] = sorted(
+            set(target.doc.get('extensionsUsed', [])) | set(document.doc.get('extensionsUsed', []))
+        )
         for attrs, order, material in triangles(document, matrix):
             if not order:
                 continue
-            primitive = {'attributes': {key: target.floats(value, bounds=key == 'POSITION') for key, value in attrs.items()},
-                         'indices': target.indices(order), 'mode': 4}
+            primitive = {
+                'attributes': {key: target.floats(value, bounds=key == 'POSITION') for key, value in attrs.items()},
+                'indices': target.indices(order),
+                'mode': 4,
+            }
             if material is not None:
                 primitive['material'] = material + material_offset
             target.doc['meshes'].append({'name': name, 'primitives': [primitive]})
@@ -466,7 +479,9 @@ def write_animated(project: Path, text: str, out: Path):
                         'move_axis': move_axis, 'move_distance': move_distance,
                         'move_speed': move_speed, 'move_phase': move_phase})
     out.mkdir(parents=True, exist_ok=True)
-    (out / 'animated.json').write_text(json.dumps({'format': 1, 'objects': objects}, indent=2) + '\n', encoding="utf-8", newline="\n")
+    (out / 'animated.json').write_text(
+        json.dumps({'format': 1, 'objects': objects}, indent=2) + '\n', encoding="utf-8", newline="\n"
+    )
     return len(objects)
 
 

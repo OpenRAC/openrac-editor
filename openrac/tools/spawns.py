@@ -217,7 +217,9 @@ def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = 
         made = set().union(*(makes.get(f, set()) for f in closure(found, function))) - {class_id}
         if made:   # level -1: the update every level shares (level 0's code)
             rows.setdefault((class_id, level), set()).update(made)
-    lines = ["# class\tlevel (-1: every level's)\tthe classes its update can make (editor/spawns.py, from the game's code)"]
+    lines = [
+        "# class\tlevel (-1: every level's)\tthe classes its update can make (editor/spawns.py, from the game's code)"
+    ]
     lines += [f"{c}\t{lv}\t{','.join(str(m) for m in sorted(made))}" for (c, lv), made in sorted(rows.items())]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return len(rows)
@@ -226,4 +228,6 @@ def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = 
 if __name__ == "__main__":
     if len(sys.argv) not in (4, 5) or sys.argv[1] != "write":
         sys.exit(__doc__)
-    print(f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows")
+    print(
+        f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows"
+    )

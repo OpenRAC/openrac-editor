@@ -47,7 +47,9 @@ def folder_name(name: str) -> str:
 
 def tool_sources() -> list[Path]:
     """The editor's Python that runs on the player's computer (not its tests)."""
-    return sorted([p for p in HERE.glob("*.py") if not p.name.startswith("test_")] + list((REPO / "build").glob("*.py")))
+    return sorted(
+        [p for p in HERE.glob("*.py") if not p.name.startswith("test_")] + list((REPO / "build").glob("*.py"))
+    )
 
 
 def load_package():
@@ -312,8 +314,14 @@ if __name__ == "__main__":
     def test_every_function_given_to_the_pool_can_be_found_by_name(self):
         tree = ast.parse((HERE / "openrac_editor.py").read_text(encoding="utf-8"))
         top = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-        submitted = {n.args[0].id for n in ast.walk(tree) if isinstance(n, ast.Call)
-                     and isinstance(n.func, ast.Attribute) and n.func.attr == "submit" and isinstance(n.args[0], ast.Name)}
+        submitted = {
+            n.args[0].id
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr == "submit"
+            and isinstance(n.args[0], ast.Name)
+        }
         self.assertTrue(submitted)
         self.assertLessEqual(submitted, top, "a worker function must be a top-level one")
         self.assertLessEqual(submitted, set(oe.WORKER_FUNCTIONS), "Android's SubprocessPool runs only these")
@@ -330,7 +338,9 @@ class FindingOpenRAC(unittest.TestCase):
                                                                     encoding="utf-8", newline="\n")
             env["OPENRAC_ROOT"] = str(root) + os.sep
         env["PYTHONUTF8"] = "0"
-        env["PYTHONIOENCODING"] = "utf-8"  # only so the answer reaches the test; a console's code page is not under test
+        env["PYTHONIOENCODING"] = (
+            "utf-8"  # only so the answer reaches the test; a console's code page is not under test
+        )
         return subprocess.run([sys.executable, "-c", "import openrac_root; print(openrac_root.ROOT)"],
                               cwd=HERE, env=env, capture_output=True, text=True, encoding="utf-8")
 

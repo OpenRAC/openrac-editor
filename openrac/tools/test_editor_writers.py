@@ -59,7 +59,9 @@ class MobySceneTests(unittest.TestCase):
                 write_project(Path(temp) / region, [3], region)
                 self.assertIn(f'config/name="Ratchet & Clank: Kerwan ({market})"',
                               (Path(temp) / region / "project.godot").read_text(encoding="utf-8"))
-            self.assertNotIn("NTSC", (Path(temp) / "NTSC-U/project.godot").read_text(encoding="utf-8").split("[rendering]")[0])
+            self.assertNotIn(
+                "NTSC", (Path(temp) / "NTSC-U/project.godot").read_text(encoding="utf-8").split("[rendering]")[0]
+            )
 
 
     def test_keeps_minus_zero_unlike_packs(self):

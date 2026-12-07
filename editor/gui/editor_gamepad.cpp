@@ -1215,7 +1215,8 @@ void EditorGamepad::_notification(int p_what) {
 					le->unedit();
 				}
 			}
-			// A menu takes keys without focus; elsewhere the first press only shows where the focus is.
+			// A menu takes keys without focus; elsewhere the first press only shows where the focus
+			// is.
 			if (pressed_any && !focus && !Object::cast_to<PopupMenu>(window) && _focus_anything(window)) {
 				return;
 			}
@@ -1322,7 +1323,8 @@ void EditorGamepad::_notification(int p_what) {
 				_update_mouse_hint();
 			}
 			if (glide) {
-				// The gold frame follows the focus in the main window (not in the 3D view, which flies).
+				// The gold frame follows the focus in the main window (not in the 3D view, which
+				// flies).
 				Control *at = active && !view && window == get_tree()->get_root() ? window->gui_get_focus_owner() : nullptr;
 				glide->glide_to(at && at->is_visible_in_tree() ? at : nullptr);
 			}

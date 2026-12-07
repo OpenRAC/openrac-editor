@@ -37,8 +37,11 @@ class DestinationPacks(unittest.TestCase):
             self.assertEqual([m['id'] for m in registry['destinations']], sorted([a, b]))
             self.assertFalse((out / 'map.json').exists())
             self.assertFalse((out / 'level_02/core_pal.bin').exists())
-            # What a party compares: every world, and the edit they share; the raw output is no layer.
-            layers = {layer['id']: layer for layer in json.loads((out / 'stack.json').read_text(encoding="utf-8"))['layers']}
+            # What a party compares: every world, and the edit they share; the raw output is no
+            # layer.
+            layers = {
+                layer['id']: layer for layer in json.loads((out / 'stack.json').read_text(encoding="utf-8"))['layers']
+            }
             self.assertEqual(len(layers), 3)
             self.assertTrue(all(layer['gameplay'] and len(layer['digest']) == 64 for layer in layers.values()))
             self.assertNotEqual(layers[a]['digest'], layers[b]['digest'])
@@ -52,7 +55,9 @@ class DestinationPacks(unittest.TestCase):
             overrides.save_state(folder, state)
             overrides.stack(folder, out)
             self.assertFalse((out / 'destinations' / b).exists())
-            self.assertEqual(len(json.loads((out / 'destinations.json').read_text(encoding="utf-8"))['destinations']), 1)
+            self.assertEqual(
+                len(json.loads((out / 'destinations.json').read_text(encoding="utf-8"))['destinations']), 1
+            )
 
     def test_standalone_mix_is_rejected_without_replacing_the_previous_stack(self):
         with tempfile.TemporaryDirectory() as d:
@@ -89,7 +94,9 @@ class DestinationPacks(unittest.TestCase):
                 map_mod.export_map(packed, r / 'project', r / 'noship', 'My new world', 2, [4, 5, 6], destination=True)
             (level / 'level_02.tscn').write_text('[node name="Ship" parent="Game/LevelSettings" type="Node3D"]\n'
                 'transform = Transform3D(1,0,0,0,1,0,0,0,1,-4,5,6)\n')     # below zero on X is a place too
-            result = map_mod.export_map(packed, r / 'project', r / 'export', 'My new world', 2, [4, 5, 6], destination=True)
+            result = map_mod.export_map(
+                packed, r / 'project', r / 'export', 'My new world', 2, [4, 5, 6], destination=True
+            )
             self.assertEqual(result['format'], 4)
             self.assertEqual(result['name'], 'My new world')
             self.assertEqual(result['map']['level'], 2) # template stays 2; no manual destination number

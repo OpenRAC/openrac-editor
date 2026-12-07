@@ -39,7 +39,8 @@ void CutsceneEditorPlugin::_scene_saved(const String &p_path) {
 		// Two cutscenes of one name would write one file: the first keeps it.
 		const String id = cutscene->get_cutscene_id();
 		if (written.has(id)) {
-			WARN_PRINT(vformat("Two cutscenes are called \"%s\": %s is not written. Give it another file name.", id, root->get_path_to(cutscene)));
+			WARN_PRINT(vformat("Two cutscenes are called \"%s\": %s is not written. Give it another file name.", id,
+					root->get_path_to(cutscene)));
 			continue;
 		}
 		written.insert(id);
@@ -111,10 +112,12 @@ void CutsceneEditorPlugin::forward_3d_force_draw_over_viewport(Control *p_overla
 	const Rect2 hud_rect(frame.position + hud.position, hud.size);
 	if (safe_areas) {
 		// Title safe (90%) and the subtitles' band: their three rows around 80% of the height.
-		const Rect2 title = hud_rect.grow_individual(-hud_rect.size.x * 0.05f, -hud_rect.size.y * 0.05f, -hud_rect.size.x * 0.05f, -hud_rect.size.y * 0.05f);
+		const Rect2 title = hud_rect.grow_individual(-hud_rect.size.x * 0.05f, -hud_rect.size.y * 0.05f,
+				-hud_rect.size.x * 0.05f, -hud_rect.size.y * 0.05f);
 		p_overlay->draw_rect(title, Color(1, 0.8, 0.2, 0.6), false, line);
-		const Rect2 band(hud_rect.position.x + hud_rect.size.x * 0.1f, hud_rect.position.y + hud_rect.size.y * (0.80f - 0.0825f - 0.03f),
-				hud_rect.size.x * 0.8f, hud_rect.size.y * (0.165f + 0.06f));
+		const Rect2 band(hud_rect.position.x + hud_rect.size.x * 0.1f,
+				hud_rect.position.y + hud_rect.size.y * (0.80f - 0.0825f - 0.03f), hud_rect.size.x * 0.8f,
+				hud_rect.size.y * (0.165f + 0.06f));
 		p_overlay->draw_rect(band, Color(1, 1, 1, 0.35), false, line);
 	}
 	if (subtitles && cutscene != nullptr) {
@@ -125,8 +128,10 @@ void CutsceneEditorPlugin::forward_3d_force_draw_over_viewport(Control *p_overla
 		for (int r = 0; r < n; r++) {
 			const real_t y = hud_rect.position.y + hud_rect.size.y * (0.80f + 0.055f * r - 0.0275f * (n - 1));
 			const Vector2 at(hud_rect.position.x, y + font_size * 0.35f);
-			p_overlay->draw_string_outline(font, at, rows[r], HORIZONTAL_ALIGNMENT_CENTER, hud_rect.size.x, font_size, MAX(2, font_size / 5), Color(0, 0, 0, 0.75));
-			p_overlay->draw_string(font, at, rows[r], HORIZONTAL_ALIGNMENT_CENTER, hud_rect.size.x, font_size, Color(0.94, 0.94, 0.94));
+			p_overlay->draw_string_outline(font, at, rows[r], HORIZONTAL_ALIGNMENT_CENTER, hud_rect.size.x, font_size,
+					MAX(2, font_size / 5), Color(0, 0, 0, 0.75));
+			p_overlay->draw_string(font, at, rows[r], HORIZONTAL_ALIGNMENT_CENTER, hud_rect.size.x, font_size,
+					Color(0.94, 0.94, 0.94));
 		}
 	}
 }
@@ -173,12 +178,14 @@ void CutsceneEditorPlugin::_notification(int p_what) {
 		set_process(true);
 		timeline = memnew(CutsceneTimeline);
 		add_dock(timeline);
-		EditorInterface::get_singleton()->get_selection()->connect("selection_changed", callable_mp(this, &CutsceneEditorPlugin::_selection_changed));
+		EditorInterface::get_singleton()->get_selection()->connect("selection_changed",
+				callable_mp(this, &CutsceneEditorPlugin::_selection_changed));
 	} else if (p_what == NOTIFICATION_EXIT_TREE) {
 		disconnect("scene_saved", callable_mp(this, &CutsceneEditorPlugin::_scene_saved));
 		remove_control_from_container(CONTAINER_SPATIAL_EDITOR_MENU, game_view);
 		set_process(false);
-		EditorInterface::get_singleton()->get_selection()->disconnect("selection_changed", callable_mp(this, &CutsceneEditorPlugin::_selection_changed));
+		EditorInterface::get_singleton()->get_selection()->disconnect("selection_changed",
+				callable_mp(this, &CutsceneEditorPlugin::_selection_changed));
 		remove_dock(timeline);
 		memdelete(timeline);
 		timeline = nullptr;

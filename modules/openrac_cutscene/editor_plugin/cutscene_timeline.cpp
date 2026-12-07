@@ -29,7 +29,8 @@ double snap(double p_seconds) {
 	return Math::round(MAX(0.0, p_seconds) * cutscene_math::TICK_RATE) / cutscene_math::TICK_RATE;
 }
 
-const char *const EVENT_NAMES[] = { "Hide Moby", "Show Moby", "Delete Moby", "Mission Flag", "Heat Haze", "Fade", "Play Cutscene", "Travel", "Fog and Background", "Slow Motion", "Hide Tie", "Show Tie" };
+const char *const EVENT_NAMES[] = { "Hide Moby", "Show Moby", "Delete Moby", "Mission Flag", "Heat Haze", "Fade",
+	"Play Cutscene", "Travel", "Fog and Background", "Slow Motion", "Hide Tie", "Show Tie" };
 
 } // namespace
 
@@ -176,7 +177,8 @@ void CutsceneTimelineView::refresh() {
 				if (CutscenePath *walk = Object::cast_to<CutscenePath>(part)) {
 					sub.items.push_back(point(walk, walk->get_start(), TTR("Walk")));
 				} else if (CutsceneMood *mood = Object::cast_to<CutsceneMood>(part)) {
-					Item item = point(mood, mood->get_start(), mood->get_mood().is_empty() ? TTR("Own Face") : mood->get_mood());
+					Item item = point(mood, mood->get_start(),
+							mood->get_mood().is_empty() ? TTR("Own Face") : mood->get_mood());
 					item.end = mood->get_start() + mood->get_blend();
 					sub.items.push_back(item);
 				} else if (CutsceneLayer *layer = Object::cast_to<CutsceneLayer>(part)) {
@@ -188,7 +190,8 @@ void CutsceneTimelineView::refresh() {
 			}
 		} else if (CutsceneSubtitle *line = Object::cast_to<CutsceneSubtitle>(child)) {
 			const Dictionary text = line->get_text();
-			Item item = point(line, line->get_start(), text.is_empty() ? String(line->get_name()) : String(text.values()[0]));
+			Item item = point(line, line->get_start(),
+					text.is_empty() ? String(line->get_name()) : String(text.values()[0]));
 			item.end = line->get_start() + line->get_duration();
 			subtitles.items.push_back(item);
 		} else if (CutsceneSound *sound = Object::cast_to<CutsceneSound>(child)) {
@@ -200,7 +203,8 @@ void CutsceneTimelineView::refresh() {
 			sounds.items.push_back(item);
 		} else if (CutsceneEvent *event = Object::cast_to<CutsceneEvent>(child)) {
 			const int action = int(event->get_action());
-			events.items.push_back(point(event, event->get_start(), action >= 0 && action < int(std::size(EVENT_NAMES)) ? String(EVENT_NAMES[action]) : String()));
+			events.items.push_back(point(event, event->get_start(),
+					action >= 0 && action < int(std::size(EVENT_NAMES)) ? String(EVENT_NAMES[action]) : String()));
 		}
 	}
 	for (Row *row : { &subtitles, &sounds, &events }) {
@@ -237,7 +241,8 @@ void CutsceneTimelineView::seek(double p_seconds) {
 	if (player == nullptr || anim.is_null()) {
 		return;
 	}
-	if (player->get_assigned_animation() == StringName() || player->get_animation(player->get_assigned_animation()) != anim) {
+	if (player->get_assigned_animation() == StringName() ||
+			player->get_animation(player->get_assigned_animation()) != anim) {
 		LocalVector<StringName> names;
 		player->get_animation_list(&names);
 		for (const StringName &name : names) {
@@ -375,7 +380,9 @@ void CutsceneTimelineView::_notification(int p_what) {
 
 	draw_rect(Rect2(Point2(), size), get_theme_color(SNAME("dark_color_2"), EditorStringName(Editor)));
 	if (get_cutscene() == nullptr) {
-		draw_string(font, Point2(8 * EDSCALE, ruler), TTR("Select a cutscene, or something in one, to see its timeline."), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, dim);
+		draw_string(font, Point2(8 * EDSCALE, ruler),
+				TTR("Select a cutscene, or something in one, to see its timeline."), HORIZONTAL_ALIGNMENT_LEFT, -1,
+				font_size, dim);
 		return;
 	}
 	// Past the end: shaded, with a line where it ends.
@@ -392,7 +399,8 @@ void CutsceneTimelineView::_notification(int p_what) {
 		const bool whole = Math::is_equal_approx(t, Math::round(t));
 		draw_line(Point2(x, whole ? 0 : ruler * 0.5f), Point2(x, size.y), whole ? dim : dim * Color(1, 1, 1, 0.4));
 		if (whole) {
-			draw_string(font, Point2(x + 3 * EDSCALE, ruler - 6 * EDSCALE), vformat("%ds", int(Math::round(t))), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size * 0.85, dim);
+			draw_string(font, Point2(x + 3 * EDSCALE, ruler - 6 * EDSCALE), vformat("%ds", int(Math::round(t))),
+					HORIZONTAL_ALIGNMENT_LEFT, -1, font_size * 0.85, dim);
 		}
 	}
 	draw_line(Point2(0, ruler), Point2(size.x, ruler), dim);
@@ -403,7 +411,9 @@ void CutsceneTimelineView::_notification(int p_what) {
 		if (r % 2 == 1) {
 			draw_rect(Rect2(0, y, size.x, rh), Color(1, 1, 1, 0.03));
 		}
-		draw_string(font, Point2(6 * EDSCALE + row.depth * 14 * EDSCALE, y + rh * 0.7f), row.label, HORIZONTAL_ALIGNMENT_LEFT, lw - 10 * EDSCALE - row.depth * 14 * EDSCALE, font_size, row.depth > 0 ? dim : text);
+		draw_string(font, Point2(6 * EDSCALE + row.depth * 14 * EDSCALE, y + rh * 0.7f), row.label,
+				HORIZONTAL_ALIGNMENT_LEFT, lw - 10 * EDSCALE - row.depth * 14 * EDSCALE, font_size,
+				row.depth > 0 ? dim : text);
 		for (const Item &item : row.items) {
 			const real_t x0 = _x_of(item.start);
 			const Color colour = item.movable ? accent : text;
@@ -416,7 +426,8 @@ void CutsceneTimelineView::_notification(int p_what) {
 				draw_rect(bar, colour * Color(1, 1, 1, 0.35));
 				draw_rect(bar, colour, false, line);
 				if (!item.text.is_empty() && bar.size.x > 20 * EDSCALE) {
-					draw_string(font, Point2(bar.position.x + 4 * EDSCALE, y + rh * 0.7f), item.text, HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 8 * EDSCALE, font_size * 0.85, text);
+					draw_string(font, Point2(bar.position.x + 4 * EDSCALE, y + rh * 0.7f), item.text,
+							HORIZONTAL_ALIGNMENT_LEFT, bar.size.x - 8 * EDSCALE, font_size * 0.85, text);
 				}
 			} else {
 				if (x0 < lw || x0 > size.x) {
@@ -424,10 +435,12 @@ void CutsceneTimelineView::_notification(int p_what) {
 				}
 				const real_t h = rh * 0.28f;
 				const Vector2 c(x0, y + rh * 0.5f);
-				const Vector<Point2> diamond = { c + Vector2(0, -h), c + Vector2(h, 0), c + Vector2(0, h), c + Vector2(-h, 0) };
+				const Vector<Point2> diamond = { c + Vector2(0, -h), c + Vector2(h, 0), c + Vector2(0, h),
+					c + Vector2(-h, 0) };
 				draw_colored_polygon(diamond, colour);
 				if (!item.text.is_empty()) {
-					draw_string(font, Point2(x0 + h + 3 * EDSCALE, y + rh * 0.7f), item.text, HORIZONTAL_ALIGNMENT_LEFT, 160 * EDSCALE, font_size * 0.85, dim);
+					draw_string(font, Point2(x0 + h + 3 * EDSCALE, y + rh * 0.7f), item.text, HORIZONTAL_ALIGNMENT_LEFT,
+							160 * EDSCALE, font_size * 0.85, dim);
 				}
 			}
 		}
@@ -438,7 +451,8 @@ void CutsceneTimelineView::_notification(int p_what) {
 		const String end_text = TTR("End");
 		const real_t w = font->get_string_size(end_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size * 0.85).x;
 		const real_t at = end_x + 3 * EDSCALE + w <= size.x ? end_x + 3 * EDSCALE : end_x - 3 * EDSCALE - w;
-		draw_string(font, Point2(at, ruler - 6 * EDSCALE), end_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size * 0.85, text);
+		draw_string(font, Point2(at, ruler - 6 * EDSCALE), end_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size * 0.85,
+				text);
 	}
 	// Where the timeline is.
 	const real_t now = _x_of(get_cutscene()->get_timeline_position());
@@ -522,14 +536,19 @@ void CutsceneTimeline::_notification(int p_what) {
 			Cutscene *cs = get_cutscene();
 			const double position = cs != nullptr ? cs->get_timeline_position() : -1.0;
 			AnimationPlayer *player = cs != nullptr ? cs->get_timeline() : nullptr;
-			play->set_button_icon(get_editor_theme_icon(player != nullptr && player->is_playing() ? SNAME("Pause") : SNAME("Play")));
+			play->set_button_icon(
+					get_editor_theme_icon(player != nullptr && player->is_playing() ? SNAME("Pause") : SNAME("Play")));
 			// The nodes change under it (added, renamed, keyed): gathered again twice a second.
 			if (++frames % 30 == 0) {
 				view->refresh();
 			}
 			if (position != last_position) {
 				last_position = position;
-				time->set_text(position < 0.0 ? String() : vformat(TTR("%.2f s, tick %d of %d"), position, int(Math::round(position * cutscene_math::TICK_RATE)), int(Math::round(view->get_length() * cutscene_math::TICK_RATE))));
+				time->set_text(position < 0.0
+								? String()
+								: vformat(TTR("%.2f s, tick %d of %d"), position,
+										  int(Math::round(position * cutscene_math::TICK_RATE)),
+										  int(Math::round(view->get_length() * cutscene_math::TICK_RATE))));
 				view->queue_redraw();
 			}
 			_update_scroll();
@@ -590,7 +609,8 @@ CutsceneTimeline::CutsceneTimeline() {
 	view = memnew(CutsceneTimelineView);
 	view->set_h_size_flags(SIZE_EXPAND_FILL);
 	view->set_v_size_flags(SIZE_EXPAND_FILL);
-	view->set_tooltip_text(TTRC("Click to jump or pick. Drag a start to move it.\nCtrl+wheel zooms, Shift+wheel scrolls."));
+	view->set_tooltip_text(
+			TTRC("Click to jump or pick. Drag a start to move it.\nCtrl+wheel zooms, Shift+wheel scrolls."));
 	rows->add_child(view);
 	scroll = memnew(HScrollBar);
 	scroll->set_step(0);

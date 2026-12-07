@@ -50,7 +50,7 @@ GAME_LETTERS = {0x84: "á", 0x85: "à", 0x86: "â", 0x87: "ä", 0x8C: "é", 0x8D
                 0xA4: "ú", 0xA5: "ù", 0xA6: "û", 0xA7: "ü", 0x80: "Á", 0x81: "À", 0x82: "Â", 0x83: "Ä",
                 0x88: "É", 0x89: "È", 0x8A: "Ê", 0x8B: "Ë", 0x90: "Í", 0x91: "Ì", 0x92: "Î", 0x93: "Ï",
                 0x98: "Ó", 0x99: "Ò", 0x9A: "Ô", 0x9B: "Ö", 0xA0: "Ú", 0xA1: "Ù", 0xA2: "Û", 0xA3: "Ü",
-                0xA8: "Ñ", 0xA9: "ñ", 0xAA: "Ç", 0xAB: "ç", 0xAC: "ß", 0xAE: "¡", 0xAF: "¿", 0xAD: "—"}
+                0xA8: "Ñ", 0xA9: "ñ", 0xAA: "Ç", 0xAB: "ç", 0xAC: "ß", 0xAE: "¡", 0xAF: "¿", 0xAD: "\u2014"}
 
 
 def game_text(raw: bytes) -> str:
@@ -284,7 +284,11 @@ def class_skeletons(disc: Disc, header_info: dict) -> dict[int, tuple[int, list]
             blob = lvl.block(start)
             joints = blob[8]
             matrices, common = unpack("<2i", blob, 0x14)
-            out[class_id] = (joints, moby_anim.bind_pose(blob, joints, matrices, common)[1]) if joints and matrices and common else None
+            out[class_id] = (
+                (joints, moby_anim.bind_pose(blob, joints, matrices, common)[1])
+                if joints and matrices and common
+                else None
+            )
         except FormatError:
             out[class_id] = None
     return out

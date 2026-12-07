@@ -10,23 +10,6 @@ extends EditorDock
 ## "Add to Mods" makes the overrides pack the game plays when Mods are on.
 ## The work is openrac/tools/voice_lab.py's (docs/VOICES.md), run by voices_lab.gd.
 
-const Lab = preload("voices_lab.gd")
-const Play = preload("play.gd")
-
-## Editor settings the dock keeps: the chosen model, and each server model's address.
-const MODEL_SETTING: String = "openrac/voices/model"
-const SERVER_SETTING: String = "openrac/voices/server/"
-
-const GOOD_COLOUR: Color = Color(0.55, 0.9, 0.55)
-const WARN_COLOUR: Color = Color(1.0, 0.8, 0.45)
-const MUTED_COLOUR: Color = Color(0.7, 0.7, 0.7)
-const SMALL_VOICE: int = 3
-const FOLD_AFTER: int = 12
-
-## The languages' names, for the lists.
-const LANGUAGE_NAMES: Dictionary = {"en": "English", "fr": "French", "de": "German", "es": "Spanish",
-	"it": "Italian", "ja": "Japanese", "ko": "Korean", "?": "Unknown"}
-
 ## Where the voice tools are and what they work on (the launcher's editor-open names them).
 var python: String = ""
 var tools: String = ""
@@ -114,6 +97,23 @@ var actions: Array[Button] = []
 ## Set when the voice tools can't run here (another game, or not opened from the launcher): then
 ## the dock shows only why, not empty tabs and buttons that do nothing.
 var unavailable: bool = false
+
+const Lab = preload("voices_lab.gd")
+const Play = preload("play.gd")
+
+## Editor settings the dock keeps: the chosen model, and each server model's address.
+const MODEL_SETTING: String = "openrac/voices/model"
+const SERVER_SETTING: String = "openrac/voices/server/"
+
+const GOOD_COLOUR: Color = Color(0.55, 0.9, 0.55)
+const WARN_COLOUR: Color = Color(1.0, 0.8, 0.45)
+const MUTED_COLOUR: Color = Color(0.7, 0.7, 0.7)
+const SMALL_VOICE: int = 3
+const FOLD_AFTER: int = 12
+
+## The languages' names, for the lists.
+const LANGUAGE_NAMES: Dictionary = {"en": "English", "fr": "French", "de": "German", "es": "Spanish",
+	"it": "Italian", "ja": "Japanese", "ko": "Korean", "?": "Unknown"}
 
 
 func _init() -> void:
@@ -523,7 +523,8 @@ func show_progress(said: Dictionary) -> void:
 	progress.max_value = max(total, 1)
 	progress.value = int(said["done"])
 	var stage: String = String(said["stage"])
-	var words: Dictionary = {"cut": "Cutting the lines", "words": "Writing down the words", "voices": "Telling the voices apart",
+	var words: Dictionary = {"cut": "Cutting the lines", "words": "Writing down the words",
+			"voices": "Telling the voices apart",
 		"install": "Installing", "load": "Loading the model", "speak": "Speaking", "pack": "Making the pack",
 		"read": "Reading the disc"}
 	var text: String = String(words.get(stage, stage.capitalize()))
@@ -610,7 +611,7 @@ func update_buttons() -> void:
 	pack_label.visible = pack_label.text != ""
 
 
-# ---- 1. Model ---------------------------------------------------------------------------------------
+# --- 1. Model ---
 
 
 func refresh_models(_result: Variant = null) -> void:
@@ -695,8 +696,10 @@ func show_model() -> void:
 		lines.append("[color=#ffcc73]No voice for: %s.[/color]" % ", ".join(PackedStringArray(row["missing"].map(language_name))))
 
 	var size: String = "about %s GB to download" % str(row["download_gb"]) if row["kind"] == "python" else "runs elsewhere"
-	lines.append("Licence: %s%s. Uses %s; %s." % [row["license"], "" if row["commercial"] else " (free for non-commercial use)",
-		{"cuda": "the graphics card", "mps": "the Mac's graphics", "cpu": "the processor (slow)", "server": "another computer"}.get(row["device"], row["device"]), size])
+	lines.append("Licence: %s%s. Uses %s; %s." % [row["license"],
+			"" if row["commercial"] else " (free for non-commercial use)",
+		{"cuda": "the graphics card", "mps": "the Mac's graphics", "cpu": "the processor (slow)",
+				"server": "another computer"}.get(row["device"], row["device"]), size])
 	model_info.text = "\n".join(lines)
 
 	if row["kind"] == "server":
@@ -755,7 +758,7 @@ func speaking_args() -> Dictionary:
 	return args
 
 
-# ---- 2. Characters -----------------------------------------------------------------------------------
+# --- 2. Characters ---
 
 
 func refresh_summary(_result: Variant = null) -> void:
@@ -772,7 +775,8 @@ func refresh_summary(_result: Variant = null) -> void:
 
 func show_summary(result: Variant) -> void:
 	summary = result
-	disc_label.text = "%s: %d lines in %d recordings." % [summary["title"], int(summary["lines"]), int(summary["clips"])]
+	disc_label.text = "%s: %d lines in %d recordings." % [summary["title"], int(summary["lines"]),
+			int(summary["clips"])]
 
 	if not summary["listened"]:
 		disc_label.text += " Listen to them to find the voices."
@@ -927,7 +931,7 @@ func name_voice() -> void:
 		refresh_summary())
 
 
-# ---- 3. Lines ----------------------------------------------------------------------------------------
+# --- 3. Lines ---
 
 
 func refresh_lines() -> void:
@@ -966,7 +970,8 @@ func refresh_lines() -> void:
 				item.select(0)
 		line_info.text = ""
 		if int(result["total"]) > line_rows.size():
-			line_info.text = "Showing %d of %d lines. Search to see the others." % [line_rows.size(), int(result["total"])]
+			line_info.text = "Showing %d of %d lines. Search to see the others." % [line_rows.size(),
+					int(result["total"])]
 		update_buttons())
 
 
@@ -1005,7 +1010,8 @@ func save_words() -> void:
 
 	var words: String = words_edit.text.strip_edges()
 	var same: bool = words == String(selected_line["disc_text"])
-	run("text", {"line": selected_line["id"], "text": "" if same else words}, "Keeping the words", func(_result: Variant) -> void:
+	run("text", {"line": selected_line["id"], "text": "" if same else words},
+			"Keeping the words", func(_result: Variant) -> void:
 		refresh_lines())
 
 
@@ -1019,7 +1025,8 @@ func speak_line() -> void:
 
 	if words != String(selected_line["text"]):
 		# The words typed are kept for the line too, so the list and the next take say them.
-		lab.send("text", {"line": selected_line["id"], "text": "" if words == String(selected_line["disc_text"]) else words},
+		lab.send("text",
+				{"line": selected_line["id"], "text": "" if words == String(selected_line["disc_text"]) else words},
 			func(_ok: bool, _result: Variant, _error: String) -> void: pass)
 		args["text"] = words
 
@@ -1081,7 +1088,7 @@ func hear_take() -> void:
 			hear(String(row["file"]))
 
 
-# ---- 4. Cutscene -------------------------------------------------------------------------------------
+# --- 4. Cutscene ---
 
 
 func selection_changed() -> void:
@@ -1115,7 +1122,8 @@ func show_subtitle() -> void:
 	# The character whose name is the speaker's, if any.
 	if speaker != null:
 		for index in cutscene_who.item_count:
-			if cutscene_who.get_item_text(index).to_lower().replace(" ", "") == String(speaker.name).to_lower().replace("_", ""):
+			if cutscene_who.get_item_text(index).to_lower().replace(" ",
+					"") == String(speaker.name).to_lower().replace("_", ""):
 				cutscene_who.select(index)
 
 	update_buttons()
@@ -1127,9 +1135,11 @@ static func voice_file_of(line: Node, code: String) -> Dictionary:
 	var owner_node: Node = line.owner if line.owner != null else line
 	var dir: String = owner_node.scene_file_path.get_base_dir()
 	var cutscene: Node = line.get_parent()
-	var base: String = ("%s_%s_%s" % [cutscene.name if cutscene != null else "cutscene", line.name, code]).to_snake_case().validate_filename()
+	var base: String = ("%s_%s_%s" % [cutscene.name if cutscene != null else "cutscene", line.name,
+			code]).to_snake_case().validate_filename()
 	var relative: String = "voices/%s.wav" % base
-	return {"relative": relative, "absolute": ProjectSettings.globalize_path(dir.path_join("cutscenes").path_join(relative))}
+	return {"relative": relative,
+			"absolute": ProjectSettings.globalize_path(dir.path_join("cutscenes").path_join(relative))}
 
 
 func speak_subtitle() -> void:
@@ -1213,7 +1223,7 @@ static func add_voice_line(line: Node, code: String, relative: String) -> Node:
 	return sound
 
 
-# ---- the pack ----------------------------------------------------------------------------------------
+# --- The pack ---
 
 
 func make_pack() -> void:
@@ -1228,7 +1238,7 @@ func make_pack() -> void:
 			pack_label.text += "\n" + "\n".join(PackedStringArray(notes.slice(0, 5))))
 
 
-# ---- small things ------------------------------------------------------------------------------------
+# --- Small things ---
 
 
 func hear(path: String) -> void:
@@ -1245,7 +1255,8 @@ func hear(path: String) -> void:
 	player.play()
 
 
-## TEXT as JSON, or null, without an error in the editor's log for a file that is missing or not JSON.
+## TEXT as JSON, or null, without an error in the editor's log for a file that is missing or not
+## JSON.
 static func quiet_json(text: String) -> Variant:
 	var json := JSON.new()
 	return json.data if text != "" and json.parse(text) == OK else null

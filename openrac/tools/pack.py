@@ -376,7 +376,8 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
     left is deleted: the table closes up, and the groups and the pvars' moby links, which name
     mobys by their place in the table, follow. A moby of a class FOREIGN has (class -> its
     foreign_classes.Donor, a moby of it in its own level) takes after that moby, in no group.
-    NODE_NAMES, when given, gets each packed moby's node name, in the table's order; SPAWN_IDS each packed moby's spawn id, by its node's name.
+    NODE_NAMES, when given, gets each packed moby's node name, in the table's order; SPAWN_IDS each
+    packed moby's spawn id, by its node's name.
     FOREIGN_PLACED, when given, gets each moby of a class FOREIGN has: (its record, its Donor).
     CORE_DONORS (class -> Donor) are mobys in other levels of classes this level loads but never
     places: a new moby of one takes its pvars, and runs as this level's own class. MADE_HERE names
@@ -474,8 +475,10 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
                 instances.append(copies)
                 if foreign_placed is not None:
                     foreign_placed.append(copies)
-                changes.append(f"{node['name']}: added class {node['class_id']} from level {donor.level:02}"
-                               + (f", with {len(group) - 1} linked moby" + "s" * (len(group) > 2) if len(group) > 1 else ""))
+                changes.append(
+                    f"{node['name']}: added class {node['class_id']} from level {donor.level:02}"
+                    + (f", with {len(group) - 1} linked moby" + "s" * (len(group) > 2) if len(group) > 1 else "")
+                )
                 continue
             if model is None and node["meta"].get("foreign_level") is not None:
                 continue    # an imported class not packed: the pack has said why (foreign_problems)
@@ -515,7 +518,8 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
             else:
                 record = dict(zip(FIELDS, RECORD.unpack(raw[model])))
             source_pvar = record["pvar_index"] if model is not None else -1
-            # A copy lists its values as the moby it copies does; a class scene dropped in lists none.
+            # A copy lists its values as the moby it copies does; a class scene dropped in lists
+            # none.
             apply(node, record, None, index is not None, problems)
             record["pvar_index"] = source_pvar          # the copy gets a block of its own below
             added.append((record, model))
@@ -601,7 +605,8 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
             without_save_id += 1
         source = record["pvar_index"]
         if not isinstance(model, (int, type(None))):
-            # Another level's moby: its own pvar block, its moby links naming none (foreign_classes.py).
+            # Another level's moby: its own pvar block, its moby links naming none
+            # (foreign_classes.py).
             import foreign_classes
             record["pvar_index"] = -1
             if model.pvar is not None:
@@ -861,7 +866,12 @@ def check_cutscene(doc: dict, source: Path, level_id: int | None = None, spawn_i
             have = classes() if callable(classes) else classes
             if have is not None and name_of(src["class"]) not in have:
                 errors.append(f"actor {name!r}: this level does not load class {src['class']}")
-        if "spawn_id" in src and spawn_ids is not None and name_of(src["spawn_id"]) not in spawn_ids and "class" not in src:
+        if (
+            "spawn_id" in src
+            and spawn_ids is not None
+            and name_of(src["spawn_id"]) not in spawn_ids
+            and "class" not in src
+        ):
             warnings.append(f"actor {name!r}: moby {src['spawn_id']} is not in this level")
         joints = set()
         for layer in items(a.get("layers")):
@@ -912,7 +922,11 @@ def check_cutscene(doc: dict, source: Path, level_id: int | None = None, spawn_i
     if sound_bytes > CUTSCENE_MAX_SOUND_BYTES:
         errors.append(f"sounds take {sound_bytes >> 20} MiB; the limit is {CUTSCENE_MAX_SOUND_BYTES >> 20} MiB")
     trigger = part(doc.get("trigger"))
-    if trigger.get("kind") in ("talk", "pickup") and spawn_ids is not None and name_of(trigger.get("spawn_id")) not in spawn_ids:
+    if (
+        trigger.get("kind") in ("talk", "pickup")
+        and spawn_ids is not None
+        and name_of(trigger.get("spawn_id")) not in spawn_ids
+    ):
         warnings.append(f"{trigger['kind']} trigger: moby {trigger.get('spawn_id')} is not in this level")
     for event in items(doc.get("events")):
         if (isinstance(event, dict) and event.get("do") in ("moby_hide", "moby_kill") and spawn_ids is not None
@@ -1186,7 +1200,8 @@ def pack(disc, survey: dict, project: Path, out: Path,
                     raise ValueError(f"class {class_id}: this level has it already; remove rc1_foreign_level")
                 if disc.version.key not in foreign_classes.DISCS:
                     raise ValueError(f"class {class_id}: imports need a Ratchet & Clank 1 disc")
-                # Own logic only: a class with a simple move never runs its code (set pieces are fine).
+                # Own logic only: a class with a simple move never runs its code (set pieces are
+                # fine).
                 foreign_classes.check(info["id"], there, class_id, own_logic=class_id not in acting)
                 if there not in sources:     # each level read once, for all its classes
                     source = next((i for i in survey["levels"] if i["id"] == there), None)
@@ -1390,7 +1405,9 @@ def pack(disc, survey: dict, project: Path, out: Path,
             report += [f"  note: {line}" for line in notes]
         if placements is not None:
             (out / name).mkdir(parents=True, exist_ok=True)
-            (out / name / "placements.json").write_text(json.dumps(placements, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+            (out / name / "placements.json").write_text(
+                json.dumps(placements, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+            )
         # A level counts once, whatever it was packed as; each line of what changed is one edit.
         if changes or scenery_changes:
             packed += 1
@@ -1444,10 +1461,24 @@ def pack(disc, survey: dict, project: Path, out: Path,
         (out / file).parent.mkdir(parents=True, exist_ok=True)
         (out / file).write_bytes(header + bytes(-len(header) % SECTOR))
         patches.append(f"{info['header_lba']}\t{-(-LEVEL_HEADER_SIZE // SECTOR)}\t{file}")
-    (out / "patches.tsv").write_text("# first sector\tsectors\tfile (beside this list)\n" + "".join(p + "\n" for p in patches), encoding="utf-8", newline="\n")
-    (out / "virtual.tsv").write_text("# first sector\tsectors\tfile (beside this list)\n" + "".join(p + "\n" for p in virtual), encoding="utf-8", newline="\n")
-    (out / "changes.txt").write_text("\n".join(report) + "\n" if report else "No level differs from the disc.\n", encoding="utf-8", newline="\n")
+    (out / "patches.tsv").write_text(
+        "# first sector\tsectors\tfile (beside this list)\n" + "".join(p + "\n" for p in patches),
+        encoding="utf-8",
+        newline="\n",
+    )
+    (out / "virtual.tsv").write_text(
+        "# first sector\tsectors\tfile (beside this list)\n" + "".join(p + "\n" for p in virtual),
+        encoding="utf-8",
+        newline="\n",
+    )
+    (out / "changes.txt").write_text(
+        "\n".join(report) + "\n" if report else "No level differs from the disc.\n", encoding="utf-8", newline="\n"
+    )
     # The format OpenRAC's extractor says the game plays (extractor_api.json packed_format): a pack
     # in another would be refused by the launcher (overrides.py).
-    (out / "packed.json").write_text(json.dumps({"format": PACKED_FORMAT, "game": "rac1", "version": disc.version.key}) + "\n", encoding="utf-8", newline="\n")
+    (out / "packed.json").write_text(
+        json.dumps({"format": PACKED_FORMAT, "game": "rac1", "version": disc.version.key}) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     return packed, total

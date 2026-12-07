@@ -110,12 +110,15 @@ def write_behaviours(text_of_scene: str, out: Path, spawn_ids: dict[str, int],
             continue
         changes.append(f"{name}: behaviour {entries[-1]['preset']}" + sharing(name, spawn_id, spawn_ids, "behaviour"))
     for name in sorted(made.keys() - {node["name"] for node in given(text_of_scene)}):
-        # No simple move: it stands where it is placed, playing its own animation (its code never runs).
+        # No simple move: it stands where it is placed, playing its own animation (its code never
+        # runs).
         entries.append({**made[name], **STAND})
         changes.append(f"{name}: made by the mod, standing (give it a simple move to make it move)")
     if entries:
         out.mkdir(parents=True, exist_ok=True)
-        (out / "behaviours.json").write_text(json.dumps({"format": 1, "mobys": entries}, indent=1) + "\n", encoding="utf-8", newline="\n")
+        (out / "behaviours.json").write_text(
+            json.dumps({"format": 1, "mobys": entries}, indent=1) + "\n", encoding="utf-8", newline="\n"
+        )
     elif (out / "behaviours.json").exists():
         (out / "behaviours.json").unlink()
     return changes, problems

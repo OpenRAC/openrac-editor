@@ -193,7 +193,7 @@ def write(blob: Blob) -> bytes:
     return bytes(out)
 
 
-# --- checks ----------------------------------------------------------------------------------------
+# --- Checks ---
 
 def joints_used(blob: Blob, queries: int) -> int:
     """How many joints the primitives in a query set (QUERIES: a mask bit) need posed: the highest
@@ -263,7 +263,7 @@ def validate(blob: Blob, joint_count: int | None = None) -> None:
                "repeats one, or has no type byte")
 
 
-# --- triangles -------------------------------------------------------------------------------------
+# --- Triangles ---
 
 def canonical(t: tuple) -> tuple:
     turn = min(range(3), key=t.__getitem__)
@@ -295,7 +295,7 @@ def with_triangles(blob: Blob, tris: list[tuple[tuple, int]]) -> Blob:
     return blob
 
 
-# --- generation from a mesh ------------------------------------------------------------------------
+# --- Generation from a mesh ---
 
 def bounds(points: list[tuple]) -> tuple[tuple, tuple]:
     return tuple(min(p[k] for p in points) for k in range(3)), tuple(max(p[k] for p in points) for k in range(3))
@@ -346,7 +346,11 @@ def generate(tris: list[tuple], mode: str = MESH, surface: int = NO_SURFACE, sca
             lo, hi = bounds(points)
             corner = [tuple((lo, hi)[(i >> k) & 1][k] for k in range(3)) for i in range(8)]
             quads = ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5))
-            tris = [t for a, b, c, d in quads for t in ((corner[a], corner[b], corner[c]), (corner[a], corner[c], corner[d]))]
+            tris = [
+                t
+                for a, b, c, d in quads
+                for t in ((corner[a], corner[b], corner[c]), (corner[a], corner[c], corner[d]))
+            ]
         merged = cluster([tuple(packed(p, scale) for p in t) for t in tris])
         check(bool(merged), "moby collision: the mesh is too thin to keep any triangle")
         with_triangles(blob, [(t, surface) for t in merged])

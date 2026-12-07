@@ -10,12 +10,6 @@ extends Node3D
 ## The game draws the beams of every shut gate in the group of the first gate it updates; Rilgar's
 ## gates are all in one group, so here every shut gate draws its own.
 
-const SHADER: Shader = preload("res://rc1/electric_gate.gdshader")
-const Nanotech: Script = preload("res://rc1/nanotech.gd")
-
-## The beams, from 1 to 5 above the gate.
-const BEAMS: int = 5
-
 ## The gate it belongs to.
 var gate: Node3D
 
@@ -31,6 +25,12 @@ var shown_transform: Transform3D = Transform3D(Basis(), Vector3.INF)
 
 ## The tables of every level read so far, by their file.
 static var tables_of: Dictionary = {}
+
+const SHADER: Shader = preload("res://rc1/electric_gate.gdshader")
+const Nanotech: Script = preload("res://rc1/nanotech.gd")
+
+## The beams, from 1 to 5 above the gate.
+const BEAMS: int = 5
 
 
 ## Adds the beams to the gate, or nothing when its level has no tables.
@@ -81,7 +81,8 @@ func follow() -> void:
 func build(tables: Dictionary, effects_dir: String) -> void:
 	material = ShaderMaterial.new()
 	material.shader = SHADER
-	material.set_shader_parameter("picture", Nanotech.load_picture(effects_dir.path_join(String(tables.get("picture", "")))))
+	material.set_shader_parameter("picture",
+			Nanotech.load_picture(effects_dir.path_join(String(tables.get("picture", "")))))
 
 	for key in ["outer", "inner"]:
 		var pair: Array = tables[key + "_colours"]

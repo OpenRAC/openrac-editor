@@ -4,6 +4,11 @@ extends RefCounted
 ## (the guides, the class names, this level) and prompts (whole tasks, step by step). plugin.gd
 ## makes one and calls register() and unregister().
 
+var server: Object
+var uris: PackedStringArray = []
+var prompts: PackedStringArray = []
+var tools: RefCounted
+
 const Library = preload("library.gd")
 const Play = preload("play.gd")
 
@@ -12,16 +17,12 @@ const DOCS: Dictionary = {
 	"guide/ai": ["AI_GUIDE.md", "Start here: the world, the coordinates, how a task goes, cutscenes in short."],
 	"docs/mcp": ["MCP.md", "The editor's MCP server: connecting, tools, values."],
 	"docs/level-editor": ["LEVEL_EDITOR.md", "The level editor: projects, packing, Check and Play."],
-	"docs/cutscene-format": ["CUTSCENE_FORMAT.md", "The .cutscene document: camera, actors, subtitles, sounds, events."],
+	"docs/cutscene-format": ["CUTSCENE_FORMAT.md",
+			"The .cutscene document: camera, actors, subtitles, sounds, events."],
 	"docs/map-modding": ["MAP_MODDING.md", "New planets and maps."],
 	"docs/level-modding": ["LEVEL_MODDING.md", "What a level edit can change."],
 	"docs/behaviour-format": ["BEHAVIOUR_FORMAT.md", "Behaviour presets a moby can be given."],
 }
-
-var server: Object
-var uris: PackedStringArray = []
-var prompts: PackedStringArray = []
-var tools: RefCounted
 
 
 func register(on: Object, level_tools: RefCounted) -> void:
@@ -35,7 +36,8 @@ func register(on: Object, level_tools: RefCounted) -> void:
 		if FileAccess.file_exists(file):
 			resource("openrac://" + key, DOCS[key][0], DOCS[key][1], "text/markdown", file)
 
-	resource("openrac://classes/names", "Class names", "Every moby, tie and shrub class of Ratchet & Clank with its name "
+	resource("openrac://classes/names", "Class names",
+			"Every moby, tie and shrub class of Ratchet & Clank with its name "
 		+ "(kind, class, name; tab separated).", "text/tab-separated-values", "res://addons/openrac_library/names/rac1.tsv")
 	resource("openrac://level/summary", "This level", "The open level now: project, planet, classes placed, cutscenes.",
 		"application/json", level_summary)
@@ -44,9 +46,12 @@ func register(on: Object, level_tools: RefCounted) -> void:
 		[arg("name", "The planet's name.", false), arg("idea", "What it should be like.", false)], new_planet)
 	prompt("cutscene_dialogue", "Make a cutscene where characters talk: actors, shots that follow the talk, subtitles, a trigger, checked and seen in the game.",
 		[arg("story", "Who says what, and where.", true)], cutscene_dialogue)
-	prompt("place_enemies", "Place enemies or other mobys somewhere in the level, on the ground, and check they wake up in the game.",
-		[arg("what", "Which mobys and how many.", true), arg("where", "Where (a place, a moby, a point).", true)], place_enemies)
-	prompt("check_and_fix", "Check the level and fix every edit the game cannot take, until none is left.", [], check_and_fix)
+	prompt("place_enemies",
+			"Place enemies or other mobys somewhere in the level, on the ground, and check they wake up in the game.",
+		[arg("what", "Which mobys and how many.", true),
+				arg("where", "Where (a place, a moby, a point).", true)], place_enemies)
+	prompt("check_and_fix", "Check the level and fix every edit the game cannot take, until none is left.", [],
+			check_and_fix)
 	prompt("look_in_game", "Start the game on this level with the edits and look at them: pictures, mobys, Ratchet.",
 		[arg("what", "What to look at.", false)], look_in_game)
 
@@ -105,7 +110,6 @@ func level_summary() -> Variant:
 
 func new_planet(args: Dictionary) -> String:
 	return """Make a new planet from this OpenRAC Editor level%s%s.
-
 Read openrac://guide/ai first. Then:
 1. project_info: which level this is, its disc, and whether Check, Play and planets can run.
 2. Look at the level: moby_list, class_list, screenshot after view_set at the places you change.
@@ -125,7 +129,6 @@ Say what you made, with pictures.""" % [
 
 func cutscene_dialogue(args: Dictionary) -> String:
 	return """Make a cutscene in this level: %s
-
 Read openrac://guide/ai and openrac://docs/cutscene-format. Then:
 1. Find the characters: moby_list near the place, class_list for classes to add as actors.
    ground_at for where actors stand.
@@ -145,7 +148,6 @@ Read openrac://guide/ai and openrac://docs/cutscene-format. Then:
 
 func place_enemies(args: Dictionary) -> String:
 	return """Place %s %s.
-
 1. class_search for the kind (enemy names) and pick classes that come as own or import.
 2. moby_list near the place and ground_at around it, to find open floor away from walls.
 3. moby_add each with on_ground, facing where Ratchet comes from (yaw), then level_place with
@@ -157,7 +159,6 @@ func place_enemies(args: Dictionary) -> String:
 
 func check_and_fix(_args: Dictionary) -> String:
 	return """Check this level and fix every edit the game cannot take.
-
 1. scene_save, level_check, job_wait.
 2. For each problem: select its path, read why, fix it (a mirrored object: give it a positive
    scale with moby_set; a class the level does not load: moby_add it in import or look mode
@@ -167,7 +168,6 @@ func check_and_fix(_args: Dictionary) -> String:
 
 func look_in_game(args: Dictionary) -> String:
 	return """Look at this level's edits in the game%s.
-
 1. level_pack (job_wait) so the packed levels have the edits.
 2. With the game's MCP server: game_start with this level and the packed folder (project_info's
    folders), game_step until game_status says playing.

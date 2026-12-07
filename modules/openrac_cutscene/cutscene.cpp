@@ -54,9 +54,9 @@ struct CameraEye {
 
 using cutscene_math::ticks;
 
-// Subtitles the game's font cannot write (the HUD's is ASCII without & * = [ ] { } ~: Japanese,
-// a French, German, Spanish or Italian accent) go into the file as pictures the player draws: 1 bit a pixel, two pixels to
-// one of the game's 512 x 448 picture.
+// Subtitles the game's font cannot write (the HUD's is ASCII without & * = [ ] { } ~: Japanese, a
+// French, German, Spanish or Italian accent) go into the file as pictures the player draws: 1 bit a
+// pixel, two pixels to one of the game's 512 x 448 picture.
 constexpr int SUBTITLE_FONT_SIZE = 26;
 constexpr int SUBTITLE_MAX_WIDTH = 880; // 440 of the game's pixels
 constexpr int SUBTITLE_MAX_ROWS = 3;
@@ -78,7 +78,8 @@ bool needs_picture(const String &p_language, const String &p_text) {
 }
 
 // A font with the letters of a language the game's font lacks: the system's (Noto CJK, Yu Gothic,
-// Hiragino, ...), found once and let go with the module (cutscene_free_font), before the text server.
+// Hiragino, ...), found once and let go with the module (cutscene_free_font), before the text
+// server.
 Ref<SystemFont> g_subtitle_font;
 
 Ref<SystemFont> subtitle_font() {
@@ -98,14 +99,15 @@ Ref<SystemFont> subtitle_font() {
 	return g_subtitle_font;
 }
 
-// `p_text` drawn as a subtitle picture: { width, height, pixel, bits } (rows of bits, the first pixel
-// in each byte's top bit, base64). Broken into up to three rows at spaces, or anywhere in a language
-// without them. Empty, with `r_problem` set, when no font has its letters.
+// `p_text` drawn as a subtitle picture: { width, height, pixel, bits } (rows of bits, the first
+// pixel in each byte's top bit, base64). Broken into up to three rows at spaces, or anywhere in a
+// language without them. Empty, with `r_problem` set, when no font has its letters.
 Dictionary subtitle_picture(const String &p_text, String &r_problem) {
 	const Ref<SystemFont> font = subtitle_font();
 	for (int i = 0; i < p_text.length(); i++) {
 		if (p_text[i] > 32 && !font->has_char(p_text[i])) {
-			r_problem = vformat("no font on this computer has the letter %s (install Noto Sans CJK)", String::chr(p_text[i]));
+			r_problem = vformat("no font on this computer has the letter %s (install Noto Sans CJK)",
+					String::chr(p_text[i]));
 			return Dictionary();
 		}
 	}
@@ -183,7 +185,8 @@ Dictionary subtitle_picture(const String &p_text, String &r_problem) {
 								for (int u = 0; u < int(uv.size.x); u++) {
 									const int x = x0 + u, y = y0 + v;
 									const int ax = int(uv.position.x) + u, ay = int(uv.position.y) + v;
-									if (x < 0 || y < 0 || x >= width || y >= height || ax >= atlas->get_width() || ay >= atlas->get_height()) {
+									if (x < 0 || y < 0 || x >= width || y >= height || ax >= atlas->get_width() ||
+											ay >= atlas->get_height()) {
 										continue;
 									}
 									if (atlas->get_pixel(ax, ay).a >= 0.5f) {
@@ -270,12 +273,15 @@ struct Timeline {
 		for (int i = 0; i < anim->get_track_count(); i++) {
 			const String path = String(anim->track_get_path(i));
 			const Animation::TrackType type = anim->track_get_type(i);
-			if (path == own && (type == Animation::TYPE_POSITION_3D || type == Animation::TYPE_ROTATION_3D || type == Animation::TYPE_SCALE_3D)) {
+			if (path == own &&
+					(type == Animation::TYPE_POSITION_3D || type == Animation::TYPE_ROTATION_3D ||
+							type == Animation::TYPE_SCALE_3D)) {
 				out.push_back(i);
 			} else if (type == Animation::TYPE_VALUE && path.begins_with(own + ":")) {
 				const String property = path.substr(own.length() + 1);
 				// The properties local_at reads.
-				if (property == "position" || property == "rotation" || property == "quaternion" || property == "scale" || property == "fov") {
+				if (property == "position" || property == "rotation" || property == "quaternion" ||
+						property == "scale" || property == "fov") {
 					out.push_back(i);
 				}
 			}
@@ -303,7 +309,8 @@ Transform3D local_at(const Timeline &p_tl, const Node3D *p_node, double p_time) 
 	} else if (keyed(k = p_tl.find(p_node, Animation::TYPE_VALUE, "quaternion"))) {
 		rotation = p_tl.anim->value_track_interpolate(k, p_time);
 	} else if (keyed(k = p_tl.find(p_node, Animation::TYPE_VALUE, "rotation"))) {
-		rotation = Basis::from_euler(p_tl.anim->value_track_interpolate(k, p_time), p_node->get_rotation_order()).get_rotation_quaternion();
+		rotation = Basis::from_euler(p_tl.anim->value_track_interpolate(k, p_time), p_node->get_rotation_order())
+						   .get_rotation_quaternion();
 	}
 	if (keyed(k = p_tl.find(p_node, Animation::TYPE_SCALE_3D))) {
 		p_tl.anim->try_scale_track_interpolate(k, p_time, &scale);
@@ -316,14 +323,16 @@ Transform3D local_at(const Timeline &p_tl, const Node3D *p_node, double p_time) 
 // The node in the game's space at `p_time`: its parent's place now, its own keyed.
 Transform3D game_at(const Timeline &p_tl, const Node3D *p_node, double p_time) {
 	const Node3D *parent = p_node->get_parent_node_3d();
-	const Transform3D parent_global = parent != nullptr && parent->is_inside_tree() ? parent->get_global_transform() : Transform3D();
+	const Transform3D parent_global =
+			parent != nullptr && parent->is_inside_tree() ? parent->get_global_transform() : Transform3D();
 	return to_game_space(p_node) * parent_global * local_at(p_tl, p_node, p_time);
 }
 
 // A property's value at `p_time`: keyed, else the node's own.
 Variant value_at(const Timeline &p_tl, const Node *p_node, const String &p_property, double p_time) {
 	const int k = p_tl.find(p_node, Animation::TYPE_VALUE, p_property);
-	return k >= 0 && p_tl.anim->track_get_key_count(k) > 0 ? p_tl.anim->value_track_interpolate(k, p_time) : p_node->get(p_property);
+	return k >= 0 && p_tl.anim->track_get_key_count(k) > 0 ? p_tl.anim->value_track_interpolate(k, p_time)
+														   : p_node->get(p_property);
 }
 
 // The ticks to write keys at for a node: every tenth of a second, each key of its tracks, the end,
@@ -552,7 +561,8 @@ void Cutscene::_set_up_timeline() {
 		const Basis from_game = to_game_space(this).basis.inverse();
 		if (is_inside_tree()) {
 			const Vector3 centre = get_global_position();
-			camera->look_at_from_position(centre + from_game.xform(Vector3(-6, 0, 2)), centre, from_game.xform(Vector3(0, 0, 1)).normalized());
+			camera->look_at_from_position(centre + from_game.xform(Vector3(-6, 0, 2)), centre,
+					from_game.xform(Vector3(0, 0, 1)).normalized());
 		} else {
 			camera->set_position(Vector3(0, 2, 6));
 		}
@@ -599,7 +609,8 @@ Rect2 Cutscene::game_frame(const Vector2 &p_size, bool p_wide) {
 
 double Cutscene::get_timeline_position() const {
 	AnimationPlayer *player = get_timeline();
-	if (player == nullptr || player->get_assigned_animation() == StringName() || !player->has_animation(player->get_assigned_animation())) {
+	if (player == nullptr || player->get_assigned_animation() == StringName() ||
+			!player->has_animation(player->get_assigned_animation())) {
 		return 0.0;
 	}
 	return player->get_current_animation_position();
@@ -647,7 +658,8 @@ Ref<Animation> Cutscene::get_timeline_animation() const {
 // A level moby the camera sees whose showing depends on what the player did before (rc1/moby.gd
 // may_change), and which no hide, show or kill event names: the game may show it or not, so the
 // author is told to decide.
-void Cutscene::scene_moby_problems(const Vector<View> &p_views, const Array &p_events, PackedStringArray &r_problems) const {
+void Cutscene::scene_moby_problems(const Vector<View> &p_views, const Array &p_events,
+		PackedStringArray &r_problems) const {
 	const Node *root = get_owner() != nullptr ? get_owner() : get_parent();
 	if (root == nullptr || p_views.is_empty()) {
 		return;
@@ -665,7 +677,8 @@ void Cutscene::scene_moby_problems(const Vector<View> &p_views, const Array &p_e
 	TypedArray<Node> mobys = root->find_children("*", "Node3D", true, false);
 	for (const Variant &item : mobys) {
 		const Node3D *moby = Object::cast_to<Node3D>(item);
-		if (moby == nullptr || !moby->has_meta("rc1_spawn_id") || !moby->is_inside_tree() || !bool(moby->get("may_change"))) {
+		if (moby == nullptr || !moby->has_meta("rc1_spawn_id") || !moby->is_inside_tree() ||
+				!bool(moby->get("may_change"))) {
 			continue;
 		}
 		const int spawn_id = moby->get_meta("rc1_spawn_id");
@@ -682,7 +695,8 @@ void Cutscene::scene_moby_problems(const Vector<View> &p_views, const Array &p_e
 			// Within the cone the field of view spans across the wider side.
 			const float half = Math::atan(Math::tan(Math::deg_to_rad(view.fov) * 0.5f) * ASPECT);
 			if (Math::acos(CLAMP(ahead / MAX(to.length(), 1e-4f), -1.0f, 1.0f)) <= half) {
-				r_problems.push_back(vformat("%s (spawn id %d) is in view, and what the player did before decides whether the game shows it: add a Show or Hide event for it",
+				r_problems.push_back(vformat("%s (spawn id %d) is in view, and what the player did before decides "
+											 "whether the game shows it: add a Show or Hide event for it",
 						moby->get_name(), spawn_id));
 				break;
 			}
@@ -825,13 +839,15 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 			views.clear();
 			const CutsceneActor *carrier = Object::cast_to<CutsceneActor>(cam->get_node_or_null(cam->get_ride_on()));
 			if (!cam->get_ride_on().is_empty() && carrier == nullptr) {
-				problems.push_back(vformat("%s rides on %s, which is not an actor: it does not ride", cam->get_name(), String(cam->get_ride_on())));
+				problems.push_back(vformat("%s rides on %s, which is not an actor: it does not ride", cam->get_name(),
+						String(cam->get_ride_on())));
 			}
 			for (int t : sample_ticks(tl, cam, length_ticks, cuts)) {
 				const double time = t / cutscene_math::TICK_RATE;
 				const Transform3D at = game_at(tl, cam, time);
 				Vector3 rot = cutscene_math::camera_rotation(-at.basis.get_column(2), at.basis.get_column(1));
-				views.push_back({ at.origin, -at.basis.get_column(2).normalized(), float(value_at(tl, cam, "fov", time)) });
+				views.push_back(
+						{ at.origin, -at.basis.get_column(2).normalized(), float(value_at(tl, cam, "fov", time)) });
 				Dictionary key;
 				key["t"] = t;
 				if (carrier != nullptr) {
@@ -930,7 +946,8 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 					continue;
 				}
 				const Ref<Curve3D> curve = walk->get_curve();
-				const Transform3D walk_to_game = to_game_space(walk) * (walk->is_inside_tree() ? walk->get_global_transform() : walk->get_transform());
+				const Transform3D walk_to_game = to_game_space(walk) *
+						(walk->is_inside_tree() ? walk->get_global_transform() : walk->get_transform());
 				Array points;
 				for (int k = 0; curve.is_valid() && k < curve->get_point_count(); k++) {
 					points.push_back(vec3(walk_to_game.xform(curve->get_point_position(k))));
@@ -955,11 +972,16 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 				}
 			}
 			// Its own animation's pose file, written beside the file.
-			if (!actor->get_pose_file().is_empty() && (actor->get_pose_joints() <= 0 || !FileAccess::exists(actor->get_pose_file()))) {
-				problems.push_back(vformat("actor \"%s\": its pose file %s is missing (or has no joints): it plays its class's animation", id, actor->get_pose_file()));
+			if (!actor->get_pose_file().is_empty() &&
+					(actor->get_pose_joints() <= 0 || !FileAccess::exists(actor->get_pose_file()))) {
+				problems.push_back(vformat(
+						"actor \"%s\": its pose file %s is missing (or has no joints): it plays its class's animation",
+						id, actor->get_pose_file()));
 			}
-			if (!actor->get_pose_file().is_empty() && actor->get_pose_joints() > 0 && FileAccess::exists(actor->get_pose_file())) {
-				const String file = vformat("poses/%s.bin", vformat("%s_%s", get_cutscene_id(), id).validate_filename());
+			if (!actor->get_pose_file().is_empty() && actor->get_pose_joints() > 0 &&
+					FileAccess::exists(actor->get_pose_file())) {
+				const String file =
+						vformat("poses/%s.bin", vformat("%s_%s", get_cutscene_id(), id).validate_filename());
 				Dictionary pose;
 				pose["frames"] = file;
 				pose["joints"] = actor->get_pose_joints();
@@ -977,7 +999,8 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 				}
 				const PackedInt32Array joints = l->get_joints();
 				if (joints.is_empty()) {
-					problems.push_back(vformat("actor \"%s\": layer %s turns no joint and is left out", id, l->get_name()));
+					problems.push_back(
+							vformat("actor \"%s\": layer %s turns no joint and is left out", id, l->get_name()));
 					continue;
 				}
 				int last = 0;
@@ -1000,7 +1023,8 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 						}
 					}
 				}
-				const String stem = vformat("%s_%s_%s", get_cutscene_id(), id, String(l->get_name()).to_snake_case()).validate_filename();
+				const String stem = vformat("%s_%s_%s", get_cutscene_id(), id, String(l->get_name()).to_snake_case())
+											.validate_filename();
 				String file = vformat("layers/%s.bin", stem);
 				for (int n = 2; layer_files.has(file); n++) {
 					file = vformat("layers/%s_%d.bin", stem, n);
@@ -1052,7 +1076,9 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 			}
 			if (actor->get_feet_on_ground()) {
 				if (legs.is_empty()) {
-					problems.push_back(vformat("actor \"%s\" keeps its feet on the ground, but its rig names no legs (\"feet\"): it does not", id));
+					problems.push_back(vformat("actor \"%s\" keeps its feet on the ground, but its rig names no legs "
+											   "(\"feet\"): it does not",
+							id));
 				} else {
 					Dictionary feet;
 					feet["legs"] = legs;
@@ -1097,7 +1123,8 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 			if (!actor->get_ride_on().is_empty()) {
 				const String carrier = actor_id_of(actor, actor->get_ride_on());
 				if (carrier.is_empty() || carrier == id) {
-					problems.push_back(vformat("actor \"%s\" rides on %s, which is not another actor: it does not ride", id, String(actor->get_ride_on())));
+					problems.push_back(vformat("actor \"%s\" rides on %s, which is not another actor: it does not ride",
+							id, String(actor->get_ride_on())));
 				} else {
 					Array ride;
 					Dictionary on;
@@ -1279,14 +1306,17 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 			for (const Variant &code : files.keys()) {
 				const String file = files[code];
 				if (file.get_extension().nocasecmp_to("wav") != 0) {
-					problems.push_back(vformat("actor \"%s\": %s is not a WAV, so the mouth does not move with it", a.get("id", ""), file));
+					problems.push_back(vformat("actor \"%s\": %s is not a WAV, so the mouth does not move with it",
+							a.get("id", ""), file));
 					continue;
 				}
 				const String path = dir.path_join("cutscenes").path_join(file);
 				String problem;
-				const Vector<uint8_t> envelope = cutscene_math::mouth_envelope(FileAccess::get_file_as_bytes(path), problem);
+				const Vector<uint8_t> envelope =
+						cutscene_math::mouth_envelope(FileAccess::get_file_as_bytes(path), problem);
 				if (envelope.is_empty()) {
-					problems.push_back(vformat("actor \"%s\": %s: %s, so the mouth does not move with it", a.get("id", ""), file, problem.is_empty() ? String("cannot read it") : problem));
+					problems.push_back(vformat("actor \"%s\": %s: %s, so the mouth does not move with it",
+							a.get("id", ""), file, problem.is_empty() ? String("cannot read it") : problem));
 					continue;
 				}
 				by_language[code] = CryptoCore::b64_encode_str(envelope.ptr(), envelope.size());
@@ -1321,7 +1351,8 @@ Dictionary Cutscene::to_cutscene(PackedStringArray *r_problems, Dictionary *r_fi
 
 Error Cutscene::export_cutscene(String *r_path) const {
 	const String dir = scene_dir_of(this);
-	ERR_FAIL_COND_V_MSG(dir.is_empty(), ERR_UNCONFIGURED, "Save the level first: the cutscene is written beside its scene.");
+	ERR_FAIL_COND_V_MSG(dir.is_empty(), ERR_UNCONFIGURED,
+			"Save the level first: the cutscene is written beside its scene.");
 	PackedStringArray problems;
 	Dictionary files;
 	const Dictionary cutscene_data = to_cutscene(&problems, &files);
@@ -1338,7 +1369,8 @@ Error Cutscene::export_cutscene(String *r_path) const {
 	file->store_string(JSON::stringify(cutscene_data, "  ", false) + "\n");
 	for (const KeyValue<Variant, Variant> &side : files) {
 		const String side_path = folder.path_join(String(side.key));
-		DirAccess::make_dir_recursive_absolute(ProjectSettings::get_singleton()->globalize_path(side_path.get_base_dir()));
+		DirAccess::make_dir_recursive_absolute(
+				ProjectSettings::get_singleton()->globalize_path(side_path.get_base_dir()));
 		Ref<FileAccess> out = FileAccess::open(side_path, FileAccess::WRITE, &err);
 		ERR_FAIL_COND_V_MSG(out.is_null(), err, "Cannot write " + side_path);
 		out->store_buffer(PackedByteArray(side.value));
@@ -1474,14 +1506,19 @@ Error Cutscene::import_cutscene(const String &p_path, PackedStringArray *r_probl
 	Ref<JSON> json;
 	json.instantiate();
 	const Error parsed = json->parse(FileAccess::get_file_as_string(p_path));
-	ERR_FAIL_COND_V_MSG(parsed != OK, ERR_PARSE_ERROR, vformat("%s is not JSON: %s (line %d)", p_path, json->get_error_message(), json->get_error_line() + 1));
+	ERR_FAIL_COND_V_MSG(parsed != OK, ERR_PARSE_ERROR,
+			vformat("%s is not JSON: %s (line %d)", p_path, json->get_error_message(), json->get_error_line() + 1));
 	const Variant read = json->get_data();
-	ERR_FAIL_COND_V_MSG(read.get_type() != Variant::DICTIONARY || Dictionary(read).get("format", "") != "openrac-cutscene", ERR_INVALID_DATA, p_path + " is not a .cutscene");
+	ERR_FAIL_COND_V_MSG(read.get_type() != Variant::DICTIONARY ||
+					Dictionary(read).get("format", "") != "openrac-cutscene",
+			ERR_INVALID_DATA, p_path + " is not a .cutscene");
 	for (int i = 0; i < get_child_count(); i++) {
 		Node *child = get_child(i);
-		const bool taken = Object::cast_to<CutsceneCamera>(child) || Object::cast_to<CutsceneActor>(child) || Object::cast_to<CutsceneSubtitle>(child) ||
-				Object::cast_to<CutsceneSound>(child) || Object::cast_to<CutsceneEvent>(child);
-		ERR_FAIL_COND_V_MSG(taken, ERR_ALREADY_IN_USE, "Import into a new, empty cutscene: this one has a camera, actors, lines, sounds or events already.");
+		const bool taken = Object::cast_to<CutsceneCamera>(child) || Object::cast_to<CutsceneActor>(child) ||
+				Object::cast_to<CutsceneSubtitle>(child) || Object::cast_to<CutsceneSound>(child) ||
+				Object::cast_to<CutsceneEvent>(child);
+		ERR_FAIL_COND_V_MSG(taken, ERR_ALREADY_IN_USE,
+				"Import into a new, empty cutscene: this one has a camera, actors, lines, sounds or events already.");
 	}
 	if (file_name.is_empty()) {
 		set_file_name(p_path.get_file().get_basename());
@@ -1515,7 +1552,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		set_languages(codes);
 	}
 	const Dictionary trigger = p_data.get("trigger", Dictionary());
-	set_trigger_kind(TriggerKind(name_index(TRIGGER_NAMES, std::size(TRIGGER_NAMES), trigger.get("kind", ""), TRIGGER_MANUAL)));
+	set_trigger_kind(
+			TriggerKind(name_index(TRIGGER_NAMES, std::size(TRIGGER_NAMES), trigger.get("kind", ""), TRIGGER_MANUAL)));
 	set_trigger_once(trigger.get("once", true));
 	// A volume's place is the cutscene's own.
 	bool placed = false;
@@ -1549,7 +1587,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 	}
 	if (placed) {
 		const Node3D *parent = get_parent_node_3d();
-		const Transform3D parent_game = to_game_space(this) * (parent != nullptr && parent->is_inside_tree() ? parent->get_global_transform() : Transform3D());
+		const Transform3D parent_game = to_game_space(this) *
+				(parent != nullptr && parent->is_inside_tree() ? parent->get_global_transform() : Transform3D());
 		set_position(parent_game.affine_inverse().xform(centre));
 	}
 
@@ -1600,7 +1639,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		root = this;
 	}
 	// The game's space to this node's children's.
-	const Transform3D from_game = (to_game_space(this) * (is_inside_tree() ? get_global_transform() : get_transform())).affine_inverse();
+	const Transform3D from_game =
+			(to_game_space(this) * (is_inside_tree() ? get_global_transform() : get_transform())).affine_inverse();
 	auto add = [&](Node *p_node, const String &p_name) {
 		p_node->set_name(p_name.validate_node_name());
 		add_child(p_node, true);
@@ -1639,7 +1679,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		if (source.has("class")) {
 			actor->set_moby_class(source["class"]);
 		}
-		actor->set_end(CutsceneActor::End(name_index(END_NAMES, std::size(END_NAMES), a.get("end", "keep"), CutsceneActor::END_KEEP)));
+		actor->set_end(CutsceneActor::End(
+				name_index(END_NAMES, std::size(END_NAMES), a.get("end", "keep"), CutsceneActor::END_KEEP)));
 		add(actor, id.is_empty() ? String("Actor") : id.to_pascal_case());
 		actor_nodes[id] = actor->get_name();
 		const NodePath path = root->get_path_to(actor);
@@ -1653,15 +1694,18 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 			pos = vec3_of(key.get("position", Variant()), pos);
 			rot = vec3_of(key.get("rotation", Variant()), rot);
 			scale = key.get("scale", scale);
-			const Transform3D local = from_game * Transform3D(Basis::from_euler(rot, EulerOrder::XYZ).scaled(Vector3(scale, scale, scale)), pos);
+			const Transform3D local = from_game *
+					Transform3D(Basis::from_euler(rot, EulerOrder::XYZ).scaled(Vector3(scale, scale, scale)), pos);
 			if (k == 0) {
 				actor->set_transform(local);
 			}
 			if (track.size() > 1) {
 				const double time = seconds(key.get("t", 0));
 				anim->position_track_insert_key(track_for(anim, path, Animation::TYPE_POSITION_3D), time, local.origin);
-				anim->rotation_track_insert_key(track_for(anim, path, Animation::TYPE_ROTATION_3D), time, local.basis.get_rotation_quaternion());
-				anim->scale_track_insert_key(track_for(anim, path, Animation::TYPE_SCALE_3D), time, local.basis.get_scale());
+				anim->rotation_track_insert_key(track_for(anim, path, Animation::TYPE_ROTATION_3D), time,
+						local.basis.get_rotation_quaternion());
+				anim->scale_track_insert_key(track_for(anim, path, Animation::TYPE_SCALE_3D), time,
+						local.basis.get_scale());
 			}
 		}
 		const Array anims = a.get("anims", Array());
@@ -1672,8 +1716,10 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 				actor->set_sequence(e.get("seq", -1));
 				actor->set_anim_speed(e.get("speed", 1.0));
 			} else {
-				anim->track_insert_key(discrete_track(anim, NodePath(String(path) + ":sequence")), time, int(e.get("seq", -1)));
-				anim->track_insert_key(discrete_track(anim, NodePath(String(path) + ":anim_speed")), time, double(e.get("speed", 1.0)));
+				anim->track_insert_key(discrete_track(anim, NodePath(String(path) + ":sequence")), time,
+						int(e.get("seq", -1)));
+				anim->track_insert_key(discrete_track(anim, NodePath(String(path) + ":anim_speed")), time,
+						double(e.get("speed", 1.0)));
 			}
 			actor->set_blend(e.get("blend", 4));
 			if (e.has("frame") && int(e["frame"]) != 0) {
@@ -1686,7 +1732,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		} else {
 			for (const Variant &v : visible) {
 				const Dictionary e = v;
-				anim->track_insert_key(discrete_track(anim, NodePath(String(path) + ":visible")), seconds(e.get("t", 0)), bool(e.get("on", true)));
+				anim->track_insert_key(discrete_track(anim, NodePath(String(path) + ":visible")),
+						seconds(e.get("t", 0)), bool(e.get("on", true)));
 			}
 		}
 		// A walk, as a CutscenePath child with the points in its space.
@@ -1725,7 +1772,10 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 			const Dictionary def = item;
 			const Array joint_list = def.get("joints", Array());
 			const String frames_path = def.get("frames", "");
-			const PackedByteArray bytes = frames_path.is_empty() || files_from.is_empty() || !FileAccess::exists(files_from.path_join(frames_path)) ? PackedByteArray() : FileAccess::get_file_as_bytes(files_from.path_join(frames_path));
+			const PackedByteArray bytes = frames_path.is_empty() || files_from.is_empty() ||
+							!FileAccess::exists(files_from.path_join(frames_path))
+					? PackedByteArray()
+					: FileAccess::get_file_as_bytes(files_from.path_join(frames_path));
 			const int stride = joint_list.size() * 16;
 			if (stride == 0 || bytes.is_empty() || bytes.size() % stride != 0) {
 				kept_layers.push_back(def);
@@ -1765,7 +1815,9 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 						layer->set(property, degrees);
 					}
 					if (count > 1) {
-						anim->track_insert_key(track_for(anim, NodePath(String(layer_path) + ":" + property), Animation::TYPE_VALUE), t / cutscene_math::TICK_RATE, degrees);
+						anim->track_insert_key(
+								track_for(anim, NodePath(String(layer_path) + ":" + property), Animation::TYPE_VALUE),
+								t / cutscene_math::TICK_RATE, degrees);
 					}
 				}
 			}
@@ -1774,7 +1826,9 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 				layer->set_weight(Dictionary(weight[0]).get("w", 1.0));
 			} else {
 				for (const Variant &key : weight) {
-					anim->track_insert_key(track_for(anim, NodePath(String(layer_path) + ":weight"), Animation::TYPE_VALUE), seconds(Dictionary(key).get("t", 0)), double(Dictionary(key).get("w", 1.0)));
+					anim->track_insert_key(
+							track_for(anim, NodePath(String(layer_path) + ":weight"), Animation::TYPE_VALUE),
+							seconds(Dictionary(key).get("t", 0)), double(Dictionary(key).get("w", 1.0)));
 				}
 			}
 		}
@@ -1792,9 +1846,11 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		actor->set_blink(face.get("blink", true));
 		const Dictionary pose = a.get("pose", Dictionary());
 		if (!pose.is_empty()) {
-			const String pose_path = files_from.is_empty() ? String() : files_from.path_join(String(pose.get("frames", "")));
+			const String pose_path =
+					files_from.is_empty() ? String() : files_from.path_join(String(pose.get("frames", "")));
 			if (pose_path.is_empty() || !FileAccess::exists(pose_path)) {
-				problems.push_back(vformat("actor \"%s\": its pose file %s is not beside the file and is left out", id, String(pose.get("frames", ""))));
+				problems.push_back(vformat("actor \"%s\": its pose file %s is not beside the file and is left out", id,
+						String(pose.get("frames", ""))));
 			} else {
 				actor->set_pose_file(pose_path);
 				actor->set_pose_joints(pose.get("joints", 0));
@@ -1840,7 +1896,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		if (actor_nodes.has(ride.carrier)) {
 			ride.actor->set_ride_on(NodePath("../" + actor_nodes[ride.carrier]));
 		} else {
-			problems.push_back(vformat("actor \"%s\" rides on \"%s\", who is not an actor here: not kept", ride.actor->get_effective_id(), ride.carrier));
+			problems.push_back(vformat("actor \"%s\" rides on \"%s\", who is not an actor here: not kept",
+					ride.actor->get_effective_id(), ride.carrier));
 		}
 	}
 
@@ -1899,7 +1956,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 				if (actor_nodes.has(id)) {
 					cam->set_ride_on(NodePath("../" + actor_nodes[id]));
 				} else {
-					problems.push_back(vformat("camera key at %d: its eye is on \"%s\", who is not an actor here", t, id));
+					problems.push_back(
+							vformat("camera key at %d: its eye is on \"%s\", who is not an actor here", t, id));
 				}
 			} else {
 				eye = vec3_of(eye_value, eye);
@@ -1921,10 +1979,13 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 				double yaw = 0.0;
 				if (actor_at(on.get("actor", ""), t, place, yaw)) {
 					const Vector3 offset = vec3_of(on.get("offset", Variant()), Vector3(0, 0, 1));
-					const Vector3 at = place + (bool(on.get("turn", false)) ? offset.rotated(Vector3(0, 0, 1), yaw) : offset);
+					const Vector3 at =
+							place + (bool(on.get("turn", false)) ? offset.rotated(Vector3(0, 0, 1), yaw) : offset);
 					forward = (at - eye).length() > 1e-6 ? (at - eye).normalized() : forward;
 				} else {
-					problems.push_back(vformat("camera key at %d: looking at an actor (\"%s\") not in the cutscene is kept as the key's turn", t, String(on.get("actor", ""))));
+					problems.push_back(vformat("camera key at %d: looking at an actor (\"%s\") not in the cutscene is "
+											   "kept as the key's turn",
+							t, String(on.get("actor", ""))));
 				}
 			}
 			const float key_roll = key.get("roll", roll);
@@ -1935,7 +1996,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 				// Up to a cut the picture holds.
 				if (before_t >= 0 && t - 1 > before_t) {
 					anim->position_track_insert_key(pos_track, (t - 1) / cutscene_math::TICK_RATE, before.origin);
-					anim->rotation_track_insert_key(rot_track, (t - 1) / cutscene_math::TICK_RATE, before.basis.get_rotation_quaternion());
+					anim->rotation_track_insert_key(rot_track, (t - 1) / cutscene_math::TICK_RATE,
+							before.basis.get_rotation_quaternion());
 				}
 			}
 			const String ease = key.get("ease", "smooth");
@@ -1944,11 +2006,13 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 				problems.push_back(vformat("camera key at %d: bezier handles are kept as a smooth curve", t));
 			}
 			anim->position_track_insert_key(pos_track, t / cutscene_math::TICK_RATE, local.origin);
-			anim->rotation_track_insert_key(rot_track, t / cutscene_math::TICK_RATE, local.basis.get_rotation_quaternion());
+			anim->rotation_track_insert_key(rot_track, t / cutscene_math::TICK_RATE,
+					local.basis.get_rotation_quaternion());
 			eyes.push_back({ t, local.origin, ease != "linear", bool(key.get("cut", false)) });
 			if (key.has("fov")) {
 				any_fov = true;
-				anim->track_insert_key(track_for(anim, NodePath(String(path) + ":fov"), Animation::TYPE_VALUE), t / cutscene_math::TICK_RATE, double(key["fov"]));
+				anim->track_insert_key(track_for(anim, NodePath(String(path) + ":fov"), Animation::TYPE_VALUE),
+						t / cutscene_math::TICK_RATE, double(key["fov"]));
 			}
 			if (k == 0) {
 				cam->set_transform(local);
@@ -1961,7 +2025,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		} else if (smooth) {
 			// Godot's cubic curve runs through a cut's two keys a tick apart and flies far off, so
 			// with cuts the smooth stretches are drawn as the player draws them (a Catmull-Rom
-			// curve, not across a cut) with a key every tenth of a second, joined by straight lines.
+			// curve, not across a cut) with a key every tenth of a second, joined by straight
+			// lines.
 			eyes.sort();
 			for (int i = 0; i + 1 < eyes.size(); i++) {
 				const CameraEye &a = eyes[i], &b = eyes[i + 1];
@@ -1972,7 +2037,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 				const Vector3 p3 = (i + 2 < eyes.size() && !eyes[i + 2].cut) ? eyes[i + 2].at : b.at;
 				for (int t = a.t + 6; t < b.t; t += 6) {
 					const real_t u = real_t(t - a.t) / real_t(b.t - a.t);
-					anim->position_track_insert_key(pos_track, t / cutscene_math::TICK_RATE, a.at.cubic_interpolate(b.at, p0, p3, u));
+					anim->position_track_insert_key(pos_track, t / cutscene_math::TICK_RATE,
+							a.at.cubic_interpolate(b.at, p0, p3, u));
 				}
 			}
 		}
@@ -2018,7 +2084,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		const Dictionary s = item;
 		CutsceneSound *sound = memnew(CutsceneSound);
 		sound->set_start(seconds(s.get("t", 0)));
-		sound->set_kind(CutsceneSound::Kind(name_index(KIND_NAMES, std::size(KIND_NAMES), s.get("kind", "voice"), CutsceneSound::KIND_VOICE)));
+		sound->set_kind(CutsceneSound::Kind(
+				name_index(KIND_NAMES, std::size(KIND_NAMES), s.get("kind", "voice"), CutsceneSound::KIND_VOICE)));
 		if (s.has("game_sound")) {
 			sound->set_game_sound(s["game_sound"]);
 		}
@@ -2043,7 +2110,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		event->set_start(seconds(e.get("t", 0)));
 		event->set_persistent(e.get("persistent", false));
 		if (what == "moby_hide") {
-			event->set_action(bool(e.get("on", true)) ? CutsceneEvent::ACTION_MOBY_HIDE : CutsceneEvent::ACTION_MOBY_SHOW);
+			event->set_action(
+					bool(e.get("on", true)) ? CutsceneEvent::ACTION_MOBY_HIDE : CutsceneEvent::ACTION_MOBY_SHOW);
 		} else if (what == "moby_kill") {
 			event->set_action(CutsceneEvent::ACTION_MOBY_KILL);
 		} else if (what == "mission_flag") {
@@ -2059,7 +2127,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 		} else if (what == "fade") {
 			event->set_action(CutsceneEvent::ACTION_FADE);
 			const Array to = e.get("to", Array());
-			event->set_colour(to.size() >= 3 ? Color(to[0], to[1], to[2], to.size() >= 4 ? float(to[3]) : 1.0f) : Color(0, 0, 0, 0));
+			event->set_colour(to.size() >= 3 ? Color(to[0], to[1], to[2], to.size() >= 4 ? float(to[3]) : 1.0f)
+											 : Color(0, 0, 0, 0));
 			event->set_length(seconds(e.get("length", 30)));
 		} else if (what == "play") {
 			event->set_action(CutsceneEvent::ACTION_PLAY);
@@ -2088,7 +2157,8 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 			event->set_stretch(e.get("stretch", 1.0));
 			event->set_length(seconds(e.get("length", 0)));
 		} else if (what == "tie_hide") {
-			event->set_action(bool(e.get("on", true)) ? CutsceneEvent::ACTION_TIE_HIDE : CutsceneEvent::ACTION_TIE_SHOW);
+			event->set_action(
+					bool(e.get("on", true)) ? CutsceneEvent::ACTION_TIE_HIDE : CutsceneEvent::ACTION_TIE_SHOW);
 			event->set_tie(e.get("tie", 0));
 		} else {
 			problems.push_back(vformat("the event \"%s\" is not kept", what));
@@ -2109,7 +2179,9 @@ PackedStringArray Cutscene::from_cutscene(const Dictionary &p_data) {
 	if (!end.is_empty()) {
 		Node3D *marker = memnew(Node3D);
 		add(marker, "HeroEnd");
-		marker->set_transform(from_game * Transform3D(Basis(Vector3(0, 0, 1), double(end.get("yaw", 0.0))), vec3_of(end.get("position", Variant()))));
+		marker->set_transform(from_game *
+				Transform3D(Basis(Vector3(0, 0, 1), double(end.get("yaw", 0.0))),
+						vec3_of(end.get("position", Variant()))));
 	}
 	update_configuration_warnings();
 	return problems;
@@ -2152,7 +2224,8 @@ void Cutscene::_validate_property(PropertyInfo &p_property) const {
 	if (name == "translations") {
 		// Only the languages the disc has (per region), and any already set.
 		const Dictionary info = level_json(scene_dir_of(this));
-		const Vector<String> disc = info.has("version") ? cutscene_math::disc_languages(info["version"]) : Vector<String>();
+		const Vector<String> disc =
+				info.has("version") ? cutscene_math::disc_languages(info["version"]) : Vector<String>();
 		PackedStringArray choices;
 		for (size_t i = 0; i < std::size(LANGUAGE_CODES); i++) {
 			if (disc.is_empty() || disc.has(LANGUAGE_CODES[i]) || languages.has(LANGUAGE_CODES[i])) {
@@ -2225,36 +2298,55 @@ void Cutscene::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("from_cutscene", "data"), &Cutscene::from_cutscene);
 	ClassDB::bind_method(D_METHOD("import_cutscene", "path"), &Cutscene::_import_cutscene_bind);
 
-	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "set_up", PROPERTY_HINT_TOOL_BUTTON, "Set Up Camera and Keys,AnimationPlayer", PROPERTY_USAGE_EDITOR), "", "get_set_up_action");
-	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "export_now", PROPERTY_HINT_TOOL_BUTTON, "Save Cutscene File,Save", PROPERTY_USAGE_EDITOR), "", "get_export_action");
-	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "import_file", PROPERTY_HINT_TOOL_BUTTON, "Load Cutscene File,Load", PROPERTY_USAGE_EDITOR), "", "get_import_action");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "file_name", PROPERTY_HINT_PLACEHOLDER_TEXT, "the object's name"), "set_file_name", "get_file_name");
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "set_up", PROPERTY_HINT_TOOL_BUTTON,
+						 "Set Up Camera and Keys,AnimationPlayer", PROPERTY_USAGE_EDITOR),
+			"", "get_set_up_action");
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "export_now", PROPERTY_HINT_TOOL_BUTTON, "Save Cutscene File,Save",
+						 PROPERTY_USAGE_EDITOR),
+			"", "get_export_action");
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "import_file", PROPERTY_HINT_TOOL_BUTTON, "Load Cutscene File,Load",
+						 PROPERTY_USAGE_EDITOR),
+			"", "get_import_action");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "file_name", PROPERTY_HINT_PLACEHOLDER_TEXT, "the object's name"),
+			"set_file_name", "get_file_name");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "title"), "set_title", "get_title");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "game"), "set_game", "get_game");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "length", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_length", "get_length");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "length", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_length", "get_length");
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_STRING_ARRAY, "languages"), "set_languages", "get_languages");
 	// None ticked: the disc's own languages.
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "translations", PROPERTY_HINT_FLAGS, "English,French,German,Spanish,Italian,Japanese", PROPERTY_USAGE_EDITOR), "set_translations", "get_translations");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "translations", PROPERTY_HINT_FLAGS,
+						 "English,French,German,Spanish,Italian,Japanese", PROPERTY_USAGE_EDITOR),
+			"set_translations", "get_translations");
 
 	ADD_GROUP("Starts When", "trigger_");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "trigger_kind", PROPERTY_HINT_ENUM, "Level Starts,Enter Area,Talk,Pick Up,After Cutscene,Mission Flag,Manual"), "set_trigger_kind", "get_trigger_kind");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "trigger_kind", PROPERTY_HINT_ENUM,
+						 "Level Starts,Enter Area,Talk,Pick Up,After Cutscene,Mission Flag,Manual"),
+			"set_trigger_kind", "get_trigger_kind");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "trigger_once"), "set_trigger_once", "get_trigger_once");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "trigger_radius", PROPERTY_HINT_RANGE, "0,100,0.1,or_greater"), "set_trigger_radius", "get_trigger_radius");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "trigger_radius", PROPERTY_HINT_RANGE, "0,100,0.1,or_greater"),
+			"set_trigger_radius", "get_trigger_radius");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "trigger_box"), "set_trigger_box", "get_trigger_box");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "trigger_spawn_id"), "set_trigger_spawn_id", "get_trigger_spawn_id");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "trigger_after"), "set_trigger_after", "get_trigger_after");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "trigger_flag_enabled"), "set_trigger_flag_enabled", "get_trigger_flag_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "trigger_flag_enabled"), "set_trigger_flag_enabled",
+			"get_trigger_flag_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3I, "trigger_flag"), "set_trigger_flag", "get_trigger_flag");
 
 	ADD_GROUP("Options", "");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "skippable"), "set_skippable", "get_skippable");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "letterbox"), "set_letterbox", "get_letterbox");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "hide_hud"), "set_hide_hud", "get_hide_hud");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "world", PROPERTY_HINT_ENUM, "Keeps Moving,Frozen"), "set_world", "get_world");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "music", PROPERTY_HINT_ENUM, "Quieter,Keep,Stop"), "set_music", "get_music");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "hero_mode", PROPERTY_HINT_ENUM, "Frozen,Hidden,Acts"), "set_hero_mode", "get_hero_mode");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "hero_sequence", PROPERTY_HINT_RANGE, "0,255,1"), "set_hero_sequence", "get_hero_sequence");
-	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "variants", PROPERTY_HINT_ARRAY_TYPE, "Dictionary"), "set_variants", "get_variants");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "world", PROPERTY_HINT_ENUM, "Keeps Moving,Frozen"), "set_world",
+			"get_world");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "music", PROPERTY_HINT_ENUM, "Quieter,Keep,Stop"), "set_music",
+			"get_music");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "hero_mode", PROPERTY_HINT_ENUM, "Frozen,Hidden,Acts"), "set_hero_mode",
+			"get_hero_mode");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "hero_sequence", PROPERTY_HINT_RANGE, "0,255,1"), "set_hero_sequence",
+			"get_hero_sequence");
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "variants", PROPERTY_HINT_ARRAY_TYPE, "Dictionary"), "set_variants",
+			"get_variants");
 
 	BIND_ENUM_CONSTANT(TRIGGER_LEVEL_START);
 	BIND_ENUM_CONSTANT(TRIGGER_AREA);
@@ -2316,8 +2408,10 @@ NodePath CutsceneCamera::get_ride_on() const { return ride_on; }
 bool CutsceneCamera::get_export_fov() const { return export_fov; }
 
 void CutsceneCamera::_validate_property(PropertyInfo &p_property) const {
-	// The game's camera has a place, a turn and a field of view: the rest of Camera3D is not exported.
-	static const char *const unused[] = { "keep_aspect", "cull_mask", "environment", "attributes", "compositor", "h_offset", "v_offset", "doppler_tracking", "projection", "size", "frustum_offset", "near", "far" };
+	// The game's camera has a place, a turn and a field of view: the rest of Camera3D is not
+	// exported.
+	static const char *const unused[] = { "keep_aspect", "cull_mask", "environment", "attributes", "compositor",
+		"h_offset", "v_offset", "doppler_tracking", "projection", "size", "frustum_offset", "near", "far" };
 	for (const char *name : unused) {
 		if (p_property.name == name) {
 			p_property.usage &= ~PROPERTY_USAGE_EDITOR;
@@ -2338,7 +2432,8 @@ void CutsceneCamera::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_FLOAT32_ARRAY, "cuts"), "set_cuts", "get_cuts");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "ease_back"), "set_ease_back", "get_ease_back");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "export_fov"), "set_export_fov", "get_export_fov");
-	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "ride_on", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"), "set_ride_on", "get_ride_on");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "ride_on", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"),
+			"set_ride_on", "get_ride_on");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2385,7 +2480,8 @@ int CutsceneActor::get_blend() const { return blend; }
 static Cutscene *cutscene_above(const Node *p_node);
 static const Node *timeline_root(const Cutscene *p_cutscene);
 
-// The sequence a clip plays: the number after its "seq_" (ratchet_seq_004_loop, seq_02), -1 if none.
+// The sequence a clip plays: the number after its "seq_" (ratchet_seq_004_loop, seq_02), -1 if
+// none.
 static int clip_sequence(const String &p_name) {
 	const int at = p_name.find("seq_");
 	if (at < 0 || (at > 0 && p_name[at - 1] != '_')) {
@@ -2416,10 +2512,11 @@ static void preview_pose(AnimationPlayer *p_player, int p_seq, double p_at) {
 		} else {
 			at = MIN(at, double(clip->get_length()));
 		}
-		// The same clip at the same time: posed already. A seek writes the skeleton, which makes the
-		// editor draw the level again, so an unmoved timeline costs nothing.
+		// The same clip at the same time: posed already. A seek writes the skeleton, which makes
+		// the editor draw the level again, so an unmoved timeline costs nothing.
 		const Array posed = p_player->get_meta(SNAME("_openrac_posed"), Array());
-		if (posed.size() == 2 && StringName(posed[0]) == name && double(posed[1]) == at && p_player->get_assigned_animation() == name) {
+		if (posed.size() == 2 && StringName(posed[0]) == name && double(posed[1]) == at &&
+				p_player->get_assigned_animation() == name) {
 			return;
 		}
 		if (p_player->get_assigned_animation() != name) {
@@ -2487,7 +2584,8 @@ void Cutscene::_update_hero_preview() {
 		hero_marker_looked = OS::get_singleton()->get_ticks_msec();
 		for (const Variant &item : get_tree()->get_edited_scene_root()->find_children("*", "Node3D", true, true)) {
 			Node3D *node = Object::cast_to<Node3D>(item);
-			if (node->has_meta("rc1_class") && int(node->get_meta("rc1_class")) == 0 && !node->get_scene_file_path().is_empty() && !is_ancestor_of(node)) {
+			if (node->has_meta("rc1_class") && int(node->get_meta("rc1_class")) == 0 &&
+					!node->get_scene_file_path().is_empty() && !is_ancestor_of(node)) {
 				marker = node;
 				hero_marker = node->get_instance_id();
 				break;
@@ -2617,7 +2715,9 @@ void CutsceneActor::_update_preview() {
 			preview->queue_free();
 			preview = nullptr;
 		}
-		const Ref<PackedScene> scene = from.is_empty() || !ResourceLoader::exists(from) ? Ref<PackedScene>() : Ref<PackedScene>(ResourceLoader::load(from));
+		const Ref<PackedScene> scene = from.is_empty() || !ResourceLoader::exists(from)
+				? Ref<PackedScene>()
+				: Ref<PackedScene>(ResourceLoader::load(from));
 		Node3D *made = scene.is_valid() ? Object::cast_to<Node3D>(scene->instantiate()) : nullptr;
 		if (made != nullptr) {
 			preview_strip(made);
@@ -2629,7 +2729,8 @@ void CutsceneActor::_update_preview() {
 		return;
 	}
 	// Its own animation (a game scene's) in place of its class's, which a class may not even have.
-	if (const Cutscene *pose_cs = cutscene_above(this); _pose_preview(pose_cs != nullptr ? pose_cs->get_timeline_position() : 0.0)) {
+	if (const Cutscene *pose_cs = cutscene_above(this);
+			_pose_preview(pose_cs != nullptr ? pose_cs->get_timeline_position() : 0.0)) {
 		return;
 	}
 	AnimationPlayer *player = preview_player(preview);
@@ -2648,7 +2749,8 @@ void CutsceneActor::_update_preview() {
 		const Node *root = timeline_root(cs);
 		for (int t = 0; t < anim->get_track_count(); t++) {
 			const NodePath path = anim->track_get_path(t);
-			if (path.get_subname_count() != 1 || String(path.get_subname(0)) != "sequence" || root->get_node_or_null(NodePath(path.get_concatenated_names())) != this) {
+			if (path.get_subname_count() != 1 || String(path.get_subname(0)) != "sequence" ||
+					root->get_node_or_null(NodePath(path.get_concatenated_names())) != this) {
 				continue;
 			}
 			for (int k = 0; k < anim->track_get_key_count(t); k++) {
@@ -2665,7 +2767,8 @@ void CutsceneActor::_update_preview() {
 	Transform3D placed;
 	for (int i = 0; i < get_child_count(); i++) {
 		const CutscenePath *walk = Object::cast_to<CutscenePath>(get_child(i));
-		if (walk == nullptr || walk->get_curve().is_null() || walk->get_curve()->get_point_count() < 2 || now < walk->get_start()) {
+		if (walk == nullptr || walk->get_curve().is_null() || walk->get_curve()->get_point_count() < 2 ||
+				now < walk->get_start()) {
 			continue;
 		}
 		const Ref<Curve3D> curve = walk->get_curve();
@@ -2713,7 +2816,8 @@ void CutsceneActor::_update_preview() {
 			if (now < walk->get_start()) {
 				continue;
 			}
-			// As the player picks: the fastest gait not above the walk's speed, the slowest once there.
+			// As the player picks: the fastest gait not above the walk's speed, the slowest once
+			// there.
 			int pick = -1, slow = -1;
 			double best = -1.0, slowest = 1e30;
 			for (const Variant &item : gaits) {
@@ -2766,19 +2870,22 @@ Callable CutsceneActor::get_use_known_rig_action() {
 	return callable_mp(this, &CutsceneActor::_use_known_rig);
 }
 
-// The rig the editor knows for the actor's class (the hero's for a hero figure), in place of its own.
+// The rig the editor knows for the actor's class (the hero's for a hero figure), in place of its
+// own.
 void CutsceneActor::_use_known_rig() {
 	const Cutscene *cutscene = Object::cast_to<Cutscene>(get_parent());
 	const String game = cutscene != nullptr ? cutscene->get_game() : String("rac1");
 	const int cls = source == SOURCE_HERO_FIGURE ? -1 : moby_class;
 	const Dictionary known = known_rig(game, cls);
 	if (known.is_empty()) {
-		WARN_PRINT(vformat("No rig is known for %s: add one to res://cutscene_rigs.json as \"%s/%s\".", cls < 0 ? String("the hero") : vformat("class %d", cls), game, cls < 0 ? String("hero") : itos(cls)));
+		WARN_PRINT(vformat("No rig is known for %s: add one to res://cutscene_rigs.json as \"%s/%s\".",
+				cls < 0 ? String("the hero") : vformat("class %d", cls), game, cls < 0 ? String("hero") : itos(cls)));
 		return;
 	}
 	set_rig(known);
 	notify_property_list_changed();
-	print_line(vformat("Actor \"%s\" has the known rig of %s.", get_effective_id(), cls < 0 ? String("the hero") : vformat("class %d", cls)));
+	print_line(vformat("Actor \"%s\" has the known rig of %s.", get_effective_id(),
+			cls < 0 ? String("the hero") : vformat("class %d", cls)));
 }
 
 // Makes the actor the moby selected in the scene beside it: its spawn id, its class and its place.
@@ -2841,12 +2948,14 @@ Callable CutsceneActor::get_bake_pose_action() { return callable_mp(this, &Cutsc
 
 // The track of `p_type` that moves bone `p_bone` (its path's last part is the bone's name), or -1.
 // Empty and switched-off tracks do not count; of two, the one on the skeleton `p_skeleton` wins.
-static int bone_track(const Ref<Animation> &p_anim, const String &p_bone, Animation::TrackType p_type, const StringName &p_skeleton) {
+static int bone_track(const Ref<Animation> &p_anim, const String &p_bone, Animation::TrackType p_type,
+		const StringName &p_skeleton) {
 	int found = -1;
 	for (int t = 0; t < p_anim->get_track_count(); t++) {
 		const NodePath path = p_anim->track_get_path(t);
-		if (p_anim->track_get_type(t) != p_type || !p_anim->track_is_enabled(t) || p_anim->track_get_key_count(t) == 0 ||
-				path.get_subname_count() == 0 || String(path.get_subname(path.get_subname_count() - 1)) != p_bone) {
+		if (p_anim->track_get_type(t) != p_type || !p_anim->track_is_enabled(t) ||
+				p_anim->track_get_key_count(t) == 0 || path.get_subname_count() == 0 ||
+				String(path.get_subname(path.get_subname_count() - 1)) != p_bone) {
 			continue;
 		}
 		if (path.get_name_count() > 0 && path.get_name(path.get_name_count() - 1) == p_skeleton) {
@@ -2864,14 +2973,16 @@ static int joint_count(const Skeleton3D *p_skeleton) {
 	int count = 0;
 	for (int b = 0; b < p_skeleton->get_bone_count(); b++) {
 		const String name = p_skeleton->get_bone_name(b);
-		if (name.begins_with("joint_") && name.length() == 9 && is_digit(name[6]) && is_digit(name[7]) && is_digit(name[8])) {
+		if (name.begins_with("joint_") && name.length() == 9 && is_digit(name[6]) && is_digit(name[7]) &&
+				is_digit(name[8])) {
 			count = MAX(count, name.substr(6).to_int() + 1);
 		}
 	}
 	return count;
 }
 
-String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map, double p_start, Node *p_target) {
+String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map,
+		double p_start, Node *p_target) {
 	const Skeleton3D *skeleton = Object::cast_to<Skeleton3D>(p_skeleton);
 	if (p_source.is_null() || skeleton == nullptr) {
 		return "Make Pose needs an animation and the Skeleton3D it moves.";
@@ -2910,7 +3021,9 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 		joints = 255;
 	}
 	if (p_map.is_empty() && skeleton != target && joint_count(skeleton) != joints) {
-		problems.push_back(vformat("the animation's skeleton has %d joints and the actor's model %d: is it the actor's class?", joint_count(skeleton), joints));
+		problems.push_back(
+				vformat("the animation's skeleton has %d joints and the actor's model %d: is it the actor's class?",
+						joint_count(skeleton), joints));
 	}
 	if (joints > 128) {
 		problems.push_back(vformat("the skeleton has %d joints: the game sets only the first 128", joints));
@@ -2952,7 +3065,9 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 				axes = axes_value;
 			}
 			// A joint is a whole number; text or 52.5 would quietly turn another joint.
-			const bool whole = joint_value.get_type() == Variant::INT || (joint_value.get_type() == Variant::FLOAT && Math::is_equal_approx(double(joint_value), Math::round(double(joint_value))));
+			const bool whole = joint_value.get_type() == Variant::INT ||
+					(joint_value.get_type() == Variant::FLOAT &&
+							Math::is_equal_approx(double(joint_value), Math::round(double(joint_value))));
 			const int joint = whole ? int(joint_value) : -1;
 			const int b = skeleton->find_bone(bone);
 			if (b < 0) {
@@ -2960,7 +3075,8 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 				continue;
 			}
 			if (joint < 0 || joint >= joints) {
-				problems.push_back(vformat("bone \"%s\": %s is not a joint of the actor (0 to %d)", bone, String(value), joints - 1));
+				problems.push_back(vformat("bone \"%s\": %s is not a joint of the actor (0 to %d)", bone, String(value),
+						joints - 1));
 				continue;
 			}
 			if (links[joint].bone >= 0) {
@@ -2972,7 +3088,8 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 			link.axes = axes.orthonormalized();
 			link.rotation = bone_track(p_source, bone, Animation::TYPE_ROTATION_3D, skeleton->get_name());
 			if (link.rotation < 0) {
-				problems.push_back(vformat("the animation does not turn bone \"%s\": joint %d is kept still", bone, joint));
+				problems.push_back(
+						vformat("the animation does not turn bone \"%s\": joint %d is kept still", bone, joint));
 			}
 		}
 	}
@@ -3008,7 +3125,8 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 			Vector3 sc = rest.basis.get_scale();
 			if (link.direct) {
 				const Transform3D own = skeleton->get_bone_rest(link.bone);
-				q = link.rotation >= 0 ? p_source->rotation_track_interpolate(link.rotation, time) : own.basis.get_rotation_quaternion();
+				q = link.rotation >= 0 ? p_source->rotation_track_interpolate(link.rotation, time)
+									   : own.basis.get_rotation_quaternion();
 				t = link.position >= 0 ? p_source->position_track_interpolate(link.position, time) : own.origin;
 				sc = link.scale >= 0 ? p_source->scale_track_interpolate(link.scale, time) : own.basis.get_scale();
 			} else if (link.bone >= 0 && link.rotation >= 0) {
@@ -3017,7 +3135,8 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 				const Quaternion pose = p_source->rotation_track_interpolate(link.rotation, time);
 				q = q * Quaternion(link.axes * Basis(bone_rest.inverse() * pose) * link.axes.inverse());
 			}
-			// A broken key (a zero or NaN turn, a NaN place) is the joint's rest, not garbage in the file.
+			// A broken key (a zero or NaN turn, a NaN place) is the joint's rest, not garbage in
+			// the file.
 			if (!q.is_finite() || q.length_squared() < 1e-12) {
 				q = rest.basis.get_rotation_quaternion();
 			}
@@ -3028,7 +3147,8 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 				sc = rest.basis.get_scale();
 			}
 			q = q.normalized();
-			// Keep neighbours in one hemisphere (q and -q are the same turn), so the blend between frames is short.
+			// Keep neighbours in one hemisphere (q and -q are the same turn), so the blend between
+			// frames is short.
 			if (f > 0 && q.dot(before[j]) < 0) {
 				q = -q;
 			}
@@ -3055,7 +3175,10 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 		problems.push_back("a joint scales above 16 times (or below 0): it stops there");
 	}
 
-	const String file = dir.path_join("cutscenes/poses").path_join(vformat("%s_%s.bin", cutscene->get_cutscene_id(), get_effective_id()).validate_filename());
+	const String file =
+			dir.path_join("cutscenes/poses")
+					.path_join(
+							vformat("%s_%s.bin", cutscene->get_cutscene_id(), get_effective_id()).validate_filename());
 	DirAccess::make_dir_recursive_absolute(file.get_base_dir());
 	Ref<FileAccess> fa = FileAccess::open(file, FileAccess::WRITE);
 	if (fa.is_null()) {
@@ -3071,22 +3194,28 @@ String CutsceneActor::bake_pose(const Ref<Animation> &p_source, Node *p_skeleton
 		_update_preview();
 	}
 	const Ref<Animation> timeline = cutscene->get_timeline_animation();
-	const double cutscene_length = cutscene->get_length() > 0.0 ? cutscene->get_length() : (timeline.is_valid() ? double(timeline->get_length()) : 0.0);
+	const double cutscene_length = cutscene->get_length() > 0.0
+			? cutscene->get_length()
+			: (timeline.is_valid() ? double(timeline->get_length()) : 0.0);
 	if (p_start + length > cutscene_length + 1e-6) {
-		problems.push_back(vformat("the animation ends at %.2f s, after the cutscene's %.2f s: lengthen the cutscene to see the end", p_start + length, cutscene_length));
+		problems.push_back(vformat(
+				"the animation ends at %.2f s, after the cutscene's %.2f s: lengthen the cutscene to see the end",
+				p_start + length, cutscene_length));
 	}
 	notify_property_list_changed();
 	return String("\n").join(problems);
 }
 
-// Loads a scene with a Skeleton3D and an AnimationPlayer and finds its animation `p_name` (the first
-// if empty). The caller frees `r_instance`.
-static String load_animated_skeleton(const String &p_path, const String &p_name, Node *&r_instance, Skeleton3D *&r_skeleton, Ref<Animation> &r_animation) {
+// Loads a scene with a Skeleton3D and an AnimationPlayer and finds its animation `p_name` (the
+// first if empty). The caller frees `r_instance`.
+static String load_animated_skeleton(const String &p_path, const String &p_name, Node *&r_instance,
+		Skeleton3D *&r_skeleton, Ref<Animation> &r_animation) {
 	r_instance = nullptr;
 	r_skeleton = nullptr;
 	Ref<PackedScene> scene = p_path.is_empty() ? Ref<PackedScene>() : Ref<PackedScene>(ResourceLoader::load(p_path));
 	if (scene.is_null()) {
-		return vformat("Cannot load \"%s\" as a scene: give a .glb or scene with a Skeleton3D and its animation.", p_path);
+		return vformat("Cannot load \"%s\" as a scene: give a .glb or scene with a Skeleton3D and its animation.",
+				p_path);
 	}
 	r_instance = scene->instantiate();
 	if (r_instance == nullptr) {
@@ -3102,8 +3231,10 @@ static String load_animated_skeleton(const String &p_path, const String &p_name,
 		LocalVector<StringName> names;
 		player->get_animation_list(&names);
 		for (const StringName &name : names) {
-			// The first is the first real one: RESET (the editor's track of rest values) moves nothing.
-			if (p_name.is_empty() ? String(name).get_file() != "RESET" : (String(name) == p_name || String(name).get_slice("/", 1) == p_name)) {
+			// The first is the first real one: RESET (the editor's track of rest values) moves
+			// nothing.
+			if (p_name.is_empty() ? String(name).get_file() != "RESET"
+								  : (String(name) == p_name || String(name).get_slice("/", 1) == p_name)) {
 				r_animation = player->get_animation(name);
 				break;
 			}
@@ -3158,7 +3289,10 @@ bool CutsceneActor::get_feet_on_ground() const { return feet_on_ground; }
 Dictionary CutsceneActor::known_rig(const String &p_game, int p_class) {
 	const String key = vformat("%s/%s", p_game, p_class < 0 ? String("hero") : itos(p_class));
 	// A project's own rigs first, then the editor's.
-	for (const String &text : { FileAccess::exists("res://cutscene_rigs.json") ? FileAccess::get_file_as_string("res://cutscene_rigs.json") : String(), String::utf8(cutscene_rigs::BUILT_IN) }) {
+	for (const String &text : { FileAccess::exists("res://cutscene_rigs.json")
+						 ? FileAccess::get_file_as_string("res://cutscene_rigs.json")
+						 : String(),
+				 String::utf8(cutscene_rigs::BUILT_IN) }) {
 		if (text.is_empty()) {
 			continue;
 		}
@@ -3203,7 +3337,8 @@ PackedStringArray CutsceneActor::get_configuration_warnings() const {
 			layered = layered || Object::cast_to<CutsceneLayer>(get_child(c)) != nullptr;
 		}
 		if (layered || feet_on_ground) {
-			warnings.push_back(RTR("A pose file moves every joint, so layers and Feet on Ground are ignored. Clear Pose File to use them."));
+			warnings.push_back(RTR("A pose file moves every joint, so layers and Feet on Ground are ignored. Clear "
+								   "Pose File to use them."));
 		}
 		if (source == SOURCE_PROP) {
 			warnings.push_back(RTR("A prop can't use a pose file. Give it a move key instead."));
@@ -3214,7 +3349,8 @@ PackedStringArray CutsceneActor::get_configuration_warnings() const {
 
 void CutsceneActor::_validate_property(PropertyInfo &p_property) const {
 	const String &name = p_property.name;
-	if ((name == "spawn_id" && source != SOURCE_LEVEL_MOBY) || (name == "spawn_if_missing" && source != SOURCE_LEVEL_MOBY) ||
+	if ((name == "spawn_id" && source != SOURCE_LEVEL_MOBY) ||
+			(name == "spawn_if_missing" && source != SOURCE_LEVEL_MOBY) ||
 			(name == "moby_class" && source != SOURCE_LEVEL_MOBY && source != SOURCE_NEW_MOBY) ||
 			(name == "prop_path" && source != SOURCE_PROP)) {
 		p_property.usage = PROPERTY_USAGE_NO_EDITOR;
@@ -3257,27 +3393,42 @@ void CutsceneActor::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_rig"), &CutsceneActor::get_rig);
 	ClassDB::bind_method(D_METHOD("set_blink", "blink"), &CutsceneActor::set_blink);
 	ClassDB::bind_method(D_METHOD("get_blink"), &CutsceneActor::get_blink);
-	ClassDB::bind_static_method("CutsceneActor", D_METHOD("known_rig", "game", "moby_class"), &CutsceneActor::known_rig);
+	ClassDB::bind_static_method("CutsceneActor", D_METHOD("known_rig", "game", "moby_class"),
+			&CutsceneActor::known_rig);
 
-	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "take_selected_moby", PROPERTY_HINT_TOOL_BUTTON, "Use Selected Object,Node3D", PROPERTY_USAGE_EDITOR), "", "get_take_selected_action");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "actor_id", PROPERTY_HINT_PLACEHOLDER_TEXT, "the object's name"), "set_actor_id", "get_actor_id");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "source", PROPERTY_HINT_ENUM, "Object in Level,New Object,Ratchet Copy,Prop"), "set_source", "get_source");
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "take_selected_moby", PROPERTY_HINT_TOOL_BUTTON,
+						 "Use Selected Object,Node3D", PROPERTY_USAGE_EDITOR),
+			"", "get_take_selected_action");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "actor_id", PROPERTY_HINT_PLACEHOLDER_TEXT, "the object's name"),
+			"set_actor_id", "get_actor_id");
+	ADD_PROPERTY(
+			PropertyInfo(Variant::INT, "source", PROPERTY_HINT_ENUM, "Object in Level,New Object,Ratchet Copy,Prop"),
+			"set_source", "get_source");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "spawn_id"), "set_spawn_id", "get_spawn_id");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "moby_class"), "set_moby_class", "get_moby_class");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "prop_path"), "set_prop_path", "get_prop_path");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "spawn_if_missing"), "set_spawn_if_missing", "get_spawn_if_missing");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "end", PROPERTY_HINT_ENUM, "Stay,Go Back,Remove"), "set_end", "get_end");
 	ADD_GROUP("Moves", "");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "sequence", PROPERTY_HINT_RANGE, "-1,255,1"), "set_sequence", "get_sequence");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "anim_speed", PROPERTY_HINT_RANGE, "0,4,0.01,or_greater"), "set_anim_speed", "get_anim_speed");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "blend", PROPERTY_HINT_RANGE, "0,60,1,suffix:ticks"), "set_blend", "get_blend");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "sequence", PROPERTY_HINT_RANGE, "-1,255,1"), "set_sequence",
+			"get_sequence");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "anim_speed", PROPERTY_HINT_RANGE, "0,4,0.01,or_greater"),
+			"set_anim_speed", "get_anim_speed");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "blend", PROPERTY_HINT_RANGE, "0,60,1,suffix:ticks"), "set_blend",
+			"get_blend");
 	ADD_GROUP("Ride", "ride_");
-	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "ride_on", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"), "set_ride_on", "get_ride_on");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ride_start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_ride_start", "get_ride_start");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ride_end", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_ride_end", "get_ride_end");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "ride_on", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"),
+			"set_ride_on", "get_ride_on");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ride_start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_ride_start", "get_ride_start");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ride_end", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_ride_end", "get_ride_end");
 	ADD_GROUP("Face", "");
-	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "use_known_rig", PROPERTY_HINT_TOOL_BUTTON, "Use Known Face,Skeleton3D", PROPERTY_USAGE_EDITOR), "", "get_use_known_rig_action");
-	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "rig", PROPERTY_HINT_DICTIONARY_TYPE, "String;Variant"), "set_rig", "get_rig");
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "use_known_rig", PROPERTY_HINT_TOOL_BUTTON,
+						 "Use Known Face,Skeleton3D", PROPERTY_USAGE_EDITOR),
+			"", "get_use_known_rig_action");
+	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "rig", PROPERTY_HINT_DICTIONARY_TYPE, "String;Variant"), "set_rig",
+			"get_rig");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "blink"), "set_blink", "get_blink");
 	ClassDB::bind_method(D_METHOD("set_feet_on_ground", "on"), &CutsceneActor::set_feet_on_ground);
 	ClassDB::bind_method(D_METHOD("get_feet_on_ground"), &CutsceneActor::get_feet_on_ground);
@@ -3295,17 +3446,27 @@ void CutsceneActor::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_pose_start", "seconds"), &CutsceneActor::set_pose_start);
 	ClassDB::bind_method(D_METHOD("get_pose_start"), &CutsceneActor::get_pose_start);
 	ClassDB::bind_method(D_METHOD("get_bake_pose_action"), &CutsceneActor::get_bake_pose_action);
-	ClassDB::bind_method(D_METHOD("bake_pose", "source", "skeleton", "map", "start", "target"), &CutsceneActor::bake_pose, DEFVAL(Dictionary()), DEFVAL(0.0), DEFVAL(Variant()));
+	ClassDB::bind_method(D_METHOD("bake_pose", "source", "skeleton", "map", "start", "target"),
+			&CutsceneActor::bake_pose, DEFVAL(Dictionary()), DEFVAL(0.0), DEFVAL(Variant()));
 	ADD_GROUP("Pose", "pose_");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "pose_file", PROPERTY_HINT_FILE, "*.bin"), "set_pose_file", "get_pose_file");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "pose_joints", PROPERTY_HINT_RANGE, "0,255,1"), "set_pose_joints", "get_pose_joints");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "pose_source", PROPERTY_HINT_FILE, "*.glb,*.gltf,*.tscn,*.scn"), "set_pose_source", "get_pose_source");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "pose_animation", PROPERTY_HINT_PLACEHOLDER_TEXT, "the first one"), "set_pose_animation", "get_pose_animation");
-	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "pose_map", PROPERTY_HINT_DICTIONARY_TYPE, "String;Variant"), "set_pose_map", "get_pose_map");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "pose_start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_pose_start", "get_pose_start");
-	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "pose_bake", PROPERTY_HINT_TOOL_BUTTON, "Make Pose,Skeleton3D", PROPERTY_USAGE_EDITOR), "", "get_bake_pose_action");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "pose_file", PROPERTY_HINT_FILE, "*.bin"), "set_pose_file",
+			"get_pose_file");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "pose_joints", PROPERTY_HINT_RANGE, "0,255,1"), "set_pose_joints",
+			"get_pose_joints");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "pose_source", PROPERTY_HINT_FILE, "*.glb,*.gltf,*.tscn,*.scn"),
+			"set_pose_source", "get_pose_source");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "pose_animation", PROPERTY_HINT_PLACEHOLDER_TEXT, "the first one"),
+			"set_pose_animation", "get_pose_animation");
+	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "pose_map", PROPERTY_HINT_DICTIONARY_TYPE, "String;Variant"),
+			"set_pose_map", "get_pose_map");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "pose_start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_pose_start", "get_pose_start");
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "pose_bake", PROPERTY_HINT_TOOL_BUTTON, "Make Pose,Skeleton3D",
+						 PROPERTY_USAGE_EDITOR),
+			"", "get_bake_pose_action");
 	ADD_GROUP("Extra Settings", "");
-	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "advanced", PROPERTY_HINT_DICTIONARY_TYPE, "String;Variant"), "set_advanced", "get_advanced");
+	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "advanced", PROPERTY_HINT_DICTIONARY_TYPE, "String;Variant"),
+			"set_advanced", "get_advanced");
 
 	BIND_ENUM_CONSTANT(SOURCE_LEVEL_MOBY);
 	BIND_ENUM_CONSTANT(SOURCE_NEW_MOBY);
@@ -3330,8 +3491,8 @@ NodePath CutsceneSubtitle::get_speaker() const { return speaker; }
 
 static Cutscene *cutscene_above(const Node *p_node);
 
-// One field a language, flat so none is folded away: "english" for the "en" line. The disc's languages (or the cutscene's own)
-// come first; a line in another language stays, under its code.
+// One field a language, flat so none is folded away: "english" for the "en" line. The disc's
+// languages (or the cutscene's own) come first; a line in another language stays, under its code.
 static PackedStringArray language_fields(const Node *p_node, const Dictionary &p_have) {
 	const Cutscene *cs = cutscene_above(p_node);
 	PackedStringArray codes = cs != nullptr ? cs->text_languages() : PackedStringArray({ "en" });
@@ -3388,7 +3549,8 @@ bool CutsceneSubtitle::_get(const StringName &p_name, Variant &r_ret) const {
 
 void CutsceneSubtitle::_get_property_list(List<PropertyInfo> *p_list) const {
 	for (const String &code : language_fields(this, text)) {
-		p_list->push_back(PropertyInfo(Variant::STRING, Cutscene::language_name(code).to_lower(), PROPERTY_HINT_MULTILINE_TEXT, "", PROPERTY_USAGE_EDITOR));
+		p_list->push_back(PropertyInfo(Variant::STRING, Cutscene::language_name(code).to_lower(),
+				PROPERTY_HINT_MULTILINE_TEXT, "", PROPERTY_USAGE_EDITOR));
 	}
 }
 
@@ -3401,10 +3563,14 @@ void CutsceneSubtitle::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_text"), &CutsceneSubtitle::get_text);
 	ClassDB::bind_method(D_METHOD("set_speaker", "actor"), &CutsceneSubtitle::set_speaker);
 	ClassDB::bind_method(D_METHOD("get_speaker"), &CutsceneSubtitle::get_speaker);
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_start", "get_start");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "duration", PROPERTY_HINT_RANGE, "0,60,0.01,or_greater,suffix:s"), "set_duration", "get_duration");
-	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "text", PROPERTY_HINT_DICTIONARY_TYPE, "String;String"), "set_text", "get_text");
-	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "speaker", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"), "set_speaker", "get_speaker");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_start", "get_start");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "duration", PROPERTY_HINT_RANGE, "0,60,0.01,or_greater,suffix:s"),
+			"set_duration", "get_duration");
+	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "text", PROPERTY_HINT_DICTIONARY_TYPE, "String;String"), "set_text",
+			"get_text");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "speaker", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"),
+			"set_speaker", "get_speaker");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3439,8 +3605,10 @@ void CutscenePath::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_speed"), &CutscenePath::get_speed);
 	ClassDB::bind_method(D_METHOD("set_ground", "ground"), &CutscenePath::set_ground);
 	ClassDB::bind_method(D_METHOD("get_ground"), &CutscenePath::get_ground);
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_start", "get_start");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "speed", PROPERTY_HINT_RANGE, "0.01,40,0.01,or_greater,suffix:m/s"), "set_speed", "get_speed");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_start", "get_start");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "speed", PROPERTY_HINT_RANGE, "0.01,40,0.01,or_greater,suffix:m/s"),
+			"set_speed", "get_speed");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "ground"), "set_ground", "get_ground");
 }
 
@@ -3469,9 +3637,12 @@ void CutsceneShake::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_duration"), &CutsceneShake::get_duration);
 	ClassDB::bind_method(D_METHOD("set_strength", "strength"), &CutsceneShake::set_strength);
 	ClassDB::bind_method(D_METHOD("get_strength"), &CutsceneShake::get_strength);
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_start", "get_start");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "duration", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater,suffix:s"), "set_duration", "get_duration");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "strength", PROPERTY_HINT_RANGE, "0,2,0.01,or_greater"), "set_strength", "get_strength");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_start", "get_start");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "duration", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater,suffix:s"),
+			"set_duration", "get_duration");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "strength", PROPERTY_HINT_RANGE, "0,2,0.01,or_greater"), "set_strength",
+			"get_strength");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3540,13 +3711,15 @@ void CutsceneLayer::_get_property_list(List<PropertyInfo> *p_list) const {
 	if (const CutsceneActor *actor = Object::cast_to<CutsceneActor>(get_parent())) {
 		const Dictionary parts = actor->get_rig().get("parts", Dictionary());
 		if (!parts.is_empty()) {
-			p_list->push_back(PropertyInfo(Variant::STRING, "use_part", PROPERTY_HINT_ENUM, String(",").join(PackedStringArray(Variant(parts.keys()))), PROPERTY_USAGE_EDITOR));
+			p_list->push_back(PropertyInfo(Variant::STRING, "use_part", PROPERTY_HINT_ENUM,
+					String(",").join(PackedStringArray(Variant(parts.keys()))), PROPERTY_USAGE_EDITOR));
 		}
 	}
 	// Each joint of the mask, keyable on the timeline (the key icon beside it).
 	p_list->push_back(PropertyInfo(Variant::NIL, "Joints", PROPERTY_HINT_NONE, "joint_", PROPERTY_USAGE_GROUP));
 	for (int j : joints) {
-		p_list->push_back(PropertyInfo(Variant::VECTOR3, vformat("joint_%d", j), PROPERTY_HINT_RANGE, "-180,180,0.1,suffix:°"));
+		p_list->push_back(
+				PropertyInfo(Variant::VECTOR3, vformat("joint_%d", j), PROPERTY_HINT_RANGE, "-180,180,0.1,suffix:°"));
 	}
 }
 
@@ -3582,7 +3755,9 @@ static String check_rig_scene(const Ref<PackedScene> &p_scene) {
 	memdelete(instance);
 	String note;
 	if (!shaped.is_empty()) {
-		note = vformat("%s move by blend shapes, which the game does not have: put the face on bones (a jaw, lips, eyelids, brows), as the hero's rig does (joints 8 to 51).", String(", ").join(shaped));
+		note = vformat("%s move by blend shapes, which the game does not have: put the face on bones (a jaw, lips, "
+					   "eyelids, brows), as the hero's rig does (joints 8 to 51).",
+				String(", ").join(shaped));
 	}
 	if (!skinned) {
 		note += String(note.is_empty() ? "" : " ") + "It has no skeleton: it can only stand still.";
@@ -3607,7 +3782,8 @@ static const Node *timeline_root(const Cutscene *p_cutscene) {
 	return root != nullptr ? root : p_cutscene;
 }
 
-String CutsceneLayer::retarget(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map, double p_start) {
+String CutsceneLayer::retarget(const Ref<Animation> &p_source, Node *p_skeleton, const Dictionary &p_map,
+		double p_start) {
 	const Skeleton3D *skeleton = Object::cast_to<Skeleton3D>(p_skeleton);
 	if (p_source.is_null() || skeleton == nullptr) {
 		return "Copy Moves needs an animation and the skeleton it moves.";
@@ -3658,7 +3834,8 @@ String CutsceneLayer::retarget(const Ref<Animation> &p_source, Node *p_skeleton,
 			}
 		}
 		if (link.track < 0) {
-			problems.push_back(vformat("the animation does not turn bone \"%s\": joint %d is kept still", bone, link.joint));
+			problems.push_back(
+					vformat("the animation does not turn bone \"%s\": joint %d is kept still", bone, link.joint));
 		}
 		bool twice = false;
 		for (const Link &other : links) {
@@ -3711,7 +3888,9 @@ String CutsceneLayer::retarget(const Ref<Animation> &p_source, Node *p_skeleton,
 	}
 	set_joints(mask);
 	if (p_start + length > anim->get_length() + 1e-6) {
-		problems.push_back(vformat("the animation ends at %.2f s, after the cutscene's %.2f s: lengthen the cutscene to see the end", p_start + length, anim->get_length()));
+		problems.push_back(vformat(
+				"the animation ends at %.2f s, after the cutscene's %.2f s: lengthen the cutscene to see the end",
+				p_start + length, anim->get_length()));
 	}
 	notify_property_list_changed();
 	return String("\n").join(problems);
@@ -3748,7 +3927,8 @@ String CutsceneLayer::copy_keys_from(Node *p_layer, double p_offset) {
 		const String property = path.get_subname(0);
 		const int track = track_for(anim, NodePath(to + ":" + property), anim->track_get_type(t));
 		for (int k = 0; k < anim->track_get_key_count(t); k++) {
-			anim->track_insert_key(track, MAX(0.0, anim->track_get_key_time(t, k) + p_offset), anim->track_get_key_value(t, k), anim->track_get_key_transition(t, k));
+			anim->track_insert_key(track, MAX(0.0, anim->track_get_key_time(t, k) + p_offset),
+					anim->track_get_key_value(t, k), anim->track_get_key_transition(t, k));
 		}
 	}
 	notify_property_list_changed();
@@ -3756,7 +3936,8 @@ String CutsceneLayer::copy_keys_from(Node *p_layer, double p_offset) {
 }
 
 void CutsceneLayer::_retarget_from_source() {
-	ERR_FAIL_COND_MSG(retarget_source.is_empty(), "Set Retarget Source: a .glb or scene with a Skeleton3D and its animation.");
+	ERR_FAIL_COND_MSG(retarget_source.is_empty(),
+			"Set Retarget Source: a .glb or scene with a Skeleton3D and its animation.");
 	Node *instance = nullptr;
 	Skeleton3D *skeleton = nullptr;
 	Ref<Animation> source;
@@ -3801,7 +3982,8 @@ void CutsceneLayer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_warnings"), &CutsceneLayer::get_configuration_warnings);
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT32_ARRAY, "joints"), "set_joints", "get_joints");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "weight", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_weight", "get_weight");
-	ClassDB::bind_method(D_METHOD("retarget", "source", "skeleton", "map", "start"), &CutsceneLayer::retarget, DEFVAL(0.0));
+	ClassDB::bind_method(D_METHOD("retarget", "source", "skeleton", "map", "start"), &CutsceneLayer::retarget,
+			DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("copy_keys_from", "layer", "offset"), &CutsceneLayer::copy_keys_from, DEFVAL(0.0));
 	ClassDB::bind_method(D_METHOD("set_retarget_source", "path"), &CutsceneLayer::set_retarget_source);
 	ClassDB::bind_method(D_METHOD("get_retarget_source"), &CutsceneLayer::get_retarget_source);
@@ -3813,11 +3995,16 @@ void CutsceneLayer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_retarget_start"), &CutsceneLayer::get_retarget_start);
 	ClassDB::bind_method(D_METHOD("get_retarget_action"), &CutsceneLayer::get_retarget_action);
 	ADD_GROUP("Copy Moves From Model", "retarget_");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "retarget_source", PROPERTY_HINT_FILE, "*.glb,*.gltf,*.tscn,*.scn"), "set_retarget_source", "get_retarget_source");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "retarget_animation"), "set_retarget_animation", "get_retarget_animation");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "retarget_source", PROPERTY_HINT_FILE, "*.glb,*.gltf,*.tscn,*.scn"),
+			"set_retarget_source", "get_retarget_source");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "retarget_animation"), "set_retarget_animation",
+			"get_retarget_animation");
 	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "retarget_map"), "set_retarget_map", "get_retarget_map");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "retarget_start", PROPERTY_HINT_RANGE, "0,600,0.01,suffix:s"), "set_retarget_start", "get_retarget_start");
-	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "retarget_bake", PROPERTY_HINT_TOOL_BUTTON, "Copy Moves,Skeleton3D", PROPERTY_USAGE_EDITOR), "", "get_retarget_action");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "retarget_start", PROPERTY_HINT_RANGE, "0,600,0.01,suffix:s"),
+			"set_retarget_start", "get_retarget_start");
+	ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "retarget_bake", PROPERTY_HINT_TOOL_BUTTON, "Copy Moves,Skeleton3D",
+						 PROPERTY_USAGE_EDITOR),
+			"", "get_retarget_action");
 }
 
 void CutsceneMood::set_start(double p_seconds) { start = MAX(0.0, p_seconds); }
@@ -3853,10 +4040,14 @@ void CutsceneMood::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_weight"), &CutsceneMood::get_weight);
 	ClassDB::bind_method(D_METHOD("set_blend", "seconds"), &CutsceneMood::set_blend);
 	ClassDB::bind_method(D_METHOD("get_blend"), &CutsceneMood::get_blend);
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_start", "get_start");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "mood", PROPERTY_HINT_PLACEHOLDER_TEXT, "happy, angry (empty: normal face)"), "set_mood", "get_mood");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_start", "get_start");
+	ADD_PROPERTY(
+			PropertyInfo(Variant::STRING, "mood", PROPERTY_HINT_PLACEHOLDER_TEXT, "happy, angry (empty: normal face)"),
+			"set_mood", "get_mood");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "weight", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_weight", "get_weight");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "blend", PROPERTY_HINT_RANGE, "0,5,0.01,or_greater,suffix:s"), "set_blend", "get_blend");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "blend", PROPERTY_HINT_RANGE, "0,5,0.01,or_greater,suffix:s"),
+			"set_blend", "get_blend");
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3926,7 +4117,8 @@ void CutsceneSound::_get_property_list(List<PropertyInfo> *p_list) const {
 		return; // one language: File is its file
 	}
 	for (const String &code : codes) {
-		p_list->push_back(PropertyInfo(Variant::STRING, Cutscene::language_name(code).to_lower() + "_file", PROPERTY_HINT_PLACEHOLDER_TEXT, "the file above", PROPERTY_USAGE_EDITOR));
+		p_list->push_back(PropertyInfo(Variant::STRING, Cutscene::language_name(code).to_lower() + "_file",
+				PROPERTY_HINT_PLACEHOLDER_TEXT, "the file above", PROPERTY_USAGE_EDITOR));
 	}
 }
 
@@ -3951,16 +4143,25 @@ void CutsceneSound::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_fade_out"), &CutsceneSound::get_fade_out);
 	ClassDB::bind_method(D_METHOD("set_stop", "seconds"), &CutsceneSound::set_stop);
 	ClassDB::bind_method(D_METHOD("get_stop"), &CutsceneSound::get_stop);
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_start", "get_start");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_start", "get_start");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "kind", PROPERTY_HINT_ENUM, "Voice,Music,Effect"), "set_kind", "get_kind");
-	ADD_PROPERTY(PropertyInfo(Variant::STRING, "file", PROPERTY_HINT_PLACEHOLDER_TEXT, "audio/line.ogg next to the cutscene file"), "set_file", "get_file");
-	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "files", PROPERTY_HINT_DICTIONARY_TYPE, "String;String"), "set_files", "get_files");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "game_sound", PROPERTY_HINT_RANGE, "-1,255,1"), "set_game_sound", "get_game_sound"); // -1: a file
-	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "source", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"), "set_source", "get_source");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "file", PROPERTY_HINT_PLACEHOLDER_TEXT,
+						 "audio/line.ogg next to the cutscene file"),
+			"set_file", "get_file");
+	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "files", PROPERTY_HINT_DICTIONARY_TYPE, "String;String"),
+			"set_files", "get_files");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "game_sound", PROPERTY_HINT_RANGE, "-1,255,1"), "set_game_sound",
+			"get_game_sound"); // -1: a file
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "source", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "CutsceneActor"),
+			"set_source", "get_source");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "volume", PROPERTY_HINT_RANGE, "0,2,0.01"), "set_volume", "get_volume");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fade_in", PROPERTY_HINT_RANGE, "0,10,0.01,suffix:s"), "set_fade_in", "get_fade_in");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fade_out", PROPERTY_HINT_RANGE, "0,10,0.01,suffix:s"), "set_fade_out", "get_fade_out");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stop", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_stop", "get_stop");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fade_in", PROPERTY_HINT_RANGE, "0,10,0.01,suffix:s"), "set_fade_in",
+			"get_fade_in");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fade_out", PROPERTY_HINT_RANGE, "0,10,0.01,suffix:s"), "set_fade_out",
+			"get_fade_out");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stop", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_stop", "get_stop");
 
 	BIND_ENUM_CONSTANT(KIND_VOICE);
 	BIND_ENUM_CONSTANT(KIND_MUSIC);
@@ -4116,11 +4317,13 @@ void CutsceneEvent::_validate_property(PropertyInfo &p_property) const {
 	if ((name == "fog_near" || name == "fog_far" || name == "fog_thickness") && !fog) {
 		p_property.usage = PROPERTY_USAGE_NO_EDITOR;
 	}
-	if ((name == "background" && !(action == ACTION_AIR && air_background)) || (name == "stretch" && action != ACTION_SLOW) ||
+	if ((name == "background" && !(action == ACTION_AIR && air_background)) ||
+			(name == "stretch" && action != ACTION_SLOW) ||
 			(name == "tie" && action != ACTION_TIE_HIDE && action != ACTION_TIE_SHOW)) {
 		p_property.usage = PROPERTY_USAGE_NO_EDITOR;
 	}
-	if ((name == "spawn_id" && !moby) || (name == "level" && action != ACTION_MISSION_FLAG && action != ACTION_TRAVEL) ||
+	if ((name == "spawn_id" && !moby) ||
+			(name == "level" && action != ACTION_MISSION_FLAG && action != ACTION_TRAVEL) ||
 			((name == "flag_byte" || name == "flag_value") && action != ACTION_MISSION_FLAG) ||
 			((name == "position" || name == "radius" || name == "strength") && action != ACTION_HAZE) ||
 			(name == "length" && !timed) || (name == "colour" && action != ACTION_FADE && !fog) ||
@@ -4173,25 +4376,42 @@ void CutsceneEvent::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_tie", "tie"), &CutsceneEvent::set_tie);
 	ClassDB::bind_method(D_METHOD("get_tie"), &CutsceneEvent::get_tie);
 	ClassDB::bind_method(D_METHOD("to_event"), &CutsceneEvent::to_event);
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"), "set_start", "get_start");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "action", PROPERTY_HINT_ENUM, "Hide Object,Show Object,Delete Object,Mission Flag,Heat Haze,Fade,Play Cutscene,Travel,Fog and Background,Slow Motion,Hide Big Scenery,Show Big Scenery"), "set_action", "get_action");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start", PROPERTY_HINT_RANGE, "0,600,0.01,or_greater,suffix:s"),
+			"set_start", "get_start");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "action", PROPERTY_HINT_ENUM,
+						 "Hide Object,Show Object,Delete Object,Mission Flag,Heat Haze,Fade,Play Cutscene,Travel,Fog "
+						 "and Background,Slow Motion,Hide Big Scenery,Show Big Scenery"),
+			"set_action", "get_action");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "persistent"), "set_persistent", "get_persistent");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "spawn_id"), "set_spawn_id", "get_spawn_id");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "level", PROPERTY_HINT_RANGE, "-1,255,1"), "set_level", "get_level");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "flag_byte", PROPERTY_HINT_RANGE, "0,15,1"), "set_flag_byte", "get_flag_byte");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "flag_value", PROPERTY_HINT_RANGE, "0,255,1"), "set_flag_value", "get_flag_value");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "flag_byte", PROPERTY_HINT_RANGE, "0,15,1"), "set_flag_byte",
+			"get_flag_byte");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "flag_value", PROPERTY_HINT_RANGE, "0,255,1"), "set_flag_value",
+			"get_flag_value");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "position"), "set_position", "get_position");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "radius", PROPERTY_HINT_RANGE, "0,50,0.1,or_greater"), "set_radius", "get_radius");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "strength", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_strength", "get_strength");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "length", PROPERTY_HINT_RANGE, "0,60,0.01,suffix:s"), "set_length", "get_length");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "radius", PROPERTY_HINT_RANGE, "0,50,0.1,or_greater"), "set_radius",
+			"get_radius");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "strength", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_strength",
+			"get_strength");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "length", PROPERTY_HINT_RANGE, "0,60,0.01,suffix:s"), "set_length",
+			"get_length");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "colour"), "set_colour", "get_colour");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "cutscene"), "set_cutscene", "get_cutscene");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "air_fog", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED), "set_air_fog", "get_air_fog");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_near", PROPERTY_HINT_RANGE, "0,500,0.1,or_greater"), "set_fog_near", "get_fog_near");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_far", PROPERTY_HINT_RANGE, "0,1000,0.1,or_greater"), "set_fog_far", "get_fog_far");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_thickness", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_fog_thickness", "get_fog_thickness");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "air_background", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED), "set_air_background", "get_air_background");
-	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "background", PROPERTY_HINT_COLOR_NO_ALPHA), "set_background", "get_background");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "air_fog", PROPERTY_HINT_NONE, "",
+						 PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED),
+			"set_air_fog", "get_air_fog");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_near", PROPERTY_HINT_RANGE, "0,500,0.1,or_greater"), "set_fog_near",
+			"get_fog_near");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_far", PROPERTY_HINT_RANGE, "0,1000,0.1,or_greater"), "set_fog_far",
+			"get_fog_far");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_thickness", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_fog_thickness",
+			"get_fog_thickness");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "air_background", PROPERTY_HINT_NONE, "",
+						 PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED),
+			"set_air_background", "get_air_background");
+	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "background", PROPERTY_HINT_COLOR_NO_ALPHA), "set_background",
+			"get_background");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stretch", PROPERTY_HINT_RANGE, "1,8,0.1"), "set_stretch", "get_stretch");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "tie", PROPERTY_HINT_RANGE, "0,65535,1"), "set_tie", "get_tie");
 

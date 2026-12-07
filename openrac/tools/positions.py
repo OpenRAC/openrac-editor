@@ -26,8 +26,9 @@ import spawns
 
 TABLE = Path(__file__).with_name("rac1_position_fields.tsv")
 SET = re.compile(r"offsetof\(struct Moby, pos\)\)+->([xyz])\) = ")
-# The game's eases (rac1-ntsc's names): (value, its speed, target, ...) move a value to the target
-# a step a tick, as a lift goes to its floor. With a moby's position as the value, the target is a place.
+# The game's eases (rac1-ntsc's names): (value, its speed, target, ...) move a value to the target a
+# step a tick, as a lift goes to its floor. With a moby's position as the value, the target is a
+# place.
 EASES = ("game_FUN_00213f38", "game_FUN_L00_0025b8c0")
 EASE = re.compile(r"\b(" + "|".join(EASES) + r")\s*\(")
 
@@ -180,4 +181,6 @@ if __name__ == "__main__":
     sys.argv = [a for a in sys.argv if a != "--debug"]
     if len(sys.argv) not in (4, 5) or sys.argv[1] != "write":
         sys.exit(__doc__)
-    print(f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows")
+    print(
+        f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows"
+    )

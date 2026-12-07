@@ -9,8 +9,8 @@ changed) its own ties, shrubs and mobys.
 - cracks: an edge of the map's own terrain with nothing on its other side. A vertex on the middle
   of another edge (a T-junction) or a little off it (a gap) shows as a line of sky through the
   ground; a small closed ring of such edges with nothing over it is a hole.
-- collision: the walkable top of the map's own terrain (not under a tie or a model), sampled every STEP units near where the
-  hero can go, against the collision's top there. No collision under it lets the hero fall
+- collision: the walkable top of the map's own terrain (not under a tie or a model), sampled every
+  STEP units near where the hero can go, against the collision's top there. No collision under it lets the hero fall
   through; collision over it makes him stand in the air; collision far under it sinks him.
 - things: placement.py's check on the drawn ground only (never on collision nobody sees), and a
   tie or shrub floating far over it.
@@ -58,7 +58,7 @@ FLY = 60.0            # a tie or shrub with ground this far under it floats (mor
 FAR = 1.0e4           # beyond this, a mesh is scenery out of reach (the horizon)
 
 
-# --- the level as it is drawn ---
+# --- The level as it is drawn ---
 
 class Mesh:
     """Triangles (N, 3, 3) of one named node, as the game draws them."""
@@ -187,7 +187,7 @@ class Level:
         return [Mesh("Collision", tris, "collision")]
 
 
-# --- problems ---
+# --- Problems ---
 
 class Problem(dict):
     """{check, node, at: [x, y, z], size, text}: one place that is wrong."""
@@ -208,7 +208,7 @@ def clusters(P: np.ndarray, tile: float = TILE) -> list[np.ndarray]:
     return [np.nonzero(group == g)[0] for g in range(group.max() + 1)]
 
 
-# --- cracks ---
+# --- Cracks ---
 
 def open_edges(tris: np.ndarray, whole: bool = False):
     """The mesh welded (vertices within WELD), and its edges used by one face only:
@@ -400,7 +400,7 @@ def check_cracks(level: Level, water: float | None) -> list[Problem]:
     return problems
 
 
-# --- collision ---
+# --- Collision ---
 
 def check_collision(level: Level, water: float | None) -> list[Problem]:
     if not level.made_terrain:
@@ -541,7 +541,7 @@ def most_common(values) -> str:
     return str(u[c.argmax()])
 
 
-# --- things ---
+# --- Things ---
 
 def check_things(level: Level, water: float | None, fix: bool = False, edited=None,
                  move: bool = False) -> tuple[list[Problem], str]:
@@ -662,7 +662,7 @@ def through_middle(mesh: Mesh, box: np.ndarray, other: Mesh) -> bool:
     return bool(pl.tri_box(T[near] - centre, half).any())
 
 
-# --- the report ---
+# --- The report ---
 
 def edited_names(report: str) -> set[str]:
     """The nodes a pack's changes.txt says were added or changed ("  tie Name: moved")."""
@@ -811,9 +811,11 @@ def check_level(project: Path, water: float | None = None, fix: bool = False, ed
             import crack_fix
             done = crack_fix.mend(level.dir / "terrain.glb", water=water)
             if any(done.values()):
-                fixed.append(f"cracks in the terrain closed ({done['split']} faces split, {done['moved']} "
-                             f"vertices moved onto their edge, {done['filled']} holes filled, {done['joined']} vertices "
-                             f"joined across a sliver)")
+                fixed.append(
+                    f"cracks in the terrain closed ({done['split']} faces split, {done['moved']} "
+                    f"vertices moved onto their edge, {done['filled']} holes filled, {done['joined']} vertices "
+                    f"joined across a sliver)"
+                )
                 level = Level(project, number)
         import collision_fix
         made = collision_fix.make(level, water) if check_collision(level, water) else None
@@ -831,7 +833,8 @@ def check_level(project: Path, water: float | None = None, fix: bool = False, ed
             moved_total += moved
             original = level.text
             for _round in range(6):               # crates on crates settle over a few rounds
-                # A made thing (a crate) that cannot stand where it is goes to the nearest level spot.
+                # A made thing (a crate) that cannot stand where it is goes to the nearest level
+                # spot.
                 _, after = check_things(with_text(level, text), water, True, edited, move=True)
                 if after == text:
                     break
@@ -840,7 +843,8 @@ def check_level(project: Path, water: float | None = None, fix: bool = False, ed
             if text == level.text:
                 break
             set_down = set_down or text != original
-            # The collision made for a tie goes where the tie went (the scene on disk: where it stood).
+            # The collision made for a tie goes where the tie went (the scene on disk: where it
+            # stood).
             text, carried = collision_fix.follow(Level(project, number), text)
             carried_total += carried
             level.scene.write_text(text, encoding="utf-8", newline="\n")
