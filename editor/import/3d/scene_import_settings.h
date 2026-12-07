@@ -114,7 +114,6 @@ class SceneImportSettingsDialog : public ConfirmationDialog {
 	bool previous_rest_as_reset = false;
 	MeshInstance3D *bones_mesh_preview = nullptr;
 
-	Ref<StandardMaterial3D> collider_mat;
 
 	float cam_rot_x = 0.0f;
 	float cam_rot_y = 0.0f;
@@ -235,7 +234,6 @@ class SceneImportSettingsDialog : public ConfirmationDialog {
 
 	void _load_default_subresource_settings(HashMap<StringName, Variant> &settings, const String &p_type, const String &p_import_id, ResourceImporterScene::InternalImportCategory p_category);
 
-	bool generate_collider = false;
 
 	Timer *update_view_timer = nullptr;
 
@@ -245,7 +243,6 @@ protected:
 
 public:
 	const Ref<ResourceImporterScene> &get_resource_importer_scene() const { return _resource_importer_scene; }
-	void request_generate_collider();
 	void update_view();
 	void open_settings(const String &p_path, const String &p_scene_import_type = "PackedScene");
 	static SceneImportSettingsDialog *get_singleton();

@@ -33,9 +33,6 @@
 #include "scene/resources/2d/tile_set.h"
 #include "servers/rendering/rendering_server_enums.h"
 
-#ifndef NAVIGATION_2D_DISABLED
-class NavigationMeshSourceGeometryData2D;
-#endif // NAVIGATION_2D_DISABLED
 class TileSetAtlasSource;
 class TileMap;
 
@@ -114,11 +111,6 @@ struct CellData {
 	SelfList<CellData> rendering_quadrant_list_element;
 	LocalVector<LocalVector<RID>> occluders;
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics.
-	Ref<PhysicsQuadrant> physics_quadrant;
-	SelfList<CellData> physics_quadrant_list_element;
-#endif // PHYSICS_2D_DISABLED
 
 	// Navigation.
 	LocalVector<RID> navigation_regions;
@@ -149,9 +141,6 @@ struct CellData {
 	CellData(const CellData &p_other) :
 			debug_quadrant_list_element(this),
 			rendering_quadrant_list_element(this),
-#ifndef PHYSICS_2D_DISABLED
-			physics_quadrant_list_element(this),
-#endif // PHYSICS_2D_DISABLED
 			dirty_list_element(this) {
 		coords = p_other.coords;
 		cell = p_other.cell;
@@ -164,9 +153,6 @@ struct CellData {
 	CellData() :
 			debug_quadrant_list_element(this),
 			rendering_quadrant_list_element(this),
-#ifndef PHYSICS_2D_DISABLED
-			physics_quadrant_list_element(this),
-#endif // PHYSICS_2D_DISABLED
 			dirty_list_element(this) {
 	}
 };
@@ -235,99 +221,6 @@ public:
 	}
 };
 
-#ifndef PHYSICS_2D_DISABLED
-class PhysicsQuadrant : public RefCounted {
-	GDCLASS(PhysicsQuadrant, RefCounted);
-
-public:
-	struct PhysicsBodyKey {
-		int physics_layer = 0;
-		Vector2 linear_velocity;
-		real_t angular_velocity = 0.0;
-
-		bool one_way_collision = false;
-		real_t one_way_collision_margin = 0.0;
-
-		int64_t y_origin = 0; // This is only used if one_way_collision is on, to avoid merging polygons vertically in that case.
-
-		bool operator<(const PhysicsBodyKey &p_other) const {
-			if (physics_layer == p_other.physics_layer) {
-				if (linear_velocity == p_other.linear_velocity) {
-					if (angular_velocity == p_other.angular_velocity) {
-						if (one_way_collision == p_other.one_way_collision) {
-							if (one_way_collision && y_origin != p_other.y_origin) {
-								return y_origin < p_other.y_origin;
-							}
-							return one_way_collision_margin < p_other.one_way_collision_margin;
-						}
-						return one_way_collision < p_other.one_way_collision;
-					}
-					return angular_velocity < p_other.angular_velocity;
-				}
-				return linear_velocity < p_other.linear_velocity;
-			}
-			return physics_layer < p_other.physics_layer;
-		}
-
-		bool operator!=(const PhysicsBodyKey &p_other) const {
-			return !this->operator==(p_other);
-		}
-		bool operator==(const PhysicsBodyKey &p_other) const {
-			return physics_layer == p_other.physics_layer &&
-					linear_velocity == p_other.linear_velocity &&
-					angular_velocity == p_other.angular_velocity &&
-					one_way_collision == p_other.one_way_collision &&
-					one_way_collision_margin == p_other.one_way_collision_margin &&
-					(!one_way_collision || y_origin == p_other.y_origin);
-		}
-	};
-
-	struct PhysicsBodyKeyHasher {
-		static uint32_t hash(const PhysicsBodyKey &p_hash) {
-			uint32_t h = hash_murmur3_one_32(p_hash.physics_layer);
-			h = hash_murmur3_one_real(p_hash.linear_velocity.x);
-			h = hash_murmur3_one_real(p_hash.linear_velocity.y, h);
-			h = hash_murmur3_one_real(p_hash.angular_velocity, h);
-			if (p_hash.one_way_collision) {
-				h = hash_murmur3_one_32(p_hash.y_origin, h);
-			}
-			return h;
-		}
-	};
-
-	struct PhysicsBodyValue {
-		RID body;
-		Vector<Vector<Vector2>> polygons;
-	};
-
-	struct CoordsWorldComparator {
-		_ALWAYS_INLINE_ bool operator()(const Vector2 &p_a, const Vector2 &p_b) const {
-			// We sort the cells by their local coords, as it is needed by rendering.
-			if (p_a.y == p_b.y) {
-				return p_a.x > p_b.x;
-			} else {
-				return p_a.y < p_b.y;
-			}
-		}
-	};
-
-	Vector2i quadrant_coords;
-	SelfList<CellData>::List cells;
-
-	HashMap<PhysicsBodyKey, PhysicsBodyValue, PhysicsBodyKeyHasher> bodies;
-	LocalVector<Ref<ConvexPolygonShape2D>> shapes;
-
-	SelfList<PhysicsQuadrant> dirty_quadrant_list_element;
-
-	PhysicsQuadrant() :
-			dirty_quadrant_list_element(this) {
-	}
-
-	~PhysicsQuadrant() {
-		cells.clear();
-	}
-};
-#endif // PHYSICS_2D_DISABLED
 
 class TileMapLayer : public Node2D {
 	GDCLASS(TileMapLayer, Node2D);
@@ -461,30 +354,7 @@ private:
 	void _rendering_draw_cell_debug(const RID &p_canvas_item, const Vector2 &p_quadrant_pos, const CellData &r_cell_data);
 #endif // DEBUG_ENABLED
 
-#ifndef PHYSICS_2D_DISABLED
-	HashMap<Vector2i, Ref<PhysicsQuadrant>> physics_quadrant_map;
-	HashMap<RID, Vector2i> bodies_coords; // Mapping for RID to coords.
-	bool _physics_was_cleaned_up = true;
-	void _physics_update(bool p_force_cleanup);
-	void _physics_notification(int p_what);
-	void _physics_quadrants_update_cell(CellData &r_cell_data, SelfList<PhysicsQuadrant>::List &r_dirty_physics_quadrant_list);
-	void _physics_clear_cell(CellData &r_cell_data);
-	void _physics_update_cell(CellData &r_cell_data);
-#ifdef DEBUG_ENABLED
-	void _physics_draw_quadrant_debug(const RID &p_canvas_item, DebugQuadrant &r_debug_quadrant);
-#endif // DEBUG_ENABLED
-#endif // PHYSICS_2D_DISABLED
 
-#ifndef NAVIGATION_2D_DISABLED
-	bool _navigation_was_cleaned_up = true;
-	void _navigation_update(bool p_force_cleanup);
-	void _navigation_notification(int p_what);
-	void _navigation_clear_cell(CellData &r_cell_data);
-	void _navigation_update_cell(CellData &r_cell_data);
-#ifdef DEBUG_ENABLED
-	void _navigation_draw_cell_debug(const RID &p_canvas_item, const Vector2 &p_quadrant_pos, const CellData &r_cell_data);
-#endif // DEBUG_ENABLED
-#endif // NAVIGATION_2D_DISABLED
 
 	bool _scenes_was_cleaned_up = true;
 	void _scenes_update(bool p_force_cleanup);
@@ -580,11 +450,6 @@ public:
 	void set_cells_terrain_connect(TypedArray<Vector2i> p_cells, int p_terrain_set, int p_terrain, bool p_ignore_empty_terrains = true);
 	void set_cells_terrain_path(TypedArray<Vector2i> p_path, int p_terrain_set, int p_terrain, bool p_ignore_empty_terrains = true);
 
-#ifndef PHYSICS_2D_DISABLED
-	// --- Physics helpers ---
-	bool has_body_rid(RID p_physics_body) const;
-	Vector2i get_coords_for_body_rid(RID p_physics_body) const; // For finding tiles from collision.
-#endif // PHYSICS_2D_DISABLED
 
 	// --- Runtime ---
 	void update_internals();
@@ -643,16 +508,8 @@ public:
 	DebugVisibilityMode get_navigation_visibility_mode() const;
 
 private:
-#ifndef NAVIGATION_2D_DISABLED
-	static Callable _navmesh_source_geometry_parsing_callback;
-	static RID _navmesh_source_geometry_parser;
-#endif // NAVIGATION_2D_DISABLED
 
 public:
-#ifndef NAVIGATION_2D_DISABLED
-	static void navmesh_parse_init();
-	static void navmesh_parse_source_geometry(const Ref<NavigationPolygon> &p_navigation_mesh, Ref<NavigationMeshSourceGeometryData2D> p_source_geometry_data, Node *p_node);
-#endif // NAVIGATION_2D_DISABLED
 
 	TileMapLayer();
 	~TileMapLayer();

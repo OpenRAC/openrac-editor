@@ -630,91 +630,6 @@ bool TileSet::get_occlusion_layer_sdf_collision(int p_layer_index) const {
 	return occlusion_layers[p_layer_index].sdf_collision;
 }
 
-#ifndef PHYSICS_2D_DISABLED
-int TileSet::get_physics_layers_count() const {
-	return physics_layers.size();
-}
-
-void TileSet::add_physics_layer(int p_index) {
-	if (p_index < 0) {
-		p_index = physics_layers.size();
-	}
-	ERR_FAIL_INDEX(p_index, physics_layers.size() + 1);
-	physics_layers.insert(p_index, PhysicsLayer());
-
-	for (KeyValue<int, Ref<TileSetSource>> source : sources) {
-		source.value->add_physics_layer(p_index);
-	}
-
-	notify_property_list_changed();
-	emit_changed();
-}
-
-void TileSet::move_physics_layer(int p_from_index, int p_to_pos) {
-	ERR_FAIL_INDEX(p_from_index, physics_layers.size());
-	ERR_FAIL_INDEX(p_to_pos, physics_layers.size() + 1);
-	physics_layers.insert(p_to_pos, physics_layers[p_from_index]);
-	physics_layers.remove_at(p_to_pos < p_from_index ? p_from_index + 1 : p_from_index);
-	for (KeyValue<int, Ref<TileSetSource>> source : sources) {
-		source.value->move_physics_layer(p_from_index, p_to_pos);
-	}
-	notify_property_list_changed();
-	emit_changed();
-}
-
-void TileSet::remove_physics_layer(int p_index) {
-	ERR_FAIL_INDEX(p_index, physics_layers.size());
-	physics_layers.remove_at(p_index);
-	for (KeyValue<int, Ref<TileSetSource>> source : sources) {
-		source.value->remove_physics_layer(p_index);
-	}
-	notify_property_list_changed();
-	emit_changed();
-}
-
-void TileSet::set_physics_layer_collision_layer(int p_layer_index, uint32_t p_layer) {
-	ERR_FAIL_INDEX(p_layer_index, physics_layers.size());
-	physics_layers.write[p_layer_index].collision_layer = p_layer;
-	emit_changed();
-}
-
-uint32_t TileSet::get_physics_layer_collision_layer(int p_layer_index) const {
-	ERR_FAIL_INDEX_V(p_layer_index, physics_layers.size(), 0);
-	return physics_layers[p_layer_index].collision_layer;
-}
-
-void TileSet::set_physics_layer_collision_mask(int p_layer_index, uint32_t p_mask) {
-	ERR_FAIL_INDEX(p_layer_index, physics_layers.size());
-	physics_layers.write[p_layer_index].collision_mask = p_mask;
-	emit_changed();
-}
-
-uint32_t TileSet::get_physics_layer_collision_mask(int p_layer_index) const {
-	ERR_FAIL_INDEX_V(p_layer_index, physics_layers.size(), 0);
-	return physics_layers[p_layer_index].collision_mask;
-}
-
-void TileSet::set_physics_layer_collision_priority(int p_layer_index, real_t p_priority) {
-	ERR_FAIL_INDEX(p_layer_index, physics_layers.size());
-	physics_layers.write[p_layer_index].collision_priority = p_priority;
-	emit_changed();
-}
-
-real_t TileSet::get_physics_layer_collision_priority(int p_layer_index) const {
-	ERR_FAIL_INDEX_V(p_layer_index, physics_layers.size(), 0);
-	return physics_layers[p_layer_index].collision_priority;
-}
-
-void TileSet::set_physics_layer_physics_material(int p_layer_index, Ref<PhysicsMaterial> p_physics_material) {
-	ERR_FAIL_INDEX(p_layer_index, physics_layers.size());
-	physics_layers.write[p_layer_index].physics_material = p_physics_material;
-}
-
-Ref<PhysicsMaterial> TileSet::get_physics_layer_physics_material(int p_layer_index) const {
-	ERR_FAIL_INDEX_V(p_layer_index, physics_layers.size(), Ref<PhysicsMaterial>());
-	return physics_layers[p_layer_index].physics_material;
-}
-#endif // PHYSICS_2D_DISABLED
 
 // Terrains
 int TileSet::get_terrain_sets_count() const {
@@ -976,82 +891,6 @@ bool TileSet::is_valid_terrain_peering_bit(int p_terrain_set, TileSet::CellNeigh
 	return is_valid_terrain_peering_bit_for_mode(terrain_mode, p_peering_bit);
 }
 
-#ifndef NAVIGATION_2D_DISABLED
-// Navigation
-int TileSet::get_navigation_layers_count() const {
-	return navigation_layers.size();
-}
-
-void TileSet::add_navigation_layer(int p_index) {
-	if (p_index < 0) {
-		p_index = navigation_layers.size();
-	}
-	ERR_FAIL_INDEX(p_index, navigation_layers.size() + 1);
-	navigation_layers.insert(p_index, NavigationLayer());
-
-	for (KeyValue<int, Ref<TileSetSource>> source : sources) {
-		source.value->add_navigation_layer(p_index);
-	}
-
-	notify_property_list_changed();
-	emit_changed();
-}
-
-void TileSet::move_navigation_layer(int p_from_index, int p_to_pos) {
-	ERR_FAIL_INDEX(p_from_index, navigation_layers.size());
-	ERR_FAIL_INDEX(p_to_pos, navigation_layers.size() + 1);
-	navigation_layers.insert(p_to_pos, navigation_layers[p_from_index]);
-	navigation_layers.remove_at(p_to_pos < p_from_index ? p_from_index + 1 : p_from_index);
-	for (KeyValue<int, Ref<TileSetSource>> source : sources) {
-		source.value->move_navigation_layer(p_from_index, p_to_pos);
-	}
-	notify_property_list_changed();
-	emit_changed();
-}
-
-void TileSet::remove_navigation_layer(int p_index) {
-	ERR_FAIL_INDEX(p_index, navigation_layers.size());
-	navigation_layers.remove_at(p_index);
-	for (KeyValue<int, Ref<TileSetSource>> source : sources) {
-		source.value->remove_navigation_layer(p_index);
-	}
-	notify_property_list_changed();
-	emit_changed();
-}
-
-void TileSet::set_navigation_layer_layers(int p_layer_index, uint32_t p_layers) {
-	ERR_FAIL_INDEX(p_layer_index, navigation_layers.size());
-	navigation_layers.write[p_layer_index].layers = p_layers;
-	emit_changed();
-}
-
-uint32_t TileSet::get_navigation_layer_layers(int p_layer_index) const {
-	ERR_FAIL_INDEX_V(p_layer_index, navigation_layers.size(), 0);
-	return navigation_layers[p_layer_index].layers;
-}
-
-void TileSet::set_navigation_layer_layer_value(int p_layer_index, int p_layer_number, bool p_value) {
-	ERR_FAIL_COND_MSG(p_layer_number < 1, "Navigation layer number must be between 1 and 32 inclusive.");
-	ERR_FAIL_COND_MSG(p_layer_number > 32, "Navigation layer number must be between 1 and 32 inclusive.");
-
-	uint32_t _navigation_layers = get_navigation_layer_layers(p_layer_index);
-
-	if (p_value) {
-		_navigation_layers |= 1 << (p_layer_number - 1);
-	} else {
-		_navigation_layers &= ~(1 << (p_layer_number - 1));
-	}
-
-	set_navigation_layer_layers(p_layer_index, _navigation_layers);
-}
-
-bool TileSet::get_navigation_layer_layer_value(int p_layer_index, int p_layer_number) const {
-	ERR_FAIL_COND_V_MSG(p_layer_number < 1, false, "Navigation layer number must be between 1 and 32 inclusive.");
-	ERR_FAIL_COND_V_MSG(p_layer_number > 32, false, "Navigation layer number must be between 1 and 32 inclusive.");
-
-	return get_navigation_layer_layers(p_layer_index) & (1 << (p_layer_number - 1));
-}
-#endif // NAVIGATION_2D_DISABLED
 
 // Custom data.
 int TileSet::get_custom_data_layers_count() const {
@@ -3205,10 +3044,6 @@ void TileSet::reset_state() {
 	tile_filled_mesh.instantiate();
 	tile_meshes_dirty = true;
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics
-	physics_layers.clear();
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrains
 	terrain_sets.clear();
@@ -3425,48 +3260,9 @@ void TileSet::_compatibility_conversion() {
 						tile_data->add_occluder_polygon(0);
 						tile_data->set_occluder_polygon(0, 0, occluder);
 					}
-#ifndef NAVIGATION_2D_DISABLED
-					if (ctd->navigation.is_valid()) {
-						if (get_navigation_layers_count() < 1) {
-							add_navigation_layer();
-						}
-						Ref<NavigationPolygon> navigation = ctd->navigation->duplicate();
-						Vector<Vector2> vertices = navigation->get_vertices();
-						for (int index = 0; index < vertices.size(); index++) {
-							vertices.write[index] = xform.xform(vertices[index] - ctd->region.get_size() / 2.0);
-						}
-						navigation->set_vertices(vertices);
-						tile_data->set_navigation_polygon(0, navigation);
-					}
-#endif // NAVIGATION_2D_DISABLED
 
 					tile_data->set_z_index(ctd->z_index);
 
-#ifndef PHYSICS_2D_DISABLED
-					// Add the shapes.
-					if (ctd->shapes.size() > 0) {
-						if (get_physics_layers_count() < 1) {
-							add_physics_layer();
-						}
-					}
-					for (int k = 0; k < ctd->shapes.size(); k++) {
-						CompatibilityShapeData csd = ctd->shapes[k];
-						if (csd.autotile_coords == coords) {
-							Ref<ConvexPolygonShape2D> convex_shape = csd.shape; // Only ConvexPolygonShape2D are supported, which is the default type used by the 3.x editor
-							if (convex_shape.is_valid()) {
-								Vector<Vector2> polygon = convex_shape->get_points();
-								for (int point_index = 0; point_index < polygon.size(); point_index++) {
-									polygon.write[point_index] = xform.xform(csd.transform.xform(polygon[point_index]) - ctd->region.get_size() / 2.0);
-								}
-								tile_data->set_collision_polygons_count(0, tile_data->get_collision_polygons_count(0) + 1);
-								int index = tile_data->get_collision_polygons_count(0) - 1;
-								tile_data->set_collision_polygon_one_way(0, index, csd.one_way);
-								tile_data->set_collision_polygon_one_way_margin(0, index, csd.one_way_margin);
-								tile_data->set_collision_polygon_points(0, index, polygon);
-							}
-						}
-					}
-#endif // PHYSICS_2D_DISABLED
 				}
 				// Update the size count.
 				if (!compatibility_size_count.has(ctd->region.get_size())) {
@@ -3537,20 +3333,6 @@ void TileSet::_compatibility_conversion() {
 								tile_data->add_occluder_polygon(0);
 								tile_data->set_occluder_polygon(0, 0, occluder);
 							}
-#ifndef NAVIGATION_2D_DISABLED
-							if (ctd->autotile_navpoly_map.has(coords)) {
-								if (get_navigation_layers_count() < 1) {
-									add_navigation_layer();
-								}
-								Ref<NavigationPolygon> navigation = ctd->autotile_navpoly_map[coords]->duplicate();
-								Vector<Vector2> vertices = navigation->get_vertices();
-								for (int index = 0; index < vertices.size(); index++) {
-									vertices.write[index] = xform.xform(vertices[index] - ctd->region.get_size() / 2.0);
-								}
-								navigation->set_vertices(vertices);
-								tile_data->set_navigation_polygon(0, navigation);
-							}
-#endif // NAVIGATION_2D_DISABLED
 							if (ctd->autotile_priority_map.has(coords)) {
 								tile_data->set_probability(ctd->autotile_priority_map[coords]);
 							}
@@ -3558,31 +3340,6 @@ void TileSet::_compatibility_conversion() {
 								tile_data->set_z_index(ctd->autotile_z_index_map[coords]);
 							}
 
-#ifndef PHYSICS_2D_DISABLED
-							// Add the shapes.
-							if (ctd->shapes.size() > 0) {
-								if (get_physics_layers_count() < 1) {
-									add_physics_layer();
-								}
-							}
-							for (int k = 0; k < ctd->shapes.size(); k++) {
-								CompatibilityShapeData csd = ctd->shapes[k];
-								if (csd.autotile_coords == coords) {
-									Ref<ConvexPolygonShape2D> convex_shape = csd.shape; // Only ConvexPolygonShape2D are supported, which is the default type used by the 3.x editor
-									if (convex_shape.is_valid()) {
-										Vector<Vector2> polygon = convex_shape->get_points();
-										for (int point_index = 0; point_index < polygon.size(); point_index++) {
-											polygon.write[point_index] = xform.xform(csd.transform.xform(polygon[point_index]) - ctd->autotile_tile_size / 2.0);
-										}
-										tile_data->set_collision_polygons_count(0, tile_data->get_collision_polygons_count(0) + 1);
-										int index = tile_data->get_collision_polygons_count(0) - 1;
-										tile_data->set_collision_polygon_one_way(0, index, csd.one_way);
-										tile_data->set_collision_polygon_one_way_margin(0, index, csd.one_way_margin);
-										tile_data->set_collision_polygon_points(0, index, polygon);
-									}
-								}
-							}
-#endif // PHYSICS_2D_DISABLED
 
 							// -- TODO: handle --
 							// Those are offset for the whole atlas, they are likely useless for the atlases, but might make sense for single tiles.
@@ -3605,19 +3362,6 @@ void TileSet::_compatibility_conversion() {
 			} break;
 		}
 
-#ifndef PHYSICS_2D_DISABLED
-		// Offset all shapes
-		for (int k = 0; k < ctd->shapes.size(); k++) {
-			Ref<ConvexPolygonShape2D> convex = ctd->shapes[k].shape;
-			if (convex.is_valid()) {
-				Vector<Vector2> points = convex->get_points();
-				for (int i_point = 0; i_point < points.size(); i_point++) {
-					points.write[i_point] = points[i_point] - get_tile_size() / 2;
-				}
-				convex->set_points(points);
-			}
-		}
-#endif // PHYSICS_2D_DISABLED
 	}
 
 	// Update the TileSet tile_size according to the most common size found.
@@ -3749,9 +3493,6 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 					if (p[0].get_type() == Variant::VECTOR2) {
 						last_coord = p[0];
 					} else if (p[0].get_type() == Variant::OBJECT) {
-#ifndef NAVIGATION_2D_DISABLED
-						ctd->autotile_navpoly_map.insert(last_coord, p[0]);
-#endif // NAVIGATION_2D_DISABLED
 					}
 					p.pop_front();
 				}
@@ -3801,9 +3542,6 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 					} else if (key == "one_way_margin") {
 						csd.one_way_margin = kv.value;
 					} else if (key == "shape") {
-#ifndef PHYSICS_2D_DISABLED
-						csd.shape = kv.value;
-#endif // PHYSICS_2D_DISABLED
 					} else if (key == "shape_transform") {
 						csd.transform = kv.value;
 					}
@@ -3813,9 +3551,6 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 		} else if (what == "occluder") {
 			ctd->occluder = p_value;
 		} else if (what == "navigation") {
-#ifndef NAVIGATION_2D_DISABLED
-			ctd->navigation = p_value;
-#endif // NAVIGATION_2D_DISABLED
 
 			/*
 		// IGNORED FOR NOW, they seem duplicated data compared to the shapes array
@@ -3863,41 +3598,6 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 				set_occlusion_layer_sdf_collision(index, p_value);
 				return true;
 			}
-#ifndef PHYSICS_2D_DISABLED
-		} else if (components.size() == 2 && components[0].begins_with("physics_layer_") && components[0].trim_prefix("physics_layer_").is_valid_int()) {
-			// Physics layers.
-			int index = components[0].trim_prefix("physics_layer_").to_int();
-			ERR_FAIL_COND_V(index < 0, false);
-			if (components[1] == "collision_layer") {
-				ERR_FAIL_COND_V(p_value.get_type() != Variant::INT, false);
-				while (index >= physics_layers.size()) {
-					add_physics_layer();
-				}
-				set_physics_layer_collision_layer(index, p_value);
-				return true;
-			} else if (components[1] == "collision_mask") {
-				ERR_FAIL_COND_V(p_value.get_type() != Variant::INT, false);
-				while (index >= physics_layers.size()) {
-					add_physics_layer();
-				}
-				set_physics_layer_collision_mask(index, p_value);
-				return true;
-			} else if (components[1] == "collision_priority") {
-				ERR_FAIL_COND_V(p_value.get_type() != Variant::FLOAT, false);
-				while (index >= physics_layers.size()) {
-					add_physics_layer();
-				}
-				set_physics_layer_collision_priority(index, p_value);
-				return true;
-			} else if (components[1] == "physics_material") {
-				Ref<PhysicsMaterial> physics_material = p_value;
-				while (index >= physics_layers.size()) {
-					add_physics_layer();
-				}
-				set_physics_layer_physics_material(index, physics_material);
-				return true;
-			}
-#endif // PHYSICS_2D_DISABLED
 		} else if (components.size() >= 2 && components[0].begins_with("terrain_set_") && components[0].trim_prefix("terrain_set_").is_valid_int()) {
 			// Terrains.
 			int terrain_set_index = components[0].trim_prefix("terrain_set_").to_int();
@@ -3934,19 +3634,6 @@ bool TileSet::_set(const StringName &p_name, const Variant &p_value) {
 				}
 			}
 		} else if (components.size() == 2 && components[0].begins_with("navigation_layer_") && components[0].trim_prefix("navigation_layer_").is_valid_int()) {
-#ifndef NAVIGATION_2D_DISABLED
-			// Navigation layers.
-			int index = components[0].trim_prefix("navigation_layer_").to_int();
-			ERR_FAIL_COND_V(index < 0, false);
-			if (components[1] == "layers") {
-				ERR_FAIL_COND_V(p_value.get_type() != Variant::INT, false);
-				while (index >= navigation_layers.size()) {
-					add_navigation_layer();
-				}
-				set_navigation_layer_layers(index, p_value);
-				return true;
-			}
-#endif // NAVIGATION_2D_DISABLED
 		} else if (components.size() == 2 && components[0].begins_with("custom_data_layer_") && components[0].trim_prefix("custom_data_layer_").is_valid_int()) {
 			// Custom data layers.
 			int index = components[0].trim_prefix("custom_data_layer_").to_int();
@@ -4031,27 +3718,6 @@ bool TileSet::_get(const StringName &p_name, Variant &r_ret) const {
 			r_ret = get_occlusion_layer_sdf_collision(index);
 			return true;
 		}
-#ifndef PHYSICS_2D_DISABLED
-	} else if (components.size() == 2 && components[0].begins_with("physics_layer_") && components[0].trim_prefix("physics_layer_").is_valid_int()) {
-		// Physics layers.
-		int index = components[0].trim_prefix("physics_layer_").to_int();
-		if (index < 0 || index >= physics_layers.size()) {
-			return false;
-		}
-		if (components[1] == "collision_layer") {
-			r_ret = get_physics_layer_collision_layer(index);
-			return true;
-		} else if (components[1] == "collision_mask") {
-			r_ret = get_physics_layer_collision_mask(index);
-			return true;
-		} else if (components[1] == "collision_priority") {
-			r_ret = get_physics_layer_collision_priority(index);
-			return true;
-		} else if (components[1] == "physics_material") {
-			r_ret = get_physics_layer_physics_material(index);
-			return true;
-		}
-#endif // PHYSICS_2D_DISABLED
 	} else if (components.size() >= 2 && components[0].begins_with("terrain_set_") && components[0].trim_prefix("terrain_set_").is_valid_int()) {
 		// Terrains.
 		int terrain_set_index = components[0].trim_prefix("terrain_set_").to_int();
@@ -4080,12 +3746,6 @@ bool TileSet::_get(const StringName &p_name, Variant &r_ret) const {
 		if (index < 0 || index >= navigation_layers.size()) {
 			return false;
 		}
-#ifndef NAVIGATION_2D_DISABLED
-		if (components[1] == "layers") {
-			r_ret = get_navigation_layer_layers(index);
-			return true;
-		}
-#endif // NAVIGATION_2D_DISABLED
 	} else if (components.size() == 2 && components[0].begins_with("custom_data_layer_") && components[0].trim_prefix("custom_data_layer_").is_valid_int()) {
 		// Custom data layers.
 		int index = components[0].trim_prefix("custom_data_layer_").to_int();
@@ -4163,34 +3823,6 @@ void TileSet::_get_property_list(List<PropertyInfo> *p_list) const {
 		p_list->push_back(property_info);
 	}
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics.
-	p_list->push_back(PropertyInfo(Variant::NIL, GNAME("Physics", ""), PROPERTY_HINT_NONE, "", PROPERTY_USAGE_GROUP));
-	for (int i = 0; i < physics_layers.size(); i++) {
-		p_list->push_back(PropertyInfo(Variant::INT, vformat("physics_layer_%d/collision_layer", i), PROPERTY_HINT_LAYERS_2D_PHYSICS));
-
-		// physics_layer_%d/collision_mask
-		property_info = PropertyInfo(Variant::INT, vformat("physics_layer_%d/collision_mask", i), PROPERTY_HINT_LAYERS_2D_PHYSICS);
-		if (physics_layers[i].collision_mask == 1) {
-			property_info.usage ^= PROPERTY_USAGE_STORAGE;
-		}
-		p_list->push_back(property_info);
-
-		// physics_layer_%d/collision_priority
-		property_info = PropertyInfo(Variant::FLOAT, vformat("physics_layer_%d/collision_priority", i));
-		if (physics_layers[i].collision_priority == 1.0) {
-			property_info.usage ^= PROPERTY_USAGE_STORAGE;
-		}
-		p_list->push_back(property_info);
-
-		// physics_layer_%d/physics_material
-		property_info = PropertyInfo(Variant::OBJECT, vformat("physics_layer_%d/physics_material", i), PROPERTY_HINT_RESOURCE_TYPE, PhysicsMaterial::get_class_static());
-		if (physics_layers[i].physics_material.is_null()) {
-			property_info.usage ^= PROPERTY_USAGE_STORAGE;
-		}
-		p_list->push_back(property_info);
-	}
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrains.
 	p_list->push_back(PropertyInfo(Variant::NIL, GNAME("Terrains", ""), PROPERTY_HINT_NONE, "", PROPERTY_USAGE_GROUP));
@@ -4293,21 +3925,6 @@ void TileSet::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_occlusion_layer_sdf_collision", "layer_index", "sdf_collision"), &TileSet::set_occlusion_layer_sdf_collision);
 	ClassDB::bind_method(D_METHOD("get_occlusion_layer_sdf_collision", "layer_index"), &TileSet::get_occlusion_layer_sdf_collision);
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics
-	ClassDB::bind_method(D_METHOD("get_physics_layers_count"), &TileSet::get_physics_layers_count);
-	ClassDB::bind_method(D_METHOD("add_physics_layer", "to_position"), &TileSet::add_physics_layer, DEFVAL(-1));
-	ClassDB::bind_method(D_METHOD("move_physics_layer", "layer_index", "to_position"), &TileSet::move_physics_layer);
-	ClassDB::bind_method(D_METHOD("remove_physics_layer", "layer_index"), &TileSet::remove_physics_layer);
-	ClassDB::bind_method(D_METHOD("set_physics_layer_collision_layer", "layer_index", "layer"), &TileSet::set_physics_layer_collision_layer);
-	ClassDB::bind_method(D_METHOD("get_physics_layer_collision_layer", "layer_index"), &TileSet::get_physics_layer_collision_layer);
-	ClassDB::bind_method(D_METHOD("set_physics_layer_collision_mask", "layer_index", "mask"), &TileSet::set_physics_layer_collision_mask);
-	ClassDB::bind_method(D_METHOD("get_physics_layer_collision_mask", "layer_index"), &TileSet::get_physics_layer_collision_mask);
-	ClassDB::bind_method(D_METHOD("set_physics_layer_collision_priority", "layer_index", "priority"), &TileSet::set_physics_layer_collision_priority);
-	ClassDB::bind_method(D_METHOD("get_physics_layer_collision_priority", "layer_index"), &TileSet::get_physics_layer_collision_priority);
-	ClassDB::bind_method(D_METHOD("set_physics_layer_physics_material", "layer_index", "physics_material"), &TileSet::set_physics_layer_physics_material);
-	ClassDB::bind_method(D_METHOD("get_physics_layer_physics_material", "layer_index"), &TileSet::get_physics_layer_physics_material);
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrains
 	ClassDB::bind_method(D_METHOD("get_terrain_sets_count"), &TileSet::get_terrain_sets_count);
@@ -4327,17 +3944,6 @@ void TileSet::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_terrain_color", "terrain_set", "terrain_index", "color"), &TileSet::set_terrain_color);
 	ClassDB::bind_method(D_METHOD("get_terrain_color", "terrain_set", "terrain_index"), &TileSet::get_terrain_color);
 
-#ifndef NAVIGATION_2D_DISABLED
-	// Navigation
-	ClassDB::bind_method(D_METHOD("get_navigation_layers_count"), &TileSet::get_navigation_layers_count);
-	ClassDB::bind_method(D_METHOD("add_navigation_layer", "to_position"), &TileSet::add_navigation_layer, DEFVAL(-1));
-	ClassDB::bind_method(D_METHOD("move_navigation_layer", "layer_index", "to_position"), &TileSet::move_navigation_layer);
-	ClassDB::bind_method(D_METHOD("remove_navigation_layer", "layer_index"), &TileSet::remove_navigation_layer);
-	ClassDB::bind_method(D_METHOD("set_navigation_layer_layers", "layer_index", "layers"), &TileSet::set_navigation_layer_layers);
-	ClassDB::bind_method(D_METHOD("get_navigation_layer_layers", "layer_index"), &TileSet::get_navigation_layer_layers);
-	ClassDB::bind_method(D_METHOD("set_navigation_layer_layer_value", "layer_index", "layer_number", "value"), &TileSet::set_navigation_layer_layer_value);
-	ClassDB::bind_method(D_METHOD("get_navigation_layer_layer_value", "layer_index", "layer_number"), &TileSet::get_navigation_layer_layer_value);
-#endif // NAVIGATION_2D_DISABLED
 
 	// Custom data
 	ClassDB::bind_method(D_METHOD("get_custom_data_layers_count"), &TileSet::get_custom_data_layers_count);
@@ -4385,9 +3991,6 @@ void TileSet::_bind_methods() {
 	ADD_GROUP("", "");
 	ADD_ARRAY("physics_layers", "physics_layer_");
 	ADD_ARRAY("terrain_sets", "terrain_set_");
-#ifndef NAVIGATION_2D_DISABLED
-	ADD_ARRAY("navigation_layers", "navigation_layer_");
-#endif // NAVIGATION_2D_DISABLED
 	ADD_ARRAY("custom_data_layers", "custom_data_layer_");
 
 	// -- Enum binding --
@@ -4521,31 +4124,6 @@ void TileSetAtlasSource::remove_occlusion_layer(int p_index) {
 	}
 }
 
-#ifndef PHYSICS_2D_DISABLED
-void TileSetAtlasSource::add_physics_layer(int p_to_pos) {
-	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
-		for (KeyValue<int, TileData *> E_alternative : E_tile.value.alternatives) {
-			E_alternative.value->add_physics_layer(p_to_pos);
-		}
-	}
-}
-
-void TileSetAtlasSource::move_physics_layer(int p_from_index, int p_to_pos) {
-	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
-		for (KeyValue<int, TileData *> E_alternative : E_tile.value.alternatives) {
-			E_alternative.value->move_physics_layer(p_from_index, p_to_pos);
-		}
-	}
-}
-
-void TileSetAtlasSource::remove_physics_layer(int p_index) {
-	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
-		for (KeyValue<int, TileData *> E_alternative : E_tile.value.alternatives) {
-			E_alternative.value->remove_physics_layer(p_index);
-		}
-	}
-}
-#endif // PHYSICS_2D_DISABLED
 
 void TileSetAtlasSource::add_terrain_set(int p_to_pos) {
 	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
@@ -4595,31 +4173,6 @@ void TileSetAtlasSource::remove_terrain(int p_terrain_set, int p_index) {
 	}
 }
 
-#ifndef NAVIGATION_2D_DISABLED
-void TileSetAtlasSource::add_navigation_layer(int p_to_pos) {
-	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
-		for (KeyValue<int, TileData *> E_alternative : E_tile.value.alternatives) {
-			E_alternative.value->add_navigation_layer(p_to_pos);
-		}
-	}
-}
-
-void TileSetAtlasSource::move_navigation_layer(int p_from_index, int p_to_pos) {
-	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
-		for (KeyValue<int, TileData *> E_alternative : E_tile.value.alternatives) {
-			E_alternative.value->move_navigation_layer(p_from_index, p_to_pos);
-		}
-	}
-}
-
-void TileSetAtlasSource::remove_navigation_layer(int p_index) {
-	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
-		for (KeyValue<int, TileData *> E_alternative : E_tile.value.alternatives) {
-			E_alternative.value->remove_navigation_layer(p_index);
-		}
-	}
-}
-#endif // NAVIGATION_2D_DISABLED
 
 void TileSetAtlasSource::add_custom_data_layer(int p_to_pos) {
 	for (KeyValue<Vector2i, TileAlternativesData> E_tile : tiles) {
@@ -5966,17 +5519,11 @@ void TileData::notify_tile_data_properties_should_change() {
 	}
 
 	occluders.resize(tile_set->get_occlusion_layers_count());
-#ifndef PHYSICS_2D_DISABLED
-	physics.resize(tile_set->get_physics_layers_count());
-#endif // PHYSICS_2D_DISABLED
 	for (int bit_index = 0; bit_index < 16; bit_index++) {
 		if (terrain_set < 0 || terrain_peering_bits[bit_index] >= tile_set->get_terrains_count(terrain_set)) {
 			terrain_peering_bits[bit_index] = -1;
 		}
 	}
-#ifndef NAVIGATION_2D_DISABLED
-	navigation.resize(tile_set->get_navigation_layers_count());
-#endif // NAVIGATION_2D_DISABLED
 
 	// Convert custom data to the new type.
 	custom_data.resize(tile_set->get_custom_data_layers_count());
@@ -6018,27 +5565,6 @@ void TileData::remove_occlusion_layer(int p_index) {
 	occluders.remove_at(p_index);
 }
 
-#ifndef PHYSICS_2D_DISABLED
-void TileData::add_physics_layer(int p_to_pos) {
-	if (p_to_pos < 0) {
-		p_to_pos = physics.size();
-	}
-	ERR_FAIL_INDEX(p_to_pos, physics.size() + 1);
-	physics.insert(p_to_pos, PhysicsLayerTileData());
-}
-
-void TileData::move_physics_layer(int p_from_index, int p_to_pos) {
-	ERR_FAIL_INDEX(p_from_index, physics.size());
-	ERR_FAIL_INDEX(p_to_pos, physics.size() + 1);
-	physics.insert(p_to_pos, physics[p_from_index]);
-	physics.remove_at(p_to_pos < p_from_index ? p_from_index + 1 : p_from_index);
-}
-
-void TileData::remove_physics_layer(int p_index) {
-	ERR_FAIL_INDEX(p_index, physics.size());
-	physics.remove_at(p_index);
-}
-#endif // PHYSICS_2D_DISABLED
 
 void TileData::add_terrain_set(int p_to_pos) {
 	if (p_to_pos >= 0 && p_to_pos <= terrain_set) {
@@ -6115,27 +5641,6 @@ void TileData::remove_terrain(int p_terrain_set, int p_index) {
 	}
 }
 
-#ifndef NAVIGATION_2D_DISABLED
-void TileData::add_navigation_layer(int p_to_pos) {
-	if (p_to_pos < 0) {
-		p_to_pos = navigation.size();
-	}
-	ERR_FAIL_INDEX(p_to_pos, navigation.size() + 1);
-	navigation.insert(p_to_pos, NavigationLayerTileData());
-}
-
-void TileData::move_navigation_layer(int p_from_index, int p_to_pos) {
-	ERR_FAIL_INDEX(p_from_index, navigation.size());
-	ERR_FAIL_INDEX(p_to_pos, navigation.size() + 1);
-	navigation.insert(p_to_pos, navigation[p_from_index]);
-	navigation.remove_at(p_to_pos < p_from_index ? p_from_index + 1 : p_from_index);
-}
-
-void TileData::remove_navigation_layer(int p_index) {
-	ERR_FAIL_INDEX(p_index, navigation.size());
-	navigation.remove_at(p_index);
-}
-#endif // NAVIGATION_2D_DISABLED
 
 void TileData::add_custom_data_layer(int p_to_pos) {
 	if (p_to_pos < 0) {
@@ -6181,17 +5686,9 @@ TileData *TileData::duplicate() {
 	output->z_index = z_index;
 	output->y_sort_origin = y_sort_origin;
 	output->occluders = occluders;
-#ifndef PHYSICS_2D_DISABLED
-	// Physics
-	output->physics = physics;
-#endif // PHYSICS_2D_DISABLED
 	// Terrain
 	output->terrain_set = -1;
 	memcpy(output->terrain_peering_bits, terrain_peering_bits, 16 * sizeof(int));
-#ifndef NAVIGATION_2D_DISABLED
-	// Navigation
-	output->navigation = navigation;
-#endif // NAVIGATION_2D_DISABLED
 	// Misc
 	output->probability = probability;
 	// Custom data
@@ -6356,156 +5853,6 @@ Ref<OccluderPolygon2D> TileData::get_occluder_polygon(int p_layer_id, int p_poly
 	}
 }
 
-#ifndef PHYSICS_2D_DISABLED
-// Physics
-void TileData::set_constant_linear_velocity(int p_layer_id, const Vector2 &p_velocity) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	physics.write[p_layer_id].linear_velocity = p_velocity;
-	emit_signal(CoreStringName(changed));
-}
-
-Vector2 TileData::get_constant_linear_velocity(int p_layer_id) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), Vector2());
-	return physics[p_layer_id].linear_velocity;
-}
-
-void TileData::set_constant_angular_velocity(int p_layer_id, real_t p_velocity) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	physics.write[p_layer_id].angular_velocity = p_velocity;
-	emit_signal(CoreStringName(changed));
-}
-
-real_t TileData::get_constant_angular_velocity(int p_layer_id) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), 0.0);
-	return physics[p_layer_id].angular_velocity;
-}
-
-void TileData::set_collision_polygons_count(int p_layer_id, int p_polygons_count) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	ERR_FAIL_COND(p_polygons_count < 0);
-	if (p_polygons_count == physics.write[p_layer_id].polygons.size()) {
-		return;
-	}
-	physics.write[p_layer_id].polygons.resize(p_polygons_count);
-	notify_property_list_changed();
-	emit_signal(CoreStringName(changed));
-}
-
-int TileData::get_collision_polygons_count(int p_layer_id) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), 0);
-	return physics[p_layer_id].polygons.size();
-}
-
-void TileData::add_collision_polygon(int p_layer_id) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	physics.write[p_layer_id].polygons.push_back(PhysicsLayerTileData::PolygonShapeTileData());
-	emit_signal(CoreStringName(changed));
-}
-
-void TileData::remove_collision_polygon(int p_layer_id, int p_polygon_index) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	ERR_FAIL_INDEX(p_polygon_index, physics[p_layer_id].polygons.size());
-	physics.write[p_layer_id].polygons.remove_at(p_polygon_index);
-	emit_signal(CoreStringName(changed));
-}
-
-void TileData::set_collision_polygon_points(int p_layer_id, int p_polygon_index, Vector<Vector2> p_polygon) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	ERR_FAIL_INDEX(p_polygon_index, physics[p_layer_id].polygons.size());
-	ERR_FAIL_COND_MSG(p_polygon.size() != 0 && p_polygon.size() < 3, "Invalid polygon. Needs either 0 or at least 3 points.");
-
-	TileData::PhysicsLayerTileData::PolygonShapeTileData &polygon_shape_tile_data = physics.write[p_layer_id].polygons.write[p_polygon_index];
-
-	if (p_polygon.is_empty()) {
-		polygon_shape_tile_data.shapes.clear();
-	} else {
-		// Decompose into convex shapes.
-		Vector<Vector<Vector2>> decomp = Geometry2D::decompose_polygon_in_convex(p_polygon);
-		ERR_FAIL_COND_MSG(decomp.is_empty(), "Could not decompose the polygon into convex shapes.");
-
-		polygon_shape_tile_data.shapes.resize(decomp.size());
-		for (int i = 0; i < decomp.size(); i++) {
-			Ref<ConvexPolygonShape2D> shape;
-			shape.instantiate();
-			shape->set_points(decomp[i]);
-			polygon_shape_tile_data.shapes[i] = shape;
-		}
-	}
-	polygon_shape_tile_data.transformed_shapes.clear();
-	polygon_shape_tile_data.polygon = p_polygon;
-	emit_signal(CoreStringName(changed));
-}
-
-Vector<Vector2> TileData::get_collision_polygon_points(int p_layer_id, int p_polygon_index) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), Vector<Vector2>());
-	ERR_FAIL_INDEX_V(p_polygon_index, physics[p_layer_id].polygons.size(), Vector<Vector2>());
-	return Vector<Vector2>(physics[p_layer_id].polygons[p_polygon_index].polygon);
-}
-
-void TileData::set_collision_polygon_one_way(int p_layer_id, int p_polygon_index, bool p_one_way) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	ERR_FAIL_INDEX(p_polygon_index, physics[p_layer_id].polygons.size());
-	physics.write[p_layer_id].polygons.write[p_polygon_index].one_way = p_one_way;
-	emit_signal(CoreStringName(changed));
-}
-
-bool TileData::is_collision_polygon_one_way(int p_layer_id, int p_polygon_index) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), false);
-	ERR_FAIL_INDEX_V(p_polygon_index, physics[p_layer_id].polygons.size(), false);
-	return physics[p_layer_id].polygons[p_polygon_index].one_way;
-}
-
-void TileData::set_collision_polygon_one_way_margin(int p_layer_id, int p_polygon_index, float p_one_way_margin) {
-	ERR_FAIL_INDEX(p_layer_id, physics.size());
-	ERR_FAIL_INDEX(p_polygon_index, physics[p_layer_id].polygons.size());
-	physics.write[p_layer_id].polygons.write[p_polygon_index].one_way_margin = p_one_way_margin;
-	emit_signal(CoreStringName(changed));
-}
-
-float TileData::get_collision_polygon_one_way_margin(int p_layer_id, int p_polygon_index) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), 0.0);
-	ERR_FAIL_INDEX_V(p_polygon_index, physics[p_layer_id].polygons.size(), 0.0);
-	return physics[p_layer_id].polygons[p_polygon_index].one_way_margin;
-}
-
-int TileData::get_collision_polygon_shapes_count(int p_layer_id, int p_polygon_index) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), 0);
-	ERR_FAIL_INDEX_V(p_polygon_index, physics[p_layer_id].polygons.size(), 0);
-	return physics[p_layer_id].polygons[p_polygon_index].shapes.size();
-}
-
-Ref<ConvexPolygonShape2D> TileData::get_collision_polygon_shape(int p_layer_id, int p_polygon_index, int shape_index, bool p_flip_h, bool p_flip_v, bool p_transpose) const {
-	ERR_FAIL_INDEX_V(p_layer_id, physics.size(), Ref<ConvexPolygonShape2D>());
-	ERR_FAIL_INDEX_V(p_polygon_index, physics[p_layer_id].polygons.size(), Ref<ConvexPolygonShape2D>());
-	ERR_FAIL_INDEX_V(shape_index, (int)physics[p_layer_id].polygons[p_polygon_index].shapes.size(), Ref<ConvexPolygonShape2D>());
-
-	const PhysicsLayerTileData &layer_tile_data = physics[p_layer_id];
-	const PhysicsLayerTileData::PolygonShapeTileData &shapes_data = layer_tile_data.polygons[p_polygon_index];
-
-	int key = int(p_flip_h) | int(p_flip_v) << 1 | int(p_transpose) << 2;
-	if (key == 0) {
-		return shapes_data.shapes[shape_index];
-	}
-	if (shapes_data.shapes[shape_index].is_null()) {
-		return Ref<ConvexPolygonShape2D>();
-	}
-
-	HashMap<int, LocalVector<Ref<ConvexPolygonShape2D>>>::Iterator I = shapes_data.transformed_shapes.find(key);
-	if (!I) {
-		int size = shapes_data.shapes.size();
-		shapes_data.transformed_shapes[key].resize(size);
-		for (int i = 0; i < size; i++) {
-			Ref<ConvexPolygonShape2D> transformed_polygon;
-			transformed_polygon.instantiate();
-			transformed_polygon->set_points(get_transformed_vertices(shapes_data.shapes[i]->get_points(), p_flip_h, p_flip_v, p_transpose));
-			shapes_data.transformed_shapes[key][i] = transformed_polygon;
-		}
-		return shapes_data.transformed_shapes[key][shape_index];
-	} else {
-		return I->value[shape_index];
-	}
-}
-#endif // PHYSICS_2D_DISABLED
 
 // Terrain
 void TileData::set_terrain_set(int p_terrain_set) {
@@ -6579,67 +5926,6 @@ TileSet::TerrainsPattern TileData::get_terrains_pattern() const {
 	return output;
 }
 
-#ifndef NAVIGATION_2D_DISABLED
-// Navigation
-void TileData::set_navigation_polygon(int p_layer_id, Ref<NavigationPolygon> p_navigation_polygon) {
-	ERR_FAIL_INDEX(p_layer_id, navigation.size());
-	navigation.write[p_layer_id].navigation_polygon = p_navigation_polygon;
-	navigation.write[p_layer_id].transformed_navigation_polygon.clear();
-	emit_signal(CoreStringName(changed));
-}
-
-Ref<NavigationPolygon> TileData::get_navigation_polygon(int p_layer_id, bool p_flip_h, bool p_flip_v, bool p_transpose) const {
-	ERR_FAIL_INDEX_V(p_layer_id, navigation.size(), Ref<NavigationPolygon>());
-
-	const NavigationLayerTileData &layer_tile_data = navigation[p_layer_id];
-
-	int key = int(p_flip_h) | int(p_flip_v) << 1 | int(p_transpose) << 2;
-	if (key == 0) {
-		return layer_tile_data.navigation_polygon;
-	}
-
-	if (layer_tile_data.navigation_polygon.is_null()) {
-		return Ref<NavigationPolygon>();
-	}
-
-	HashMap<int, Ref<NavigationPolygon>>::Iterator I = layer_tile_data.transformed_navigation_polygon.find(key);
-	if (!I) {
-		Ref<NavigationPolygon> transformed_polygon;
-		transformed_polygon.instantiate();
-
-		// Winding order:
-		// - Preserve for outlines.
-		// - If there are no polygons provided, preserve for vertices.
-		// - If there are polygons provided, preserve for polygons, don't preserve for vertices (so the vertex order is unchanged and polygons don't need reindexing).
-
-		Vector<Vector<int>> new_polygons = layer_tile_data.navigation_polygon->get_polygons();
-		if ((p_flip_h != p_flip_v) != p_transpose) {
-			for (Vector<int> &polygon : new_polygons) {
-				polygon.reverse();
-			}
-		}
-
-		PackedVector2Array new_points = get_transformed_vertices(layer_tile_data.navigation_polygon->get_vertices(), p_flip_h, p_flip_v, p_transpose, new_polygons.is_empty());
-
-		const Vector<Vector<Vector2>> outlines = layer_tile_data.navigation_polygon->get_outlines();
-		int outline_count = outlines.size();
-
-		Vector<Vector<Vector2>> new_outlines;
-		new_outlines.resize(outline_count);
-
-		for (int i = 0; i < outline_count; i++) {
-			new_outlines.write[i] = get_transformed_vertices(outlines[i], p_flip_h, p_flip_v, p_transpose, true);
-		}
-
-		transformed_polygon->set_data(new_points, new_polygons, new_outlines);
-
-		layer_tile_data.transformed_navigation_polygon[key] = transformed_polygon;
-		return transformed_polygon;
-	} else {
-		return I->value;
-	}
-}
-#endif // NAVIGATION_2D_DISABLED
 
 // Misc
 void TileData::set_probability(float p_probability) {
@@ -6770,84 +6056,6 @@ bool TileData::_set(const StringName &p_name, const Variant &p_value) {
 			}
 		}
 	}
-#ifndef PHYSICS_2D_DISABLED
-	else if (components.size() >= 2 && components[0].begins_with("physics_layer_") && components[0].trim_prefix("physics_layer_").is_valid_int()) {
-		// Physics layers.
-		int layer_index = components[0].trim_prefix("physics_layer_").to_int();
-		ERR_FAIL_COND_V(layer_index < 0, false);
-		if (components.size() == 2) {
-			if (layer_index >= physics.size()) {
-				if (tile_set) {
-					return false;
-				} else {
-					physics.resize(layer_index + 1);
-				}
-			}
-			if (components[1] == "linear_velocity") {
-				set_constant_linear_velocity(layer_index, p_value);
-				return true;
-			} else if (components[1] == "angular_velocity") {
-				set_constant_angular_velocity(layer_index, p_value);
-				return true;
-			} else if (components[1] == "polygons_count") {
-				if (p_value.get_type() != Variant::INT) {
-					return false;
-				}
-				set_collision_polygons_count(layer_index, p_value);
-				return true;
-			}
-		} else if (components.size() == 3 && components[1].begins_with("polygon_") && components[1].trim_prefix("polygon_").is_valid_int()) {
-			// Polygons.
-			int polygon_index = components[1].trim_prefix("polygon_").to_int();
-			ERR_FAIL_COND_V(polygon_index < 0, false);
-
-			if (components[2] == "points" || components[2] == "one_way" || components[2] == "one_way_margin") {
-				if (layer_index >= physics.size()) {
-					if (tile_set) {
-						return false;
-					} else {
-						physics.resize(layer_index + 1);
-					}
-				}
-
-				if (polygon_index >= physics[layer_index].polygons.size()) {
-					physics.write[layer_index].polygons.resize(polygon_index + 1);
-				}
-			}
-			if (components[2] == "points") {
-				Vector<Vector2> polygon = p_value;
-				set_collision_polygon_points(layer_index, polygon_index, polygon);
-				return true;
-			} else if (components[2] == "one_way") {
-				set_collision_polygon_one_way(layer_index, polygon_index, p_value);
-				return true;
-			} else if (components[2] == "one_way_margin") {
-				set_collision_polygon_one_way_margin(layer_index, polygon_index, p_value);
-				return true;
-			}
-		}
-	}
-#endif // PHYSICS_2D_DISABLED
-#ifndef NAVIGATION_2D_DISABLED
-	else if (components.size() == 2 && components[0].begins_with("navigation_layer_") && components[0].trim_prefix("navigation_layer_").is_valid_int()) {
-		// Navigation layers.
-		int layer_index = components[0].trim_prefix("navigation_layer_").to_int();
-		ERR_FAIL_COND_V(layer_index < 0, false);
-		if (components[1] == "polygon") {
-			Ref<NavigationPolygon> polygon = p_value;
-
-			if (layer_index >= navigation.size()) {
-				if (tile_set) {
-					return false;
-				} else {
-					navigation.resize(layer_index + 1);
-				}
-			}
-			set_navigation_polygon(layer_index, polygon);
-			return true;
-		}
-	}
-#endif // NAVIGATION_2D_DISABLED
 	else if (components.size() == 2 && components[0] == "terrains_peering_bit") {
 		// Terrains.
 		for (int i = 0; i < TileSet::CELL_NEIGHBOR_MAX; i++) {
@@ -6921,45 +6129,6 @@ bool TileData::_get(const StringName &p_name, Variant &r_ret) const {
 				}
 			}
 		}
-#ifndef PHYSICS_2D_DISABLED
-		else if (components.size() >= 2 && components[0].begins_with("physics_layer_") && components[0].trim_prefix("physics_layer_").is_valid_int()) {
-			// Physics layers.
-			int layer_index = components[0].trim_prefix("physics_layer_").to_int();
-			ERR_FAIL_COND_V(layer_index < 0, false);
-			if (layer_index >= physics.size()) {
-				return false;
-			}
-
-			if (components.size() == 2) {
-				if (components[1] == "linear_velocity") {
-					r_ret = get_constant_linear_velocity(layer_index);
-					return true;
-				} else if (components[1] == "angular_velocity") {
-					r_ret = get_constant_angular_velocity(layer_index);
-					return true;
-				} else if (components[1] == "polygons_count") {
-					r_ret = get_collision_polygons_count(layer_index);
-					return true;
-				}
-			} else if (components.size() == 3 && components[1].begins_with("polygon_") && components[1].trim_prefix("polygon_").is_valid_int()) {
-				int polygon_index = components[1].trim_prefix("polygon_").to_int();
-				ERR_FAIL_COND_V(polygon_index < 0, false);
-				if (polygon_index >= physics[layer_index].polygons.size()) {
-					return false;
-				}
-				if (components[2] == "points") {
-					r_ret = get_collision_polygon_points(layer_index, polygon_index);
-					return true;
-				} else if (components[2] == "one_way") {
-					r_ret = is_collision_polygon_one_way(layer_index, polygon_index);
-					return true;
-				} else if (components[2] == "one_way_margin") {
-					r_ret = get_collision_polygon_one_way_margin(layer_index, polygon_index);
-					return true;
-				}
-			}
-		}
-#endif // PHYSICS_2D_DISABLED
 		else if (components.size() == 2 && components[0] == "terrains_peering_bit") {
 			// Terrains.
 			for (int i = 0; i < TileSet::CELL_NEIGHBOR_MAX; i++) {
@@ -6970,20 +6139,6 @@ bool TileData::_get(const StringName &p_name, Variant &r_ret) const {
 			}
 			return false;
 		}
-#ifndef NAVIGATION_2D_DISABLED
-		else if (components.size() == 2 && components[0].begins_with("navigation_layer_") && components[0].trim_prefix("navigation_layer_").is_valid_int()) {
-			// Occlusion layers.
-			int layer_index = components[0].trim_prefix("navigation_layer_").to_int();
-			ERR_FAIL_COND_V(layer_index < 0, false);
-			if (layer_index >= navigation.size()) {
-				return false;
-			}
-			if (components[1] == "polygon") {
-				r_ret = get_navigation_polygon(layer_index);
-				return true;
-			}
-		}
-#endif // NAVIGATION_2D_DISABLED
 		else if (components.size() == 1 && components[0].begins_with("custom_data_") && components[0].trim_prefix("custom_data_").is_valid_int()) {
 			// Custom data layers.
 			int layer_index = components[0].trim_prefix("custom_data_").to_int();
@@ -7017,50 +6172,6 @@ void TileData::_get_property_list(List<PropertyInfo> *p_list) const {
 			}
 		}
 
-#ifndef PHYSICS_2D_DISABLED
-		// Physics layers.
-		p_list->push_back(PropertyInfo(Variant::NIL, GNAME("Physics", ""), PROPERTY_HINT_NONE, "", PROPERTY_USAGE_GROUP));
-		for (int i = 0; i < physics.size(); i++) {
-			// physics_layer_%d/linear_velocity
-			property_info = PropertyInfo(Variant::VECTOR2, vformat("physics_layer_%d/%s", i, PNAME("linear_velocity")), PROPERTY_HINT_NONE);
-			if (physics[i].linear_velocity == Vector2()) {
-				property_info.usage ^= PROPERTY_USAGE_STORAGE;
-			}
-			p_list->push_back(property_info);
-
-			// physics_layer_%d/angular_velocity
-			property_info = PropertyInfo(Variant::FLOAT, vformat("physics_layer_%d/%s", i, PNAME("angular_velocity")), PROPERTY_HINT_NONE);
-			if (physics[i].angular_velocity == 0.0) {
-				property_info.usage ^= PROPERTY_USAGE_STORAGE;
-			}
-			p_list->push_back(property_info);
-
-			p_list->push_back(PropertyInfo(Variant::INT, vformat("physics_layer_%d/%s", i, PNAME("polygons_count")), PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR));
-
-			for (int j = 0; j < physics[i].polygons.size(); j++) {
-				// physics_layer_%d/points
-				property_info = PropertyInfo(Variant::ARRAY, vformat("physics_layer_%d/polygon_%d/%s", i, j, PNAME("points")), PROPERTY_HINT_ARRAY_TYPE, "Vector2", PROPERTY_USAGE_DEFAULT);
-				if (physics[i].polygons[j].polygon.is_empty()) {
-					property_info.usage ^= PROPERTY_USAGE_STORAGE;
-				}
-				p_list->push_back(property_info);
-
-				// physics_layer_%d/polygon_%d/one_way
-				property_info = PropertyInfo(Variant::BOOL, vformat("physics_layer_%d/polygon_%d/%s", i, j, PNAME("one_way")));
-				if (physics[i].polygons[j].one_way == false) {
-					property_info.usage ^= PROPERTY_USAGE_STORAGE;
-				}
-				p_list->push_back(property_info);
-
-				// physics_layer_%d/polygon_%d/one_way_margin
-				property_info = PropertyInfo(Variant::FLOAT, vformat("physics_layer_%d/polygon_%d/%s", i, j, PNAME("one_way_margin")));
-				if (physics[i].polygons[j].one_way_margin == 1.0) {
-					property_info.usage ^= PROPERTY_USAGE_STORAGE;
-				}
-				p_list->push_back(property_info);
-			}
-		}
-#endif // PHYSICS_2D_DISABLED
 
 		// Terrain data
 		if (terrain_set >= 0) {
@@ -7077,17 +6188,6 @@ void TileData::_get_property_list(List<PropertyInfo> *p_list) const {
 			}
 		}
 
-#ifndef NAVIGATION_2D_DISABLED
-		// Navigation layers.
-		p_list->push_back(PropertyInfo(Variant::NIL, GNAME("Navigation", ""), PROPERTY_HINT_NONE, "", PROPERTY_USAGE_GROUP));
-		for (int i = 0; i < navigation.size(); i++) {
-			property_info = PropertyInfo(Variant::OBJECT, vformat("navigation_layer_%d/%s", i, PNAME("polygon")), PROPERTY_HINT_RESOURCE_TYPE, NavigationPolygon::get_class_static(), PROPERTY_USAGE_DEFAULT);
-			if (navigation[i].navigation_polygon.is_null()) {
-				property_info.usage ^= PROPERTY_USAGE_STORAGE;
-			}
-			p_list->push_back(property_info);
-		}
-#endif // NAVIGATION_2D_DISABLED
 
 		// Custom data layers.
 		p_list->push_back(PropertyInfo(Variant::NIL, GNAME("Custom Data", "custom_data_"), PROPERTY_HINT_NONE, "custom_data_", PROPERTY_USAGE_GROUP));
@@ -7135,23 +6235,6 @@ void TileData::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_occluder", "layer_id", "flip_h", "flip_v", "transpose"), &TileData::get_occluder, DEFVAL(false), DEFVAL(false), DEFVAL(false));
 #endif // DISABLE_DEPRECATED
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics.
-	ClassDB::bind_method(D_METHOD("set_constant_linear_velocity", "layer_id", "velocity"), &TileData::set_constant_linear_velocity);
-	ClassDB::bind_method(D_METHOD("get_constant_linear_velocity", "layer_id"), &TileData::get_constant_linear_velocity);
-	ClassDB::bind_method(D_METHOD("set_constant_angular_velocity", "layer_id", "velocity"), &TileData::set_constant_angular_velocity);
-	ClassDB::bind_method(D_METHOD("get_constant_angular_velocity", "layer_id"), &TileData::get_constant_angular_velocity);
-	ClassDB::bind_method(D_METHOD("set_collision_polygons_count", "layer_id", "polygons_count"), &TileData::set_collision_polygons_count);
-	ClassDB::bind_method(D_METHOD("get_collision_polygons_count", "layer_id"), &TileData::get_collision_polygons_count);
-	ClassDB::bind_method(D_METHOD("add_collision_polygon", "layer_id"), &TileData::add_collision_polygon);
-	ClassDB::bind_method(D_METHOD("remove_collision_polygon", "layer_id", "polygon_index"), &TileData::remove_collision_polygon);
-	ClassDB::bind_method(D_METHOD("set_collision_polygon_points", "layer_id", "polygon_index", "polygon"), &TileData::set_collision_polygon_points);
-	ClassDB::bind_method(D_METHOD("get_collision_polygon_points", "layer_id", "polygon_index"), &TileData::get_collision_polygon_points);
-	ClassDB::bind_method(D_METHOD("set_collision_polygon_one_way", "layer_id", "polygon_index", "one_way"), &TileData::set_collision_polygon_one_way);
-	ClassDB::bind_method(D_METHOD("is_collision_polygon_one_way", "layer_id", "polygon_index"), &TileData::is_collision_polygon_one_way);
-	ClassDB::bind_method(D_METHOD("set_collision_polygon_one_way_margin", "layer_id", "polygon_index", "one_way_margin"), &TileData::set_collision_polygon_one_way_margin);
-	ClassDB::bind_method(D_METHOD("get_collision_polygon_one_way_margin", "layer_id", "polygon_index"), &TileData::get_collision_polygon_one_way_margin);
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrain
 	ClassDB::bind_method(D_METHOD("set_terrain_set", "terrain_set"), &TileData::set_terrain_set);
@@ -7162,11 +6245,6 @@ void TileData::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_terrain_peering_bit", "peering_bit"), &TileData::get_terrain_peering_bit);
 	ClassDB::bind_method(D_METHOD("is_valid_terrain_peering_bit", "peering_bit"), &TileData::is_valid_terrain_peering_bit);
 
-#ifndef NAVIGATION_2D_DISABLED
-	// Navigation
-	ClassDB::bind_method(D_METHOD("set_navigation_polygon", "layer_id", "navigation_polygon"), &TileData::set_navigation_polygon);
-	ClassDB::bind_method(D_METHOD("get_navigation_polygon", "layer_id", "flip_h", "flip_v", "transpose"), &TileData::get_navigation_polygon, DEFVAL(false), DEFVAL(false), DEFVAL(false));
-#endif // NAVIGATION_2D_DISABLED
 
 	// Misc.
 	ClassDB::bind_method(D_METHOD("set_probability", "probability"), &TileData::set_probability);

@@ -41,13 +41,7 @@
 #include "scene/resources/packed_scene.h"
 #include "scene/resources/physics_material.h"
 
-#ifndef PHYSICS_2D_DISABLED
-#include "scene/resources/2d/convex_polygon_shape_2d.h"
-#endif // PHYSICS_2D_DISABLED
 
-#ifndef NAVIGATION_2D_DISABLED
-#include "scene/resources/2d/navigation_polygon.h"
-#endif // NAVIGATION_2D_DISABLED
 
 #ifndef DISABLE_DEPRECATED
 #include "scene/resources/shader.h"
@@ -155,9 +149,6 @@ private:
 		Vector2i autotile_coords;
 		bool one_way = false;
 		float one_way_margin = 0.0f;
-#ifndef PHYSICS_2D_DISABLED
-		Ref<Shape2D> shape;
-#endif // PHYSICS_2D_DISABLED
 		Transform2D transform;
 	};
 
@@ -178,18 +169,12 @@ private:
 		int autotile_spacing = 0;
 		HashMap<Vector2i, int> autotile_bitmask_flags;
 		HashMap<Vector2i, Ref<OccluderPolygon2D>> autotile_occluder_map;
-#ifndef NAVIGATION_2D_DISABLED
-		HashMap<Vector2i, Ref<NavigationPolygon>> autotile_navpoly_map;
-#endif // NAVIGATION_2D_DISABLED
 		HashMap<Vector2i, int> autotile_priority_map;
 		HashMap<Vector2i, int> autotile_z_index_map;
 
 		Vector<CompatibilityShapeData> shapes;
 		Ref<OccluderPolygon2D> occluder;
 		Vector2 occluder_offset;
-#ifndef NAVIGATION_2D_DISABLED
-		Ref<NavigationPolygon> navigation;
-#endif // NAVIGATION_2D_DISABLED
 		Vector2 navigation_offset;
 		int z_index = 0;
 	};
@@ -330,16 +315,6 @@ private:
 	Ref<ArrayMesh> tile_filled_mesh;
 	mutable bool tile_meshes_dirty = true;
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics
-	struct PhysicsLayer {
-		uint32_t collision_layer = 1;
-		uint32_t collision_mask = 1;
-		real_t collision_priority = 1.0;
-		Ref<PhysicsMaterial> physics_material;
-	};
-	Vector<PhysicsLayer> physics_layers;
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrains
 	struct Terrain {
@@ -446,21 +421,6 @@ public:
 	void set_occlusion_layer_sdf_collision(int p_layer_index, bool p_sdf_collision);
 	bool get_occlusion_layer_sdf_collision(int p_layer_index) const;
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics
-	int get_physics_layers_count() const;
-	void add_physics_layer(int p_index = -1);
-	void move_physics_layer(int p_from_index, int p_to_pos);
-	void remove_physics_layer(int p_index);
-	void set_physics_layer_collision_layer(int p_layer_index, uint32_t p_layer);
-	uint32_t get_physics_layer_collision_layer(int p_layer_index) const;
-	void set_physics_layer_collision_mask(int p_layer_index, uint32_t p_mask);
-	uint32_t get_physics_layer_collision_mask(int p_layer_index) const;
-	void set_physics_layer_collision_priority(int p_layer_index, real_t p_priority);
-	real_t get_physics_layer_collision_priority(int p_layer_index) const;
-	void set_physics_layer_physics_material(int p_layer_index, Ref<PhysicsMaterial> p_physics_material);
-	Ref<PhysicsMaterial> get_physics_layer_physics_material(int p_layer_index) const;
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrain sets
 	int get_terrain_sets_count() const;
@@ -483,17 +443,6 @@ public:
 	bool is_valid_terrain_peering_bit_for_mode(TileSet::TerrainMode p_terrain_mode, TileSet::CellNeighbor p_peering_bit) const;
 	bool is_valid_terrain_peering_bit(int p_terrain_set, TileSet::CellNeighbor p_peering_bit) const;
 
-#ifndef NAVIGATION_2D_DISABLED
-	// Navigation
-	int get_navigation_layers_count() const;
-	void add_navigation_layer(int p_index = -1);
-	void move_navigation_layer(int p_from_index, int p_to_pos);
-	void remove_navigation_layer(int p_index);
-	void set_navigation_layer_layers(int p_layer_index, uint32_t p_layers);
-	uint32_t get_navigation_layer_layers(int p_layer_index) const;
-	void set_navigation_layer_layer_value(int p_layer_index, int p_layer_number, bool p_value);
-	bool get_navigation_layer_layer_value(int p_layer_index, int p_layer_number) const;
-#endif // NAVIGATION_2D_DISABLED
 
 	// Custom data
 	int get_custom_data_layers_count() const;
@@ -697,22 +646,12 @@ public:
 	virtual void add_occlusion_layer(int p_index) override;
 	virtual void move_occlusion_layer(int p_from_index, int p_to_pos) override;
 	virtual void remove_occlusion_layer(int p_index) override;
-#ifndef PHYSICS_2D_DISABLED
-	virtual void add_physics_layer(int p_index) override;
-	virtual void move_physics_layer(int p_from_index, int p_to_pos) override;
-	virtual void remove_physics_layer(int p_index) override;
-#endif // PHYSICS_2D_DISABLED
 	virtual void add_terrain_set(int p_index) override;
 	virtual void move_terrain_set(int p_from_index, int p_to_pos) override;
 	virtual void remove_terrain_set(int p_index) override;
 	virtual void add_terrain(int p_terrain_set, int p_index) override;
 	virtual void move_terrain(int p_terrain_set, int p_from_index, int p_to_pos) override;
 	virtual void remove_terrain(int p_terrain_set, int p_index) override;
-#ifndef NAVIGATION_2D_DISABLED
-	virtual void add_navigation_layer(int p_index) override;
-	virtual void move_navigation_layer(int p_from_index, int p_to_pos) override;
-	virtual void remove_navigation_layer(int p_index) override;
-#endif // NAVIGATION_2D_DISABLED
 	virtual void add_custom_data_layer(int p_index) override;
 	virtual void move_custom_data_layer(int p_from_index, int p_to_pos) override;
 	virtual void remove_custom_data_layer(int p_index) override;
@@ -868,38 +807,12 @@ private:
 	};
 	Vector<OcclusionLayerTileData> occluders;
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics
-	struct PhysicsLayerTileData {
-		struct PolygonShapeTileData {
-			LocalVector<Vector2> polygon;
-			LocalVector<Ref<ConvexPolygonShape2D>> shapes;
-			mutable HashMap<int, LocalVector<Ref<ConvexPolygonShape2D>>> transformed_shapes;
-			bool one_way = false;
-			float one_way_margin = 1.0;
-		};
-
-		Vector2 linear_velocity;
-		double angular_velocity = 0.0;
-		Vector<PolygonShapeTileData> polygons;
-	};
-	Vector<PhysicsLayerTileData> physics;
-// TODO add support for areas.
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrain
 	int terrain_set = -1;
 	int terrain = -1;
 	int terrain_peering_bits[16] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
-#ifndef NAVIGATION_2D_DISABLED
-	// Navigation
-	struct NavigationLayerTileData {
-		Ref<NavigationPolygon> navigation_polygon;
-		mutable HashMap<int, Ref<NavigationPolygon>> transformed_navigation_polygon;
-	};
-	Vector<NavigationLayerTileData> navigation;
-#endif // NAVIGATION_2D_DISABLED
 
 	// Misc
 	double probability = 1.0;
@@ -914,9 +827,6 @@ protected:
 	static void _bind_methods();
 
 #ifndef DISABLE_DEPRECATED
-#ifndef NAVIGATION_2D_DISABLED
-	Ref<NavigationPolygon> _get_navigation_polygon_bind_compat_84660(int p_layer_id) const;
-#endif // NAVIGATION_2D_DISABLED
 	Ref<OccluderPolygon2D> _get_occluder_bind_compat_84660(int p_layer_id) const;
 
 	static void _bind_compatibility_methods();
@@ -929,11 +839,6 @@ public:
 	void add_occlusion_layer(int p_index);
 	void move_occlusion_layer(int p_from_index, int p_to_pos);
 	void remove_occlusion_layer(int p_index);
-#ifndef PHYSICS_2D_DISABLED
-	void add_physics_layer(int p_index);
-	void move_physics_layer(int p_from_index, int p_to_pos);
-	void remove_physics_layer(int p_index);
-#endif // PHYSICS_2D_DISABLED
 	void add_terrain_set(int p_index);
 	void move_terrain_set(int p_from_index, int p_to_pos);
 	void remove_terrain_set(int p_index);
@@ -983,25 +888,6 @@ public:
 	void set_occluder_polygon(int p_layer_id, int p_polygon_index, const Ref<OccluderPolygon2D> &p_occluder_polygon);
 	Ref<OccluderPolygon2D> get_occluder_polygon(int p_layer_id, int p_polygon_index, bool p_flip_h = false, bool p_flip_v = false, bool p_transpose = false) const;
 
-#ifndef PHYSICS_2D_DISABLED
-	// Physics
-	void set_constant_linear_velocity(int p_layer_id, const Vector2 &p_velocity);
-	Vector2 get_constant_linear_velocity(int p_layer_id) const;
-	void set_constant_angular_velocity(int p_layer_id, real_t p_velocity);
-	real_t get_constant_angular_velocity(int p_layer_id) const;
-	void set_collision_polygons_count(int p_layer_id, int p_shapes_count);
-	int get_collision_polygons_count(int p_layer_id) const;
-	void add_collision_polygon(int p_layer_id);
-	void remove_collision_polygon(int p_layer_id, int p_polygon_index);
-	void set_collision_polygon_points(int p_layer_id, int p_polygon_index, Vector<Vector2> p_polygon);
-	Vector<Vector2> get_collision_polygon_points(int p_layer_id, int p_polygon_index) const;
-	void set_collision_polygon_one_way(int p_layer_id, int p_polygon_index, bool p_one_way);
-	bool is_collision_polygon_one_way(int p_layer_id, int p_polygon_index) const;
-	void set_collision_polygon_one_way_margin(int p_layer_id, int p_polygon_index, float p_one_way_margin);
-	float get_collision_polygon_one_way_margin(int p_layer_id, int p_polygon_index) const;
-	int get_collision_polygon_shapes_count(int p_layer_id, int p_polygon_index) const;
-	Ref<ConvexPolygonShape2D> get_collision_polygon_shape(int p_layer_id, int p_polygon_index, int shape_index, bool p_flip_h = false, bool p_flip_v = false, bool p_transpose = false) const;
-#endif // PHYSICS_2D_DISABLED
 
 	// Terrain
 	void set_terrain_set(int p_terrain_id);
@@ -1014,11 +900,6 @@ public:
 
 	TileSet::TerrainsPattern get_terrains_pattern() const; // Not exposed.
 
-#ifndef NAVIGATION_2D_DISABLED
-	// Navigation
-	void set_navigation_polygon(int p_layer_id, Ref<NavigationPolygon> p_navigation_polygon);
-	Ref<NavigationPolygon> get_navigation_polygon(int p_layer_id, bool p_flip_h = false, bool p_flip_v = false, bool p_transpose = false) const;
-#endif // NAVIGATION_2D_DISABLED
 
 	// Misc
 	void set_probability(float p_probability);

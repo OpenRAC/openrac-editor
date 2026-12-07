@@ -139,9 +139,6 @@
 #include "scene/resources/mesh_data_tool.h"
 #include "scene/resources/mesh_texture.h"
 #include "scene/resources/multimesh.h"
-#if !defined(NAVIGATION_2D_DISABLED) || !defined(NAVIGATION_3D_DISABLED)
-#include "scene/resources/navigation_mesh.h"
-#endif // !defined(NAVIGATION_2D_DISABLED) || !defined(NAVIGATION_3D_DISABLED)
 #include "scene/resources/dpi_texture.h"
 #include "scene/resources/packed_scene.h"
 #include "scene/resources/particle_process_material.h"
@@ -197,7 +194,6 @@
 #include "scene/2d/sprite_2d.h"
 #include "scene/2d/tile_map_layer.h"
 #include "scene/2d/visible_on_screen_notifier_2d.h"
-#include "scene/resources/2d/polygon_path_finder.h"
 #include "scene/resources/2d/skeleton/skeleton_modification_2d.h"
 #include "scene/resources/2d/skeleton/skeleton_modification_2d_ccdik.h"
 #include "scene/resources/2d/skeleton/skeleton_modification_2d_fabrik.h"
@@ -213,14 +209,6 @@
 #include "scene/2d/tile_map.h"
 #endif
 
-#ifndef NAVIGATION_2D_DISABLED
-#include "scene/2d/navigation/navigation_agent_2d.h"
-#include "scene/2d/navigation/navigation_link_2d.h"
-#include "scene/2d/navigation/navigation_obstacle_2d.h"
-#include "scene/2d/navigation/navigation_region_2d.h"
-#include "scene/resources/2d/navigation_mesh_source_geometry_data_2d.h"
-#include "scene/resources/2d/navigation_polygon.h"
-#endif // NAVIGATION_2D_DISABLED
 
 #ifndef _3D_DISABLED
 #include "scene/3d/aim_modifier_3d.h"
@@ -279,17 +267,9 @@
 #include "scene/resources/3d/joint_limitation_3d.h"
 #include "scene/resources/3d/joint_limitation_cone_3d.h"
 #include "scene/resources/3d/mesh_library.h"
-#include "scene/resources/3d/navigation_mesh_source_geometry_data_3d.h"
 #include "scene/resources/3d/primitive_meshes.h"
 #include "scene/resources/3d/sky_material.h"
 #include "scene/resources/3d/world_3d.h"
-#ifndef NAVIGATION_3D_DISABLED
-#include "scene/3d/navigation/navigation_agent_3d.h"
-#include "scene/3d/navigation/navigation_link_3d.h"
-#include "scene/3d/navigation/navigation_obstacle_3d.h"
-#include "scene/3d/navigation/navigation_region_3d.h"
-#include "scene/resources/3d/navigation_mesh_source_geometry_data_3d.h"
-#endif // NAVIGATION_3D_DISABLED
 #ifndef XR_DISABLED
 #include "scene/3d/xr/xr_body_modifier_3d.h"
 #include "scene/3d/xr/xr_face_modifier_3d.h"
@@ -301,78 +281,8 @@
 #endif
 #endif // _3D_DISABLED
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-#include "scene/resources/physics_material.h"
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
-#ifndef PHYSICS_2D_DISABLED
-#include "scene/2d/physics/animatable_body_2d.h"
-#include "scene/2d/physics/area_2d.h"
-#include "scene/2d/physics/character_body_2d.h"
-#include "scene/2d/physics/collision_polygon_2d.h"
-#include "scene/2d/physics/collision_shape_2d.h"
-#include "scene/2d/physics/joints/damped_spring_joint_2d.h"
-#include "scene/2d/physics/joints/groove_joint_2d.h"
-#include "scene/2d/physics/joints/joint_2d.h"
-#include "scene/2d/physics/joints/pin_joint_2d.h"
-#include "scene/2d/physics/kinematic_collision_2d.h"
-#include "scene/2d/physics/physical_bone_2d.h"
-#include "scene/2d/physics/physics_body_2d.h"
-#include "scene/2d/physics/ray_cast_2d.h"
-#include "scene/2d/physics/rigid_body_2d.h"
-#include "scene/2d/physics/shape_cast_2d.h"
-#include "scene/2d/physics/static_body_2d.h"
-#include "scene/2d/physics/touch_screen_button.h"
-#include "scene/resources/2d/capsule_shape_2d.h"
-#include "scene/resources/2d/circle_shape_2d.h"
-#include "scene/resources/2d/concave_polygon_shape_2d.h"
-#include "scene/resources/2d/convex_polygon_shape_2d.h"
-#include "scene/resources/2d/rectangle_shape_2d.h"
-#include "scene/resources/2d/segment_shape_2d.h"
-#include "scene/resources/2d/separation_ray_shape_2d.h"
-#include "scene/resources/2d/shape_2d.h"
-#include "scene/resources/2d/skeleton/skeleton_modification_2d_jiggle.h"
-#include "scene/resources/2d/skeleton/skeleton_modification_2d_physicalbones.h"
-#include "scene/resources/2d/world_boundary_shape_2d.h"
-#endif // PHYSICS_2D_DISABLED
 
-#ifndef PHYSICS_3D_DISABLED
-#include "scene/3d/physics/animatable_body_3d.h"
-#include "scene/3d/physics/area_3d.h"
-#include "scene/3d/physics/character_body_3d.h"
-#include "scene/3d/physics/collision_polygon_3d.h"
-#include "scene/3d/physics/collision_shape_3d.h"
-#include "scene/3d/physics/joints/cone_twist_joint_3d.h"
-#include "scene/3d/physics/joints/generic_6dof_joint_3d.h"
-#include "scene/3d/physics/joints/hinge_joint_3d.h"
-#include "scene/3d/physics/joints/joint_3d.h"
-#include "scene/3d/physics/joints/pin_joint_3d.h"
-#include "scene/3d/physics/joints/slider_joint_3d.h"
-#include "scene/3d/physics/kinematic_collision_3d.h"
-#include "scene/3d/physics/physical_bone_3d.h"
-#include "scene/3d/physics/physical_bone_simulator_3d.h"
-#include "scene/3d/physics/physics_body_3d.h"
-#include "scene/3d/physics/ray_cast_3d.h"
-#include "scene/3d/physics/rigid_body_3d.h"
-#include "scene/3d/physics/shape_cast_3d.h"
-#include "scene/3d/physics/soft_body_3d.h"
-#include "scene/3d/physics/spring_arm_3d.h"
-#include "scene/3d/physics/static_body_3d.h"
-#include "scene/3d/physics/vehicle_body_3d.h"
-#include "scene/resources/3d/box_shape_3d.h"
-#include "scene/resources/3d/capsule_shape_3d.h"
-#include "scene/resources/3d/concave_polygon_shape_3d.h"
-#include "scene/resources/3d/convex_polygon_shape_3d.h"
-#include "scene/resources/3d/cylinder_shape_3d.h"
-#include "scene/resources/3d/height_map_shape_3d.h"
-#include "scene/resources/3d/importer_mesh.h"
-#include "scene/resources/3d/mesh_library.h"
-#include "scene/resources/3d/navigation_mesh_source_geometry_data_3d.h"
-#include "scene/resources/3d/primitive_meshes.h"
-#include "scene/resources/3d/separation_ray_shape_3d.h"
-#include "scene/resources/3d/sphere_shape_3d.h"
-#include "scene/resources/3d/world_boundary_shape_3d.h"
-#endif // PHYSICS_3D_DISABLED
 
 static Ref<ResourceFormatSaverText> resource_saver_text;
 static Ref<ResourceFormatLoaderText> resource_loader_text;
@@ -712,20 +622,6 @@ void register_scene_types() {
 
 	OS::get_singleton()->yield(); // may take time to init
 
-#ifndef PHYSICS_3D_DISABLED
-	GDREGISTER_ABSTRACT_CLASS(CollisionObject3D);
-	GDREGISTER_ABSTRACT_CLASS(PhysicsBody3D);
-	GDREGISTER_CLASS(StaticBody3D);
-	GDREGISTER_CLASS(AnimatableBody3D);
-	GDREGISTER_CLASS(RigidBody3D);
-	GDREGISTER_CLASS(KinematicCollision3D);
-	GDREGISTER_CLASS(CharacterBody3D);
-	GDREGISTER_CLASS(SpringArm3D);
-
-	GDREGISTER_CLASS(PhysicalBoneSimulator3D);
-	GDREGISTER_CLASS(PhysicalBone3D);
-	GDREGISTER_CLASS(SoftBody3D);
-#endif // PHYSICS_3D_DISABLED
 
 	GDREGISTER_CLASS(BoneAttachment3D);
 	GDREGISTER_CLASS(LookAtModifier3D);
@@ -733,15 +629,6 @@ void register_scene_types() {
 	GDREGISTER_CLASS(SkeletonIK3D);
 #endif
 
-#ifndef PHYSICS_3D_DISABLED
-	GDREGISTER_CLASS(VehicleBody3D);
-	GDREGISTER_CLASS(VehicleWheel3D);
-	GDREGISTER_CLASS(Area3D);
-	GDREGISTER_CLASS(CollisionShape3D);
-	GDREGISTER_CLASS(CollisionPolygon3D);
-	GDREGISTER_CLASS(RayCast3D);
-	GDREGISTER_CLASS(ShapeCast3D);
-#endif // PHYSICS_3D_DISABLED
 	GDREGISTER_CLASS(MultiMeshInstance3D);
 
 	GDREGISTER_CLASS(Curve3D);
@@ -754,22 +641,7 @@ void register_scene_types() {
 	GDREGISTER_CLASS(FogMaterial);
 	GDREGISTER_CLASS(RemoteTransform3D);
 
-#ifndef PHYSICS_3D_DISABLED
-	GDREGISTER_ABSTRACT_CLASS(Joint3D);
-	GDREGISTER_CLASS(PinJoint3D);
-	GDREGISTER_CLASS(HingeJoint3D);
-	GDREGISTER_CLASS(SliderJoint3D);
-	GDREGISTER_CLASS(ConeTwistJoint3D);
-	GDREGISTER_CLASS(Generic6DOFJoint3D);
-#endif // PHYSICS_3D_DISABLED
 
-#ifndef NAVIGATION_3D_DISABLED
-	GDREGISTER_CLASS(NavigationMeshSourceGeometryData3D);
-	GDREGISTER_CLASS(NavigationRegion3D);
-	GDREGISTER_CLASS(NavigationAgent3D);
-	GDREGISTER_CLASS(NavigationObstacle3D);
-	GDREGISTER_CLASS(NavigationLink3D);
-#endif // NAVIGATION_3D_DISABLED
 
 	OS::get_singleton()->yield(); // may take time to init
 #endif // _3D_DISABLED
@@ -800,20 +672,6 @@ void register_scene_types() {
 	GDREGISTER_CLASS(Line2D);
 	GDREGISTER_CLASS(MeshInstance2D);
 	GDREGISTER_CLASS(MultiMeshInstance2D);
-#ifndef PHYSICS_2D_DISABLED
-	GDREGISTER_ABSTRACT_CLASS(CollisionObject2D);
-	GDREGISTER_ABSTRACT_CLASS(PhysicsBody2D);
-	GDREGISTER_CLASS(StaticBody2D);
-	GDREGISTER_CLASS(AnimatableBody2D);
-	GDREGISTER_CLASS(RigidBody2D);
-	GDREGISTER_CLASS(CharacterBody2D);
-	GDREGISTER_CLASS(KinematicCollision2D);
-	GDREGISTER_CLASS(Area2D);
-	GDREGISTER_CLASS(CollisionShape2D);
-	GDREGISTER_CLASS(CollisionPolygon2D);
-	GDREGISTER_CLASS(RayCast2D);
-	GDREGISTER_CLASS(ShapeCast2D);
-#endif // PHYSICS_2D_DISABLED
 	GDREGISTER_CLASS(VisibleOnScreenNotifier2D);
 	GDREGISTER_CLASS(VisibleOnScreenEnabler2D);
 	GDREGISTER_CLASS(Polygon2D);
@@ -831,13 +689,6 @@ void register_scene_types() {
 
 	GDREGISTER_CLASS(Camera2D);
 	GDREGISTER_CLASS(AudioListener2D);
-#ifndef PHYSICS_2D_DISABLED
-	GDREGISTER_ABSTRACT_CLASS(Joint2D);
-	GDREGISTER_CLASS(PinJoint2D);
-	GDREGISTER_CLASS(GrooveJoint2D);
-	GDREGISTER_CLASS(DampedSpringJoint2D);
-	GDREGISTER_CLASS(TouchScreenButton);
-#endif // PHYSICS_2D_DISABLED
 	GDREGISTER_CLASS(TileSet);
 	GDREGISTER_ABSTRACT_CLASS(TileSetSource);
 	GDREGISTER_CLASS(TileSetAtlasSource);
@@ -862,11 +713,6 @@ void register_scene_types() {
 	GDREGISTER_CLASS(SkeletonModification2DTwoBoneIK);
 	GDREGISTER_CLASS(SkeletonModification2DStackHolder);
 
-#ifndef PHYSICS_2D_DISABLED
-	GDREGISTER_CLASS(PhysicalBone2D);
-	GDREGISTER_CLASS(SkeletonModification2DJiggle);
-	GDREGISTER_CLASS(SkeletonModification2DPhysicalBones);
-#endif // PHYSICS_2D_DISABLED
 
 	OS::get_singleton()->yield(); // may take time to init
 
@@ -914,26 +760,11 @@ void register_scene_types() {
 
 	OS::get_singleton()->yield(); // may take time to init
 
-#ifndef PHYSICS_3D_DISABLED
-	GDREGISTER_ABSTRACT_CLASS(Shape3D);
-	GDREGISTER_CLASS(SeparationRayShape3D);
-	GDREGISTER_CLASS(SphereShape3D);
-	GDREGISTER_CLASS(BoxShape3D);
-	GDREGISTER_CLASS(CapsuleShape3D);
-	GDREGISTER_CLASS(CylinderShape3D);
-	GDREGISTER_CLASS(HeightMapShape3D);
-	GDREGISTER_CLASS(WorldBoundaryShape3D);
-	GDREGISTER_CLASS(ConvexPolygonShape3D);
-	GDREGISTER_CLASS(ConcavePolygonShape3D);
-#endif // PHYSICS_3D_DISABLED
 	GDREGISTER_CLASS(World3D);
 
 	OS::get_singleton()->yield(); // may take time to init
 #endif // _3D_DISABLED
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	GDREGISTER_CLASS(PhysicsMaterial);
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 	GDREGISTER_CLASS(Compositor);
 	GDREGISTER_CLASS(Environment);
 	GDREGISTER_VIRTUAL_CLASS(CameraAttributes);
@@ -1028,60 +859,10 @@ void register_scene_types() {
 	GDREGISTER_CLASS(Path2D);
 	GDREGISTER_CLASS(PathFollow2D);
 
-#ifndef PHYSICS_2D_DISABLED
-	GDREGISTER_ABSTRACT_CLASS(Shape2D);
-	GDREGISTER_CLASS(WorldBoundaryShape2D);
-	GDREGISTER_CLASS(SegmentShape2D);
-	GDREGISTER_CLASS(SeparationRayShape2D);
-	GDREGISTER_CLASS(CircleShape2D);
-	GDREGISTER_CLASS(RectangleShape2D);
-	GDREGISTER_CLASS(CapsuleShape2D);
-	GDREGISTER_CLASS(ConvexPolygonShape2D);
-	GDREGISTER_CLASS(ConcavePolygonShape2D);
-#endif // PHYSICS_2D_DISABLED
 
-#if !defined(NAVIGATION_2D_DISABLED) || !defined(NAVIGATION_3D_DISABLED)
-	GDREGISTER_CLASS(NavigationMesh);
-#endif // !defined(NAVIGATION_2D_DISABLED) || !defined(NAVIGATION_3D_DISABLED)
 
-#ifndef NAVIGATION_2D_DISABLED
-	GDREGISTER_CLASS(NavigationMeshSourceGeometryData2D);
-	GDREGISTER_CLASS(NavigationPolygon);
-	GDREGISTER_CLASS(NavigationRegion2D);
-	GDREGISTER_CLASS(NavigationAgent2D);
-	GDREGISTER_CLASS(NavigationObstacle2D);
-	GDREGISTER_CLASS(NavigationLink2D);
-	GDREGISTER_CLASS(PolygonPathFinder);
 
-	OS::get_singleton()->yield(); // may take time to init
 
-	// 2D nodes that support navmesh baking need to server register their source geometry parsers.
-	MeshInstance2D::navmesh_parse_init();
-	MultiMeshInstance2D::navmesh_parse_init();
-	NavigationObstacle2D::navmesh_parse_init();
-	Polygon2D::navmesh_parse_init();
-#ifndef DISABLE_DEPRECATED
-	TileMap::navmesh_parse_init();
-#endif
-	TileMapLayer::navmesh_parse_init();
-#ifndef PHYSICS_2D_DISABLED
-	StaticBody2D::navmesh_parse_init();
-#endif // PHYSICS_2D_DISABLED
-#endif // NAVIGATION_2D_DISABLED
-
-#ifndef NAVIGATION_3D_DISABLED
-	// 3D nodes that support navmesh baking need to server register their source geometry parsers.
-	MeshInstance3D::navmesh_parse_init();
-	MultiMeshInstance3D::navmesh_parse_init();
-	NavigationObstacle3D::navmesh_parse_init();
-#ifndef PHYSICS_3D_DISABLED
-	StaticBody3D::navmesh_parse_init();
-#endif // PHYSICS_3D_DISABLED
-#endif // NAVIGATION_3D_DISABLED
-
-#if !defined(NAVIGATION_2D_DISABLED) || !defined(NAVIGATION_3D_DISABLED)
-	OS::get_singleton()->yield(); // may take time to init
-#endif // !defined(NAVIGATION_2D_DISABLED) || !defined(NAVIGATION_3D_DISABLED)
 
 	GDREGISTER_ABSTRACT_CLASS(SceneState);
 	GDREGISTER_CLASS(PackedScene);
@@ -1097,10 +878,6 @@ void register_scene_types() {
 	ClassDB::add_compatibility_class("BitmapFont", "FontFile");
 	ClassDB::add_compatibility_class("DynamicFont", "FontFile");
 	ClassDB::add_compatibility_class("DynamicFontData", "FontFile");
-#ifndef NAVIGATION_3D_DISABLED
-	ClassDB::add_compatibility_class("Navigation3D", "Node3D");
-	ClassDB::add_compatibility_class("Navigation2D", "Node2D");
-#endif // NAVIGATION_3D_DISABLED
 	ClassDB::add_compatibility_class("OpenSimplexNoise", "FastNoiseLite");
 	ClassDB::add_compatibility_class("ProximityGroup", "Node3D");
 	ClassDB::add_compatibility_class("ToolButton", "Button");
@@ -1147,17 +924,6 @@ void register_scene_types() {
 	ClassDB::add_compatibility_class("Listener", "AudioListener3D");
 	ClassDB::add_compatibility_class("MeshInstance", "MeshInstance3D");
 	ClassDB::add_compatibility_class("MultiMeshInstance", "MultiMeshInstance3D");
-#ifndef NAVIGATION_3D_DISABLED
-	ClassDB::add_compatibility_class("NavigationAgent", "NavigationAgent3D");
-	ClassDB::add_compatibility_class("NavigationMeshInstance", "NavigationRegion3D");
-	ClassDB::add_compatibility_class("NavigationObstacle", "NavigationObstacle3D");
-	ClassDB::add_compatibility_class("NavigationRegion", "NavigationRegion3D");
-	ClassDB::add_compatibility_class("NavigationServer", "NavigationServer3D");
-#endif // NAVIGATION_3D_DISABLED
-#ifndef NAVIGATION_2D_DISABLED
-	ClassDB::add_compatibility_class("NavigationPolygonInstance", "NavigationRegion2D");
-	ClassDB::add_compatibility_class("Navigation2DServer", "NavigationServer2D");
-#endif // NAVIGATION_2D_DISABLED
 	ClassDB::add_compatibility_class("OmniLight", "OmniLight3D");
 	ClassDB::add_compatibility_class("PanoramaSky", "Sky");
 	ClassDB::add_compatibility_class("Particles", "GPUParticles3D");
@@ -1189,58 +955,6 @@ void register_scene_types() {
 	ClassDB::add_compatibility_class("VisibilityNotifier3D", "VisibleOnScreenNotifier3D");
 	ClassDB::add_compatibility_class("VisualServer", "RenderingServer");
 	ClassDB::add_compatibility_class("World", "World3D");
-#ifndef PHYSICS_2D_DISABLED
-	ClassDB::add_compatibility_class("Physics2DDirectBodyState", "PhysicsDirectBodyState2D");
-	ClassDB::add_compatibility_class("Physics2DDirectSpaceState", "PhysicsDirectSpaceState2D");
-	ClassDB::add_compatibility_class("Physics2DServer", "PhysicsServer2D");
-	ClassDB::add_compatibility_class("Physics2DShapeQueryParameters", "PhysicsShapeQueryParameters2D");
-	ClassDB::add_compatibility_class("Physics2DTestMotionResult", "PhysicsTestMotionResult2D");
-	ClassDB::add_compatibility_class("RayShape2D", "SeparationRayShape2D");
-#endif // PHYSICS_2D_DISABLED
-#ifndef PHYSICS_3D_DISABLED
-	ClassDB::add_compatibility_class("Area", "Area3D");
-	ClassDB::add_compatibility_class("BoxShape", "BoxShape3D");
-	ClassDB::add_compatibility_class("CapsuleShape", "CapsuleShape3D");
-	ClassDB::add_compatibility_class("CollisionObject", "CollisionObject3D");
-	ClassDB::add_compatibility_class("CollisionPolygon", "CollisionPolygon3D");
-	ClassDB::add_compatibility_class("CollisionShape", "CollisionShape3D");
-	ClassDB::add_compatibility_class("ConcavePolygonShape", "ConcavePolygonShape3D");
-	ClassDB::add_compatibility_class("ConeTwistJoint", "ConeTwistJoint3D");
-	ClassDB::add_compatibility_class("ConvexPolygonShape", "ConvexPolygonShape3D");
-	ClassDB::add_compatibility_class("CPUParticles", "CPUParticles3D");
-	ClassDB::add_compatibility_class("CylinderShape", "CylinderShape3D");
-	ClassDB::add_compatibility_class("DirectionalLight", "DirectionalLight3D");
-	ClassDB::add_compatibility_class("EditorSpatialGizmo", "EditorNode3DGizmo");
-	ClassDB::add_compatibility_class("EditorSpatialGizmoPlugin", "EditorNode3DGizmoPlugin");
-	ClassDB::add_compatibility_class("Generic6DOFJoint", "Generic6DOFJoint3D");
-	ClassDB::add_compatibility_class("HeightMapShape", "HeightMapShape3D");
-	ClassDB::add_compatibility_class("HingeJoint", "HingeJoint3D");
-	ClassDB::add_compatibility_class("Joint", "Joint3D");
-	ClassDB::add_compatibility_class("KinematicBody", "CharacterBody3D");
-	ClassDB::add_compatibility_class("KinematicBody2D", "CharacterBody2D");
-	ClassDB::add_compatibility_class("KinematicCollision", "KinematicCollision3D");
-	ClassDB::add_compatibility_class("PhysicsBody", "PhysicsBody3D");
-	ClassDB::add_compatibility_class("PhysicalBone", "PhysicalBone3D");
-	ClassDB::add_compatibility_class("PhysicsDirectBodyState", "PhysicsDirectBodyState3D");
-	ClassDB::add_compatibility_class("PhysicsDirectSpaceState", "PhysicsDirectSpaceState3D");
-	ClassDB::add_compatibility_class("PhysicsServer", "PhysicsServer3D");
-	ClassDB::add_compatibility_class("PhysicsShapeQueryParameters", "PhysicsShapeQueryParameters3D");
-	ClassDB::add_compatibility_class("PinJoint", "PinJoint3D");
-	ClassDB::add_compatibility_class("PlaneShape", "WorldBoundaryShape3D");
-	ClassDB::add_compatibility_class("RayCast", "RayCast3D");
-	ClassDB::add_compatibility_class("RayShape", "SeparationRayShape3D");
-	ClassDB::add_compatibility_class("RigidBody", "RigidBody3D");
-	ClassDB::add_compatibility_class("RigidDynamicBody2D", "RigidBody2D");
-	ClassDB::add_compatibility_class("RigidDynamicBody3D", "RigidBody3D");
-	ClassDB::add_compatibility_class("Shape", "Shape3D");
-	ClassDB::add_compatibility_class("SliderJoint", "SliderJoint3D");
-	ClassDB::add_compatibility_class("SoftBody", "SoftBody3D");
-	ClassDB::add_compatibility_class("SoftDynamicBody3D", "SoftBody3D");
-	ClassDB::add_compatibility_class("SphereShape", "SphereShape3D");
-	ClassDB::add_compatibility_class("SpringArm", "SpringArm3D");
-	ClassDB::add_compatibility_class("VehicleBody", "VehicleBody3D");
-	ClassDB::add_compatibility_class("VehicleWheel", "VehicleWheel3D");
-#endif // PHYSICS_3D_DISABLED
 
 	// VisualShader classes.
 	ClassDB::add_compatibility_class("VisualShaderNodeScalarConstant", "VisualShaderNodeFloatConstant");
@@ -1293,13 +1007,7 @@ void register_scene_types() {
 
 	for (int i = 0; i < 32; i++) {
 		GLOBAL_DEF_BASIC(vformat("%s/layer_%d", PNAME("layer_names/2d_physics"), i + 1), "");
-#ifndef NAVIGATION_2D_DISABLED
-		GLOBAL_DEF_BASIC(vformat("%s/layer_%d", PNAME("layer_names/2d_navigation"), i + 1), "");
-#endif // NAVIGATION_2D_DISABLED
 		GLOBAL_DEF_BASIC(vformat("%s/layer_%d", PNAME("layer_names/3d_physics"), i + 1), "");
-#ifndef NAVIGATION_3D_DISABLED
-		GLOBAL_DEF_BASIC(vformat("%s/layer_%d", PNAME("layer_names/3d_navigation"), i + 1), "");
-#endif // NAVIGATION_3D_DISABLED
 	}
 
 	for (int i = 0; i < 32; i++) {

@@ -11,6 +11,3 @@ env.add_source_files(env.scene_sources, "skeleton_modification_2d_stackholder.cp
 env.add_source_files(env.scene_sources, "skeleton_modification_2d_twoboneik.cpp")
 env.add_source_files(env.scene_sources, "skeleton_modification_stack_2d.cpp")
 
-if not env["disable_physics_2d"]:
-    env.add_source_files(env.scene_sources, "skeleton_modification_2d_jiggle.cpp")
-    env.add_source_files(env.scene_sources, "skeleton_modification_2d_physicalbones.cpp")

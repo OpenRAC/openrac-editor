@@ -36,25 +36,10 @@
 #include "scene/main/scene_tree.h"
 #include "servers/rendering/rendering_server.h"
 
-#ifndef PHYSICS_3D_DISABLED
-#include "scene/3d/physics/collision_shape_3d.h"
-#include "scene/3d/physics/static_body_3d.h"
-#include "scene/resources/3d/concave_polygon_shape_3d.h"
-#include "scene/resources/3d/convex_polygon_shape_3d.h"
-#endif // PHYSICS_3D_DISABLED
 
-#ifndef NAVIGATION_3D_DISABLED
-#include "scene/resources/3d/navigation_mesh_source_geometry_data_3d.h"
-#include "scene/resources/navigation_mesh.h"
-#include "servers/navigation_3d/navigation_server_3d.h"
-#endif // NAVIGATION_3D_DISABLED
 
 #include <cfloat> // FLT_EPSILON
 
-#ifndef NAVIGATION_3D_DISABLED
-Callable MeshInstance3D::_navmesh_source_geometry_parsing_callback;
-RID MeshInstance3D::_navmesh_source_geometry_parser;
-#endif // NAVIGATION_3D_DISABLED
 
 bool MeshInstance3D::_set(const StringName &p_name, const Variant &p_value) {
 	//this is not _too_ bad performance wise, really. it only arrives here if the property was not set anywhere else.
@@ -244,109 +229,6 @@ AABB MeshInstance3D::get_aabb() const {
 	return AABB();
 }
 
-#ifndef PHYSICS_3D_DISABLED
-Node *MeshInstance3D::create_trimesh_collision_node() {
-	if (mesh.is_null()) {
-		return nullptr;
-	}
-
-	Ref<ConcavePolygonShape3D> shape = mesh->create_trimesh_shape();
-	if (shape.is_null()) {
-		return nullptr;
-	}
-
-	StaticBody3D *static_body = memnew(StaticBody3D);
-	CollisionShape3D *cshape = memnew(CollisionShape3D);
-	cshape->set_shape(shape);
-	static_body->add_child(cshape, true);
-	return static_body;
-}
-
-void MeshInstance3D::create_trimesh_collision() {
-	StaticBody3D *static_body = Object::cast_to<StaticBody3D>(create_trimesh_collision_node());
-	ERR_FAIL_NULL(static_body);
-	static_body->set_name(String(get_name()) + "_col");
-
-	add_child(static_body, true);
-	if (get_owner()) {
-		CollisionShape3D *cshape = Object::cast_to<CollisionShape3D>(static_body->get_child(0));
-		static_body->set_owner(get_owner());
-		cshape->set_owner(get_owner());
-	}
-}
-
-Node *MeshInstance3D::create_convex_collision_node(bool p_clean, bool p_simplify) {
-	if (mesh.is_null()) {
-		return nullptr;
-	}
-
-	Ref<ConvexPolygonShape3D> shape = mesh->create_convex_shape(p_clean, p_simplify);
-	if (shape.is_null()) {
-		return nullptr;
-	}
-
-	StaticBody3D *static_body = memnew(StaticBody3D);
-	CollisionShape3D *cshape = memnew(CollisionShape3D);
-	cshape->set_shape(shape);
-	static_body->add_child(cshape, true);
-	return static_body;
-}
-
-void MeshInstance3D::create_convex_collision(bool p_clean, bool p_simplify) {
-	StaticBody3D *static_body = Object::cast_to<StaticBody3D>(create_convex_collision_node(p_clean, p_simplify));
-	ERR_FAIL_NULL(static_body);
-	static_body->set_name(String(get_name()) + "_col");
-
-	add_child(static_body, true);
-	if (get_owner()) {
-		CollisionShape3D *cshape = Object::cast_to<CollisionShape3D>(static_body->get_child(0));
-		static_body->set_owner(get_owner());
-		cshape->set_owner(get_owner());
-	}
-}
-
-Node *MeshInstance3D::create_multiple_convex_collisions_node(const Ref<MeshConvexDecompositionSettings> &p_settings) {
-	if (mesh.is_null()) {
-		return nullptr;
-	}
-
-	Ref<MeshConvexDecompositionSettings> settings;
-	if (p_settings.is_valid()) {
-		settings = p_settings;
-	} else {
-		settings.instantiate();
-	}
-
-	Vector<Ref<Shape3D>> shapes = mesh->convex_decompose(settings);
-	if (!shapes.size()) {
-		return nullptr;
-	}
-
-	StaticBody3D *static_body = memnew(StaticBody3D);
-	for (int i = 0; i < shapes.size(); i++) {
-		CollisionShape3D *cshape = memnew(CollisionShape3D);
-		cshape->set_shape(shapes[i]);
-		static_body->add_child(cshape, true);
-	}
-	return static_body;
-}
-
-void MeshInstance3D::create_multiple_convex_collisions(const Ref<MeshConvexDecompositionSettings> &p_settings) {
-	StaticBody3D *static_body = Object::cast_to<StaticBody3D>(create_multiple_convex_collisions_node(p_settings));
-	ERR_FAIL_NULL(static_body);
-	static_body->set_name(String(get_name()) + "_col");
-
-	add_child(static_body, true);
-	if (get_owner()) {
-		static_body->set_owner(get_owner());
-		int count = static_body->get_child_count();
-		for (int i = 0; i < count; i++) {
-			CollisionShape3D *cshape = Object::cast_to<CollisionShape3D>(static_body->get_child(i));
-			cshape->set_owner(get_owner());
-		}
-	}
-}
-#endif // PHYSICS_3D_DISABLED
 
 void MeshInstance3D::_notification(int p_what) {
 	switch (p_what) {
@@ -872,33 +754,6 @@ Ref<TriangleMesh> MeshInstance3D::generate_triangle_mesh() const {
 	return Ref<TriangleMesh>();
 }
 
-#ifndef NAVIGATION_3D_DISABLED
-void MeshInstance3D::navmesh_parse_init() {
-	ERR_FAIL_NULL(NavigationServer3D::get_singleton());
-	if (!_navmesh_source_geometry_parser.is_valid()) {
-		_navmesh_source_geometry_parsing_callback = callable_mp_static(&MeshInstance3D::navmesh_parse_source_geometry);
-		_navmesh_source_geometry_parser = NavigationServer3D::get_singleton()->source_geometry_parser_create();
-		NavigationServer3D::get_singleton()->source_geometry_parser_set_callback(_navmesh_source_geometry_parser, _navmesh_source_geometry_parsing_callback);
-	}
-}
-
-void MeshInstance3D::navmesh_parse_source_geometry(const Ref<NavigationMesh> &p_navigation_mesh, Ref<NavigationMeshSourceGeometryData3D> p_source_geometry_data, Node *p_node) {
-	MeshInstance3D *mesh_instance = Object::cast_to<MeshInstance3D>(p_node);
-
-	if (mesh_instance == nullptr) {
-		return;
-	}
-
-	NavigationMesh::ParsedGeometryType parsed_geometry_type = p_navigation_mesh->get_parsed_geometry_type();
-
-	if (parsed_geometry_type == NavigationMesh::PARSED_GEOMETRY_MESH_INSTANCES || parsed_geometry_type == NavigationMesh::PARSED_GEOMETRY_BOTH) {
-		Ref<Mesh> mesh = mesh_instance->get_mesh();
-		if (mesh.is_valid()) {
-			p_source_geometry_data->add_mesh(mesh, mesh_instance->get_global_transform());
-		}
-	}
-}
-#endif // NAVIGATION_3D_DISABLED
 
 void MeshInstance3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_mesh", "mesh"), &MeshInstance3D::set_mesh);
@@ -914,14 +769,6 @@ void MeshInstance3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_surface_override_material", "surface"), &MeshInstance3D::get_surface_override_material);
 	ClassDB::bind_method(D_METHOD("get_active_material", "surface"), &MeshInstance3D::get_active_material);
 
-#ifndef PHYSICS_3D_DISABLED
-	ClassDB::bind_method(D_METHOD("create_trimesh_collision"), &MeshInstance3D::create_trimesh_collision);
-	ClassDB::set_method_flags("MeshInstance3D", "create_trimesh_collision", METHOD_FLAGS_DEFAULT);
-	ClassDB::bind_method(D_METHOD("create_convex_collision", "clean", "simplify"), &MeshInstance3D::create_convex_collision, DEFVAL(true), DEFVAL(false));
-	ClassDB::set_method_flags("MeshInstance3D", "create_convex_collision", METHOD_FLAGS_DEFAULT);
-	ClassDB::bind_method(D_METHOD("create_multiple_convex_collisions", "settings"), &MeshInstance3D::create_multiple_convex_collisions, DEFVAL(Ref<MeshConvexDecompositionSettings>()));
-	ClassDB::set_method_flags("MeshInstance3D", "create_multiple_convex_collisions", METHOD_FLAGS_DEFAULT);
-#endif // PHYSICS_3D_DISABLED
 
 	ClassDB::bind_method(D_METHOD("get_blend_shape_count"), &MeshInstance3D::get_blend_shape_count);
 	ClassDB::bind_method(D_METHOD("find_blend_shape_by_name", "name"), &MeshInstance3D::find_blend_shape_by_name);

@@ -42,23 +42,13 @@
 #include "editor/settings/editor_settings.h"
 #include "scene/3d/importer_mesh_instance_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
-#include "scene/3d/navigation/navigation_region_3d.h"
 #include "scene/3d/occluder_instance_3d.h"
-#include "scene/3d/physics/area_3d.h"
-#include "scene/3d/physics/collision_shape_3d.h"
-#include "scene/3d/physics/static_body_3d.h"
-#include "scene/3d/physics/vehicle_body_3d.h"
 #include "scene/animation/animation_player.h"
-#include "scene/resources/3d/box_shape_3d.h"
 #include "scene/resources/3d/importer_mesh.h"
 #include "scene/resources/3d/mesh_library.h"
-#include "scene/resources/3d/separation_ray_shape_3d.h"
-#include "scene/resources/3d/sphere_shape_3d.h"
-#include "scene/resources/3d/world_boundary_shape_3d.h"
 #include "scene/resources/animation.h"
 #include "scene/resources/bone_map.h"
 #include "scene/resources/packed_scene.h"
-#include "scene/resources/physics_material.h"
 #include "scene/resources/resource_format_text.h"
 
 void EditorSceneFormatImporter::get_extensions(List<String> *r_extensions) const {
@@ -470,22 +460,6 @@ static String _fixstr(const String &p_what, const String &p_str) {
 	return what;
 }
 
-static void _pre_gen_shape_list(Ref<ImporterMesh> &mesh, Vector<Ref<Shape3D>> &r_shape_list, bool p_convex) {
-	ERR_FAIL_COND_MSG(mesh.is_null(), "Cannot generate shape list with null mesh value.");
-	if (!p_convex) {
-		Ref<ConcavePolygonShape3D> shape = mesh->create_trimesh_shape();
-		r_shape_list.push_back(shape);
-	} else {
-		Vector<Ref<Shape3D>> cd;
-		cd.push_back(mesh->create_convex_shape(true, /*Passing false, otherwise VHACD will be used to simplify (Decompose) the Mesh.*/ false));
-		if (cd.size()) {
-			for (int i = 0; i < cd.size(); i++) {
-				r_shape_list.push_back(cd[i]);
-			}
-		}
-	}
-}
-
 struct ScalableNodeCollection {
 	HashSet<Node3D *> node_3ds;
 	HashSet<Ref<ImporterMesh>> importer_meshes;
@@ -662,7 +636,7 @@ void _apply_permanent_scale_to_descendants(Node *p_root_node, Vector3 p_scale) {
 	_apply_scale_to_scalable_node_collection(scalable_node_collection, p_scale);
 }
 
-Node *ResourceImporterScene::_pre_fix_node(Node *p_node, Node *p_root, HashMap<Ref<ImporterMesh>, Vector<Ref<Shape3D>>> &r_collision_map, Pair<PackedVector3Array, PackedInt32Array> *r_occluder_arrays, List<Pair<NodePath, Node *>> &r_node_renames, const HashMap<StringName, Variant> &p_options) {
+Node *ResourceImporterScene::_pre_fix_node(Node *p_node, Node *p_root, Pair<PackedVector3Array, PackedInt32Array> *r_occluder_arrays, List<Pair<NodePath, Node *>> &r_node_renames, const HashMap<StringName, Variant> &p_options) {
 	bool use_name_suffixes = true;
 	if (p_options.has("nodes/use_name_suffixes")) {
 		use_name_suffixes = p_options["nodes/use_name_suffixes"];
@@ -673,7 +647,7 @@ Node *ResourceImporterScene::_pre_fix_node(Node *p_node, Node *p_root, HashMap<R
 
 	// Children first.
 	for (int i = 0; i < p_node->get_child_count(); i++) {
-		Node *r = _pre_fix_node(p_node->get_child(i), p_root, r_collision_map, r_occluder_arrays, r_node_renames, p_options);
+		Node *r = _pre_fix_node(p_node->get_child(i), p_root, r_occluder_arrays, r_node_renames, p_options);
 		if (!r) {
 			i--; // Was erased.
 		}
@@ -791,179 +765,7 @@ Node *ResourceImporterScene::_pre_fix_node(Node *p_node, Node *p_root, HashMap<R
 		return p_node;
 	}
 
-	if (_teststr(name, "colonly") || _teststr(name, "convcolonly")) {
-		if (isroot) {
-			return p_node;
-		}
-
-		String fixed_name;
-		if (_teststr(name, "colonly")) {
-			fixed_name = _fixstr(name, "colonly");
-		} else if (_teststr(name, "convcolonly")) {
-			fixed_name = _fixstr(name, "convcolonly");
-		}
-
-		if (fixed_name.is_empty()) {
-			p_node->set_owner(nullptr);
-			memdelete(p_node);
-			ERR_FAIL_V_MSG(nullptr, vformat("Skipped node `%s` because its name is empty after removing the suffix.", name));
-		}
-
-		ImporterMeshInstance3D *mi = Object::cast_to<ImporterMeshInstance3D>(p_node);
-		if (mi) {
-			Ref<ImporterMesh> mesh = mi->get_mesh();
-
-			if (mesh.is_valid()) {
-				Vector<Ref<Shape3D>> shapes;
-				if (r_collision_map.has(mesh)) {
-					shapes = r_collision_map[mesh];
-				} else if (_teststr(name, "colonly")) {
-					_pre_gen_shape_list(mesh, shapes, false);
-					r_collision_map[mesh] = shapes;
-				} else if (_teststr(name, "convcolonly")) {
-					_pre_gen_shape_list(mesh, shapes, true);
-					r_collision_map[mesh] = shapes;
-				}
-
-				if (shapes.size()) {
-					StaticBody3D *col = memnew(StaticBody3D);
-					col->set_transform(mi->get_transform());
-					col->set_name(fixed_name);
-					_copy_meta(p_node, col);
-					p_node->replace_by(col);
-					p_node->set_owner(nullptr);
-					memdelete(p_node);
-					p_node = col;
-
-					_add_shapes(col, shapes);
-				}
-			}
-
-		} else if (p_node->has_meta("empty_draw_type")) {
-			String empty_draw_type = String(p_node->get_meta("empty_draw_type"));
-			StaticBody3D *sb = memnew(StaticBody3D);
-			sb->set_name(fixed_name);
-			Object::cast_to<Node3D>(sb)->set_transform(Object::cast_to<Node3D>(p_node)->get_transform());
-			_copy_meta(p_node, sb);
-			p_node->replace_by(sb);
-			p_node->set_owner(nullptr);
-			memdelete(p_node);
-			p_node = sb;
-			CollisionShape3D *colshape = memnew(CollisionShape3D);
-			if (empty_draw_type == "CUBE") {
-				Ref<BoxShape3D> boxShape;
-				boxShape.instantiate();
-				boxShape->set_size(Vector3(2, 2, 2));
-				colshape->set_shape(boxShape);
-			} else if (empty_draw_type == "SINGLE_ARROW") {
-				Ref<SeparationRayShape3D> rayShape;
-				rayShape.instantiate();
-				rayShape->set_length(1);
-				colshape->set_shape(rayShape);
-				Object::cast_to<Node3D>(sb)->rotate_x(Math::PI / 2);
-			} else if (empty_draw_type == "IMAGE") {
-				Ref<WorldBoundaryShape3D> world_boundary_shape;
-				world_boundary_shape.instantiate();
-				colshape->set_shape(world_boundary_shape);
-			} else {
-				Ref<SphereShape3D> sphereShape;
-				sphereShape.instantiate();
-				sphereShape->set_radius(1);
-				colshape->set_shape(sphereShape);
-			}
-			sb->add_child(colshape, true);
-			colshape->set_owner(sb->get_owner());
-		}
-
-	} else if (_teststr(name, "rigid") && Object::cast_to<ImporterMeshInstance3D>(p_node)) {
-		if (isroot) {
-			return p_node;
-		}
-
-		ImporterMeshInstance3D *mi = Object::cast_to<ImporterMeshInstance3D>(p_node);
-		Ref<ImporterMesh> mesh = mi->get_mesh();
-
-		if (mesh.is_valid()) {
-			Vector<Ref<Shape3D>> shapes;
-			if (r_collision_map.has(mesh)) {
-				shapes = r_collision_map[mesh];
-			} else {
-				_pre_gen_shape_list(mesh, shapes, true);
-			}
-
-			RigidBody3D *rigid_body = memnew(RigidBody3D);
-			rigid_body->set_name(_fixstr(name, "rigid_body"));
-			_copy_meta(p_node, rigid_body);
-			p_node->replace_by(rigid_body);
-			rigid_body->set_transform(mi->get_transform());
-			p_node = rigid_body;
-			mi->set_transform(Transform3D());
-			rigid_body->add_child(mi, true);
-			mi->set_owner(rigid_body->get_owner());
-
-			_add_shapes(rigid_body, shapes);
-		}
-
-	} else if ((_teststr(name, "col") || (_teststr(name, "convcol"))) && Object::cast_to<ImporterMeshInstance3D>(p_node)) {
-		ImporterMeshInstance3D *mi = Object::cast_to<ImporterMeshInstance3D>(p_node);
-
-		Ref<ImporterMesh> mesh = mi->get_mesh();
-
-		if (mesh.is_valid()) {
-			Vector<Ref<Shape3D>> shapes;
-			String fixed_name;
-			if (r_collision_map.has(mesh)) {
-				shapes = r_collision_map[mesh];
-			} else if (_teststr(name, "col")) {
-				_pre_gen_shape_list(mesh, shapes, false);
-				r_collision_map[mesh] = shapes;
-			} else if (_teststr(name, "convcol")) {
-				_pre_gen_shape_list(mesh, shapes, true);
-				r_collision_map[mesh] = shapes;
-			}
-
-			if (_teststr(name, "col")) {
-				fixed_name = _fixstr(name, "col");
-			} else if (_teststr(name, "convcol")) {
-				fixed_name = _fixstr(name, "convcol");
-			}
-
-			if (!fixed_name.is_empty()) {
-				if (mi->get_parent() && !mi->get_parent()->has_node(fixed_name)) {
-					mi->set_name(fixed_name);
-				}
-			}
-
-			if (shapes.size()) {
-				StaticBody3D *col = memnew(StaticBody3D);
-				mi->add_child(col, true);
-				col->set_owner(mi->get_owner());
-
-				_add_shapes(col, shapes);
-			}
-		}
-
-	} else if (_teststr(name, "navmesh") && Object::cast_to<ImporterMeshInstance3D>(p_node)) {
-		if (isroot) {
-			return p_node;
-		}
-
-		ImporterMeshInstance3D *mi = Object::cast_to<ImporterMeshInstance3D>(p_node);
-
-		Ref<ImporterMesh> mesh = mi->get_mesh();
-		ERR_FAIL_COND_V(mesh.is_null(), nullptr);
-		NavigationRegion3D *nmi = memnew(NavigationRegion3D);
-
-		nmi->set_name(_fixstr(name, "navmesh"));
-		Ref<NavigationMesh> nmesh = mesh->create_navigation_mesh();
-		nmi->set_navigation_mesh(nmesh);
-		Object::cast_to<Node3D>(nmi)->set_transform(mi->get_transform());
-		_copy_meta(p_node, nmi);
-		p_node->replace_by(nmi);
-		p_node->set_owner(nullptr);
-		memdelete(p_node);
-		p_node = nmi;
-	} else if (_teststr(name, "occ") || _teststr(name, "occonly")) {
+	if (_teststr(name, "occ") || _teststr(name, "occonly")) {
 		if (isroot) {
 			return p_node;
 		}
@@ -989,78 +791,16 @@ Node *ResourceImporterScene::_pre_fix_node(Node *p_node, Node *p_root, HashMap<R
 				}
 			}
 		}
-	} else if (_teststr(name, "vehicle")) {
-		if (isroot) {
-			return p_node;
-		}
-
-		Node *owner = p_node->get_owner();
-		Node3D *s = Object::cast_to<Node3D>(p_node);
-		VehicleBody3D *bv = memnew(VehicleBody3D);
-		String n = _fixstr(p_node->get_name(), "vehicle");
-		bv->set_name(n);
-		_copy_meta(p_node, bv);
-		p_node->replace_by(bv);
-		p_node->set_name(n);
-		bv->add_child(p_node);
-		bv->set_owner(owner);
-		p_node->set_owner(owner);
-		bv->set_transform(s->get_transform());
-		s->set_transform(Transform3D());
-
-		p_node = bv;
-	} else if (_teststr(name, "wheel")) {
-		if (isroot) {
-			return p_node;
-		}
-
-		Node *owner = p_node->get_owner();
-		Node3D *s = Object::cast_to<Node3D>(p_node);
-		VehicleWheel3D *bv = memnew(VehicleWheel3D);
-		String n = _fixstr(p_node->get_name(), "wheel");
-		bv->set_name(n);
-		_copy_meta(p_node, bv);
-		p_node->replace_by(bv);
-		p_node->set_name(n);
-		bv->add_child(p_node);
-		bv->set_owner(owner);
-		p_node->set_owner(owner);
-		bv->set_transform(s->get_transform());
-		s->set_transform(Transform3D());
-
-		p_node = bv;
 	} else if (Object::cast_to<ImporterMeshInstance3D>(p_node)) {
-		//last attempt, maybe collision inside the mesh data
-
+		// Last attempt: an occluder named in the mesh data.
 		ImporterMeshInstance3D *mi = Object::cast_to<ImporterMeshInstance3D>(p_node);
 
 		Ref<ImporterMesh> mesh = mi->get_mesh();
-		if (mesh.is_valid()) {
-			Vector<Ref<Shape3D>> shapes;
-			if (r_collision_map.has(mesh)) {
-				shapes = r_collision_map[mesh];
-			} else if (_teststr(mesh->get_name(), "col")) {
-				_pre_gen_shape_list(mesh, shapes, false);
-				r_collision_map[mesh] = shapes;
-				mesh->set_name(_fixstr(mesh->get_name(), "col"));
-			} else if (_teststr(mesh->get_name(), "convcol")) {
-				_pre_gen_shape_list(mesh, shapes, true);
-				r_collision_map[mesh] = shapes;
-				mesh->set_name(_fixstr(mesh->get_name(), "convcol"));
-			} else if (_teststr(mesh->get_name(), "occ")) {
-				if (r_occluder_arrays) {
-					OccluderInstance3D::bake_single_node(mi, 0.0f, r_occluder_arrays->first, r_occluder_arrays->second);
-				}
-				mesh->set_name(_fixstr(mesh->get_name(), "occ"));
+		if (mesh.is_valid() && _teststr(mesh->get_name(), "occ")) {
+			if (r_occluder_arrays) {
+				OccluderInstance3D::bake_single_node(mi, 0.0f, r_occluder_arrays->first, r_occluder_arrays->second);
 			}
-
-			if (shapes.size()) {
-				StaticBody3D *col = memnew(StaticBody3D);
-				p_node->add_child(col, true);
-				col->set_owner(p_node->get_owner());
-
-				_add_shapes(col, shapes);
-			}
+			mesh->set_name(_fixstr(mesh->get_name(), "occ"));
 		}
 	}
 
@@ -1444,10 +1184,10 @@ Node *ResourceImporterScene::_replace_node_with_type_and_script(Node *p_node, St
 	return p_node;
 }
 
-Node *ResourceImporterScene::_post_fix_node(Node *p_node, Node *p_root, HashMap<Ref<ImporterMesh>, Vector<Ref<Shape3D>>> &collision_map, Pair<PackedVector3Array, PackedInt32Array> &r_occluder_arrays, HashSet<Ref<ImporterMesh>> &r_scanned_meshes, const Dictionary &p_node_data, const Dictionary &p_material_data, const Dictionary &p_animation_data, float p_animation_fps, float p_applied_root_scale, const String &p_source_file, const HashMap<StringName, Variant> &p_options) {
+Node *ResourceImporterScene::_post_fix_node(Node *p_node, Node *p_root, Pair<PackedVector3Array, PackedInt32Array> &r_occluder_arrays, HashSet<Ref<ImporterMesh>> &r_scanned_meshes, const Dictionary &p_node_data, const Dictionary &p_material_data, const Dictionary &p_animation_data, float p_animation_fps, float p_applied_root_scale, const String &p_source_file, const HashMap<StringName, Variant> &p_options) {
 	// children first
 	for (int i = 0; i < p_node->get_child_count(); i++) {
-		Node *r = _post_fix_node(p_node->get_child(i), p_root, collision_map, r_occluder_arrays, r_scanned_meshes, p_node_data, p_material_data, p_animation_data, p_animation_fps, p_applied_root_scale, p_source_file, p_options);
+		Node *r = _post_fix_node(p_node->get_child(i), p_root, r_occluder_arrays, r_scanned_meshes, p_node_data, p_material_data, p_animation_data, p_animation_fps, p_applied_root_scale, p_source_file, p_options);
 		if (!r) {
 			i--; //was erased
 		}
@@ -1701,157 +1441,6 @@ Node *ResourceImporterScene::_post_fix_node(Node *p_node, Node *p_root, HashMap<
 				}
 
 				r_scanned_meshes.insert(m);
-			}
-
-			if (node_settings.has("generate/physics")) {
-				int mesh_physics_mode = MeshPhysicsMode::MESH_PHYSICS_DISABLED;
-
-				const bool generate_collider = node_settings["generate/physics"];
-				if (generate_collider) {
-					mesh_physics_mode = MeshPhysicsMode::MESH_PHYSICS_MESH_AND_STATIC_COLLIDER;
-					if (node_settings.has("physics/body_type")) {
-						const BodyType body_type = (BodyType)node_settings["physics/body_type"].operator int();
-						switch (body_type) {
-							case BODY_TYPE_STATIC:
-								mesh_physics_mode = MeshPhysicsMode::MESH_PHYSICS_MESH_AND_STATIC_COLLIDER;
-								break;
-							case BODY_TYPE_DYNAMIC:
-								mesh_physics_mode = MeshPhysicsMode::MESH_PHYSICS_RIGID_BODY_AND_MESH;
-								break;
-							case BODY_TYPE_AREA:
-								mesh_physics_mode = MeshPhysicsMode::MESH_PHYSICS_AREA_ONLY;
-								break;
-						}
-					}
-				}
-
-				if (mesh_physics_mode != MeshPhysicsMode::MESH_PHYSICS_DISABLED) {
-					Vector<Ref<Shape3D>> shapes;
-					if (collision_map.has(m)) {
-						shapes = collision_map[m];
-					} else {
-						shapes = get_collision_shapes(
-								m,
-								node_settings,
-								p_applied_root_scale);
-					}
-
-					if (shapes.size()) {
-						CollisionObject3D *base = nullptr;
-						switch (mesh_physics_mode) {
-							case MESH_PHYSICS_MESH_AND_STATIC_COLLIDER: {
-								StaticBody3D *col = memnew(StaticBody3D);
-								p_node->add_child(col, true);
-								col->set_owner(p_node->get_owner());
-								col->set_transform(get_collision_shapes_transform(node_settings));
-								col->set_position(p_applied_root_scale * col->get_position());
-								const Ref<PhysicsMaterial> &pmo = node_settings["physics/physics_material_override"];
-								if (pmo.is_valid()) {
-									col->set_physics_material_override(pmo);
-								}
-								base = col;
-							} break;
-							case MESH_PHYSICS_RIGID_BODY_AND_MESH: {
-								NodePath skeleton_path = mi->get_skeleton_path();
-								Skeleton3D *skeleton = nullptr;
-								if (!skeleton_path.is_empty()) {
-									skeleton = Object::cast_to<Skeleton3D>(mi->get_node_or_null(skeleton_path));
-								}
-								RigidBody3D *rigid_body = memnew(RigidBody3D);
-								rigid_body->set_name(p_node->get_name());
-								_copy_meta(p_node, rigid_body);
-								p_node->replace_by(rigid_body);
-								rigid_body->set_transform(mi->get_transform() * get_collision_shapes_transform(node_settings));
-								rigid_body->set_position(p_applied_root_scale * rigid_body->get_position());
-								p_node = rigid_body;
-								mi->set_transform(Transform3D());
-								rigid_body->add_child(mi, true);
-								mi->set_owner(rigid_body->get_owner());
-								const Ref<PhysicsMaterial> &pmo = node_settings["physics/physics_material_override"];
-								if (pmo.is_valid()) {
-									rigid_body->set_physics_material_override(pmo);
-								}
-								base = rigid_body;
-								if (skeleton) {
-									skeleton_path = mi->get_path_to(skeleton);
-									mi->set_skeleton_path(skeleton_path);
-								}
-							} break;
-							case MESH_PHYSICS_STATIC_COLLIDER_ONLY: {
-								StaticBody3D *col = memnew(StaticBody3D);
-								col->set_transform(mi->get_transform() * get_collision_shapes_transform(node_settings));
-								col->set_position(p_applied_root_scale * col->get_position());
-								col->set_name(p_node->get_name());
-								_copy_meta(p_node, col);
-								p_node->replace_by(col);
-								p_node->set_owner(nullptr);
-								memdelete(p_node);
-								p_node = col;
-								const Ref<PhysicsMaterial> &pmo = node_settings["physics/physics_material_override"];
-								if (pmo.is_valid()) {
-									col->set_physics_material_override(pmo);
-								}
-								base = col;
-							} break;
-							case MESH_PHYSICS_AREA_ONLY: {
-								Area3D *area = memnew(Area3D);
-								area->set_transform(mi->get_transform() * get_collision_shapes_transform(node_settings));
-								area->set_position(p_applied_root_scale * area->get_position());
-								area->set_name(p_node->get_name());
-								_copy_meta(p_node, area);
-								p_node->replace_by(area);
-								p_node->set_owner(nullptr);
-								memdelete(p_node);
-								p_node = area;
-								base = area;
-
-							} break;
-						}
-
-						base->set_collision_layer(node_settings["physics/layer"]);
-						base->set_collision_mask(node_settings["physics/mask"]);
-
-						for (const Ref<Shape3D> &E : shapes) {
-							CollisionShape3D *cshape = memnew(CollisionShape3D);
-							cshape->set_shape(E);
-							base->add_child(cshape, true);
-
-							cshape->set_owner(base->get_owner());
-						}
-					}
-				}
-			}
-		}
-	}
-
-	//navmesh (node may have changed type above)
-	if (Object::cast_to<ImporterMeshInstance3D>(p_node)) {
-		ImporterMeshInstance3D *mi = Object::cast_to<ImporterMeshInstance3D>(p_node);
-
-		Ref<ImporterMesh> m = mi->get_mesh();
-
-		if (m.is_valid()) {
-			if (node_settings.has("generate/navmesh")) {
-				int navmesh_mode = node_settings["generate/navmesh"];
-
-				if (navmesh_mode != NAVMESH_DISABLED) {
-					NavigationRegion3D *nmi = memnew(NavigationRegion3D);
-
-					Ref<NavigationMesh> nmesh = m->create_navigation_mesh();
-					nmi->set_navigation_mesh(nmesh);
-
-					if (navmesh_mode == NAVMESH_NAVMESH_ONLY) {
-						nmi->set_transform(mi->get_transform());
-						_copy_meta(p_node, nmi);
-						p_node->replace_by(nmi);
-						p_node->set_owner(nullptr);
-						memdelete(p_node);
-						p_node = nmi;
-					} else {
-						mi->add_child(nmi, true);
-						nmi->set_owner(mi->get_owner());
-					}
-				}
 			}
 		}
 	}
@@ -2244,14 +1833,6 @@ void ResourceImporterScene::get_internal_import_options(InternalImportCategory p
 		case INTERNAL_IMPORT_CATEGORY_MESH_3D_NODE: {
 			r_options->push_back(ImportOption(PropertyInfo(Variant::OBJECT, "node/script", PROPERTY_HINT_RESOURCE_TYPE, Script::get_class_static()), Variant()));
 			r_options->push_back(ImportOption(PropertyInfo(Variant::BOOL, "import/skip_import", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED), false));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::BOOL, "generate/physics", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED), false));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "generate/navmesh", PROPERTY_HINT_ENUM, "Disabled,Mesh + NavMesh,NavMesh Only"), 0));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "physics/body_type", PROPERTY_HINT_ENUM, "StaticBody3D,RigidBody3D,Area3D"), 0));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "physics/shape_type", PROPERTY_HINT_ENUM, "Decompose Convex (Slow),Single Convex (Average),Trimesh (Slow),Box (Fast),Sphere (Fast),Cylinder (Average),Capsule (Fast),Automatic", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED), 7));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::OBJECT, "physics/physics_material_override", PROPERTY_HINT_RESOURCE_TYPE, PhysicsMaterial::get_class_static()), Variant()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "physics/layer", PROPERTY_HINT_LAYERS_3D_PHYSICS), 1));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "physics/mask", PROPERTY_HINT_LAYERS_3D_PHYSICS), 1));
-
 			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "mesh_instance/layers", PROPERTY_HINT_LAYERS_3D_RENDER), 1));
 			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "mesh_instance/visibility_range_begin", PROPERTY_HINT_RANGE, "0.0,4096.0,0.01,or_greater,suffix:m"), 0.0f));
 			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "mesh_instance/visibility_range_begin_margin", PROPERTY_HINT_RANGE, "0.0,4096.0,0.01,or_greater,suffix:m"), 0.0f));
@@ -2259,32 +1840,6 @@ void ResourceImporterScene::get_internal_import_options(InternalImportCategory p
 			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "mesh_instance/visibility_range_end_margin", PROPERTY_HINT_RANGE, "0.0,4096.0,0.01,or_greater,suffix:m"), 0.0f));
 			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "mesh_instance/visibility_range_fade_mode", PROPERTY_HINT_ENUM, "Disabled,Self,Dependencies"), GeometryInstance3D::VISIBILITY_RANGE_FADE_DISABLED));
 			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "mesh_instance/cast_shadow", PROPERTY_HINT_ENUM, "Off,On,Double-Sided,Shadows Only"), GeometryInstance3D::SHADOW_CASTING_SETTING_ON));
-
-			// Decomposition
-			Ref<MeshConvexDecompositionSettings> decomposition_default = Ref<MeshConvexDecompositionSettings>();
-			decomposition_default.instantiate();
-			r_options->push_back(ImportOption(PropertyInfo(Variant::BOOL, "decomposition/advanced", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED), false));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "decomposition/precision", PROPERTY_HINT_RANGE, "1,10,1"), 5));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "decomposition/max_concavity", PROPERTY_HINT_RANGE, "0.0,1.0,0.001", PROPERTY_USAGE_DEFAULT), decomposition_default->get_max_concavity()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "decomposition/symmetry_planes_clipping_bias", PROPERTY_HINT_RANGE, "0.0,1.0,0.001", PROPERTY_USAGE_DEFAULT), decomposition_default->get_symmetry_planes_clipping_bias()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "decomposition/revolution_axes_clipping_bias", PROPERTY_HINT_RANGE, "0.0,1.0,0.001", PROPERTY_USAGE_DEFAULT), decomposition_default->get_revolution_axes_clipping_bias()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "decomposition/min_volume_per_convex_hull", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), decomposition_default->get_min_volume_per_convex_hull()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "decomposition/resolution", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), decomposition_default->get_resolution()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "decomposition/max_num_vertices_per_convex_hull", PROPERTY_HINT_RANGE, "5,512,1", PROPERTY_USAGE_DEFAULT), decomposition_default->get_max_num_vertices_per_convex_hull()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "decomposition/plane_downsampling", PROPERTY_HINT_RANGE, "1,16,1", PROPERTY_USAGE_DEFAULT), decomposition_default->get_plane_downsampling()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "decomposition/convexhull_downsampling", PROPERTY_HINT_RANGE, "1,16,1", PROPERTY_USAGE_DEFAULT), decomposition_default->get_convex_hull_downsampling()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::BOOL, "decomposition/normalize_mesh", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), decomposition_default->get_normalize_mesh()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "decomposition/mode", PROPERTY_HINT_ENUM, "Voxel,Tetrahedron", PROPERTY_USAGE_DEFAULT), static_cast<int>(decomposition_default->get_mode())));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::BOOL, "decomposition/convexhull_approximation", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), decomposition_default->get_convex_hull_approximation()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "decomposition/max_convex_hulls", PROPERTY_HINT_RANGE, "1,100,1", PROPERTY_USAGE_DEFAULT), decomposition_default->get_max_convex_hulls()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::BOOL, "decomposition/project_hull_vertices", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), decomposition_default->get_project_hull_vertices()));
-
-			// Primitives: Box, Sphere, Cylinder, Capsule.
-			r_options->push_back(ImportOption(PropertyInfo(Variant::VECTOR3, "primitive/size", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), Vector3(2.0, 2.0, 2.0)));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "primitive/height", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), 1.0));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "primitive/radius", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), 1.0));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::VECTOR3, "primitive/position", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), Vector3()));
-			r_options->push_back(ImportOption(PropertyInfo(Variant::VECTOR3, "primitive/rotation", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_DEFAULT), Vector3()));
 
 			r_options->push_back(ImportOption(PropertyInfo(Variant::INT, "generate/occluder", PROPERTY_HINT_ENUM, "Disabled,Mesh + Occluder,Occluder Only", PROPERTY_USAGE_DEFAULT | PROPERTY_USAGE_UPDATE_ALL_IF_MODIFIED), 0));
 			r_options->push_back(ImportOption(PropertyInfo(Variant::FLOAT, "occluder/simplification_distance", PROPERTY_HINT_RANGE, "0.0,2.0,0.01", PROPERTY_USAGE_DEFAULT), 0.1f));
@@ -2385,65 +1940,6 @@ bool ResourceImporterScene::get_internal_option_visibility(InternalImportCategor
 		case INTERNAL_IMPORT_CATEGORY_NODE: {
 		} break;
 		case INTERNAL_IMPORT_CATEGORY_MESH_3D_NODE: {
-			const bool generate_physics =
-					p_options.has("generate/physics") &&
-					p_options["generate/physics"].operator bool();
-
-			if (p_option.contains("physics/")) {
-				// Show if need to generate collisions.
-				return generate_physics;
-			}
-
-			if (p_option.contains("decomposition/")) {
-				// Show if need to generate collisions.
-				if (generate_physics &&
-						// Show if convex is enabled.
-						p_options["physics/shape_type"] == Variant(SHAPE_TYPE_DECOMPOSE_CONVEX)) {
-					if (p_option == "decomposition/advanced") {
-						return true;
-					}
-
-					const bool decomposition_advanced =
-							p_options.has("decomposition/advanced") &&
-							p_options["decomposition/advanced"].operator bool();
-
-					if (p_option == "decomposition/precision") {
-						return !decomposition_advanced;
-					} else {
-						return decomposition_advanced;
-					}
-				}
-
-				return false;
-			}
-
-			if (p_option == "primitive/position" || p_option == "primitive/rotation") {
-				const ShapeType physics_shape = (ShapeType)p_options["physics/shape_type"].operator int();
-				return generate_physics &&
-						physics_shape >= SHAPE_TYPE_BOX;
-			}
-
-			if (p_option == "primitive/size") {
-				const ShapeType physics_shape = (ShapeType)p_options["physics/shape_type"].operator int();
-				return generate_physics &&
-						physics_shape == SHAPE_TYPE_BOX;
-			}
-
-			if (p_option == "primitive/radius") {
-				const ShapeType physics_shape = (ShapeType)p_options["physics/shape_type"].operator int();
-				return generate_physics &&
-						(physics_shape == SHAPE_TYPE_SPHERE ||
-								physics_shape == SHAPE_TYPE_CYLINDER ||
-								physics_shape == SHAPE_TYPE_CAPSULE);
-			}
-
-			if (p_option == "primitive/height") {
-				const ShapeType physics_shape = (ShapeType)p_options["physics/shape_type"].operator int();
-				return generate_physics &&
-						(physics_shape == SHAPE_TYPE_CYLINDER ||
-								physics_shape == SHAPE_TYPE_CAPSULE);
-			}
-
 			if (p_option == "occluder/simplification_distance") {
 				// Show only if occluder generation is enabled
 				return p_options.has("generate/occluder") && p_options["generate/occluder"].operator signed int() != OCCLUDER_DISABLED;
@@ -2586,13 +2082,6 @@ bool ResourceImporterScene::get_internal_option_update_view_required(InternalImp
 		case INTERNAL_IMPORT_CATEGORY_NODE: {
 		} break;
 		case INTERNAL_IMPORT_CATEGORY_MESH_3D_NODE: {
-			if (
-					p_option == "generate/physics" ||
-					p_option == "physics/shape_type" ||
-					p_option.contains("decomposition/") ||
-					p_option.contains("primitive/")) {
-				return true;
-			}
 		} break;
 		case INTERNAL_IMPORT_CATEGORY_MESH: {
 		} break;
@@ -2919,16 +2408,6 @@ Node *ResourceImporterScene::_generate_meshes(Node *p_node, const Dictionary &p_
 	return p_node;
 }
 
-void ResourceImporterScene::_add_shapes(Node *p_node, const Vector<Ref<Shape3D>> &p_shapes) {
-	for (const Ref<Shape3D> &E : p_shapes) {
-		CollisionShape3D *cshape = memnew(CollisionShape3D);
-		cshape->set_shape(E);
-		p_node->add_child(cshape, true);
-
-		cshape->set_owner(p_node->get_owner());
-	}
-}
-
 void ResourceImporterScene::_copy_meta(Object *p_src_object, Object *p_dst_object) {
 	List<StringName> meta_list;
 	p_src_object->get_meta_list(&meta_list);
@@ -3125,9 +2604,8 @@ Node *ResourceImporterScene::pre_import(const String &p_source_file, const HashM
 
 	_pre_fix_global(scene, p_options);
 
-	HashMap<Ref<ImporterMesh>, Vector<Ref<Shape3D>>> collision_map;
 	List<Pair<NodePath, Node *>> node_renames;
-	_pre_fix_node(scene, scene, collision_map, nullptr, node_renames, p_options);
+	_pre_fix_node(scene, scene, nullptr, node_renames, p_options);
 
 	return scene;
 }
@@ -3298,11 +2776,10 @@ Error ResourceImporterScene::import(ResourceUID::ID p_source_id, const String &p
 	_pre_fix_global(scene, p_options);
 
 	HashSet<Ref<ImporterMesh>> scanned_meshes;
-	HashMap<Ref<ImporterMesh>, Vector<Ref<Shape3D>>> collision_map;
 	Pair<PackedVector3Array, PackedInt32Array> occluder_arrays;
 	List<Pair<NodePath, Node *>> node_renames;
 
-	_pre_fix_node(scene, scene, collision_map, &occluder_arrays, node_renames, p_options);
+	_pre_fix_node(scene, scene, &occluder_arrays, node_renames, p_options);
 
 	for (int i = 0; i < post_importer_plugins.size(); i++) {
 		post_importer_plugins.write[i]->pre_process(scene, p_options);
@@ -3335,7 +2812,7 @@ Error ResourceImporterScene::import(ResourceUID::ID p_source_id, const String &p
 	}
 	bool remove_immutable_tracks = p_options.has("animation/remove_immutable_tracks") ? (bool)p_options["animation/remove_immutable_tracks"] : true;
 	_pre_fix_animations(scene, scene, node_data, animation_data, fps);
-	_post_fix_node(scene, scene, collision_map, occluder_arrays, scanned_meshes, node_data, material_data, animation_data, fps, apply_root ? root_scale : 1.0, p_source_file, p_options);
+	_post_fix_node(scene, scene, occluder_arrays, scanned_meshes, node_data, material_data, animation_data, fps, apply_root ? root_scale : 1.0, p_source_file, p_options);
 	_post_fix_animations(scene, scene, node_data, animation_data, fps, remove_immutable_tracks);
 
 	String root_type = p_options["nodes/root_type"];

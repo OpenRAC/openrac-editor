@@ -41,9 +41,6 @@
 #include "servers/audio/audio_server.h"
 #include "servers/audio/audio_stream.h"
 
-#ifndef PHYSICS_2D_DISABLED
-#include "scene/2d/physics/area_2d.h"
-#endif // PHYSICS_2D_DISABLED
 
 void AudioStreamPlayer2D::_notification(int p_what) {
 	internal->notification(p_what);
@@ -81,41 +78,6 @@ void AudioStreamPlayer2D::_notification(int p_what) {
 
 // Interacts with PhysicsServer2D, so can only be called during _physics_process.
 StringName AudioStreamPlayer2D::_get_actual_bus() {
-#ifndef PHYSICS_2D_DISABLED
-	if (area_mask == 0) {
-		return internal->bus;
-	}
-
-	Vector2 global_pos = get_global_position();
-
-	//check if any area is diverting sound into a bus
-	Ref<World2D> world_2d = get_world_2d();
-	ERR_FAIL_COND_V(world_2d.is_null(), SceneStringName(Master));
-
-	PhysicsDirectSpaceState2D *space_state = PhysicsServer2D::get_singleton()->space_get_direct_state(world_2d->get_space());
-	ERR_FAIL_NULL_V(space_state, SceneStringName(Master));
-	PhysicsDirectSpaceState2D::ShapeResult sr[MAX_INTERSECT_AREAS];
-
-	PhysicsDirectSpaceState2D::PointParameters point_params;
-	point_params.position = global_pos;
-	point_params.collision_mask = area_mask;
-	point_params.collide_with_bodies = false;
-	point_params.collide_with_areas = true;
-
-	int areas = space_state->intersect_point(point_params, sr, MAX_INTERSECT_AREAS);
-	for (int i = 0; i < areas; i++) {
-		Area2D *area2d = Object::cast_to<Area2D>(sr[i].collider);
-		if (!area2d) {
-			continue;
-		}
-
-		if (!area2d->is_overriding_audio_bus()) {
-			continue;
-		}
-
-		return area2d->get_audio_bus_name();
-	}
-#endif // PHYSICS_2D_DISABLED
 
 	return internal->bus;
 }

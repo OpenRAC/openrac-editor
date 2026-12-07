@@ -41,9 +41,6 @@
 #include "scene/main/viewport.h"
 #include "servers/audio/audio_stream.h"
 
-#ifndef PHYSICS_3D_DISABLED
-#include "scene/3d/physics/area_3d.h"
-#endif // PHYSICS_3D_DISABLED
 
 // Based on "A Novel Multichannel Panning Method for Standard and Arbitrary Loudspeaker Configurations" by Ramy Sadek and Chris Kyriakakis (2004)
 // Speaker-Placement Correction Amplitude Panning (SPCAP)
@@ -160,75 +157,6 @@ AudioFrame AudioStreamPlayer3D::_calc_output_vol_stereo(const Vector3 &source_di
 	return AudioFrame(sqrt((-fcosx + 1.0) / 2.0), sqrt((fcosx + 1.0) / 2.0));
 }
 
-#ifndef PHYSICS_3D_DISABLED
-void AudioStreamPlayer3D::_calc_reverb_vol(Area3D *area, Vector3 listener_area_pos, const FixedVector<AudioFrame, VOLUME_VECTOR_SIZE> &direct_path_vol, FixedVector<AudioFrame, VOLUME_VECTOR_SIZE> &reverb_vol) {
-	reverb_vol.resize_uninitialized(VOLUME_VECTOR_SIZE);
-	for (AudioFrame &frame : reverb_vol) {
-		frame = AudioFrame(0, 0);
-	}
-
-	float uniformity = area->get_reverb_uniformity();
-	float area_send = area->get_reverb_amount();
-
-	if (uniformity > 0.0) {
-		float distance = listener_area_pos.length();
-		float attenuation = Math::db_to_linear(_get_attenuation_db(distance));
-
-		// Determine the fraction of sound that would come from each speaker if they were all driven uniformly.
-		float center_val[3] = { 0.5f, 0.25f, 0.16666f };
-		int channel_count = AudioServer::get_singleton()->get_channel_count();
-		AudioFrame center_frame(center_val[channel_count - 1], center_val[channel_count - 1]);
-
-		if (attenuation < 1.0) {
-			//pan the uniform sound
-			Vector3 rev_pos = listener_area_pos;
-			rev_pos.y = 0;
-			rev_pos.normalize();
-
-			// Stereo pair.
-			float c = rev_pos.x * 0.5 + 0.5;
-			reverb_vol[0].left = 1.0 - c;
-			reverb_vol[0].right = c;
-
-			if (channel_count >= 3) {
-				// Center pair + Side pair
-				float xl = Vector3(-1, 0, -1).normalized().dot(rev_pos) * 0.5 + 0.5;
-				float xr = Vector3(1, 0, -1).normalized().dot(rev_pos) * 0.5 + 0.5;
-
-				reverb_vol[1].left = xl;
-				reverb_vol[1].right = xr;
-				reverb_vol[2].left = 1.0 - xr;
-				reverb_vol[2].right = 1.0 - xl;
-			}
-
-			if (channel_count >= 4) {
-				// Rear pair
-				// FIXME: Not sure what math should be done here
-				reverb_vol[3].left = 1.0 - c;
-				reverb_vol[3].right = c;
-			}
-
-			for (int i = 0; i < channel_count; i++) {
-				reverb_vol[i] = reverb_vol[i].lerp(center_frame, attenuation);
-			}
-		} else {
-			for (int i = 0; i < channel_count; i++) {
-				reverb_vol[i] = center_frame;
-			}
-		}
-
-		for (int i = 0; i < channel_count; i++) {
-			reverb_vol[i] = direct_path_vol[i].lerp(reverb_vol[i] * attenuation, uniformity);
-			reverb_vol[i] *= area_send;
-		}
-
-	} else {
-		for (int i = 0; i < 4; i++) {
-			reverb_vol[i] = direct_path_vol[i] * area_send;
-		}
-	}
-}
-#endif // PHYSICS_3D_DISABLED
 
 float AudioStreamPlayer3D::_get_attenuation_db(float p_distance) const {
 	float att = 0;
@@ -303,59 +231,9 @@ void AudioStreamPlayer3D::_notification(int p_what) {
 	}
 }
 
-#ifndef PHYSICS_3D_DISABLED
-// Interacts with PhysicsServer3D, so can only be called during _physics_process
-Area3D *AudioStreamPlayer3D::_get_overriding_area() {
-	if (area_mask == 0) {
-		return nullptr;
-	}
-
-	//check if any area is diverting sound into a bus
-	Ref<World3D> world_3d = get_world_3d();
-	ERR_FAIL_COND_V(world_3d.is_null(), nullptr);
-
-	Vector3 global_pos = get_global_transform().origin;
-
-	PhysicsDirectSpaceState3D *space_state = PhysicsServer3D::get_singleton()->space_get_direct_state(world_3d->get_space());
-
-	PhysicsDirectSpaceState3D::ShapeResult sr[MAX_INTERSECT_AREAS];
-
-	PhysicsDirectSpaceState3D::PointParameters point_params;
-	point_params.position = global_pos;
-	point_params.collision_mask = area_mask;
-	point_params.collide_with_bodies = false;
-	point_params.collide_with_areas = true;
-
-	int areas = space_state->intersect_point(point_params, sr, MAX_INTERSECT_AREAS);
-
-	for (int i = 0; i < areas; i++) {
-		if (!sr[i].collider) {
-			continue;
-		}
-
-		Area3D *tarea = Object::cast_to<Area3D>(sr[i].collider);
-		if (!tarea) {
-			continue;
-		}
-
-		if (!tarea->is_overriding_audio_bus() && !tarea->is_using_reverb_bus()) {
-			continue;
-		}
-
-		return tarea;
-	}
-	return nullptr;
-}
-#endif // PHYSICS_3D_DISABLED
 
 // Interacts with PhysicsServer3D, so can only be called during _physics_process.
 StringName AudioStreamPlayer3D::_get_actual_bus() {
-#ifndef PHYSICS_3D_DISABLED
-	Area3D *overriding_area = _get_overriding_area();
-	if (overriding_area && overriding_area->is_overriding_audio_bus() && !overriding_area->is_using_reverb_bus()) {
-		return overriding_area->get_audio_bus_name();
-	}
-#endif // PHYSICS_3D_DISABLED
 	return internal->bus;
 }
 
@@ -403,10 +281,6 @@ Vector<AudioFrame> AudioStreamPlayer3D::_update_panning() {
 	HashSet<Camera3D *> cameras(world_3d->get_cameras());
 	cameras.insert(get_viewport()->get_camera_3d());
 
-#ifndef PHYSICS_3D_DISABLED
-	PhysicsDirectSpaceState3D *space_state = PhysicsServer3D::get_singleton()->space_get_direct_state(world_3d->get_space());
-	Area3D *area = _get_overriding_area();
-#endif // PHYSICS_3D_DISABLED
 
 	// set pitch to default value
 	// this will only change if the Doppler effect is activated
@@ -445,24 +319,10 @@ Vector<AudioFrame> AudioStreamPlayer3D::_update_panning() {
 
 		float dist = local_pos.length();
 
-#ifndef PHYSICS_3D_DISABLED
-		Vector3 area_sound_pos;
-		Vector3 listener_area_pos;
-
-		if (area && area->is_using_reverb_bus() && area->get_reverb_uniformity() > 0) {
-			area_sound_pos = space_state->get_closest_point_to_object_volume(area->get_rid(), listener_node->get_global_transform().origin);
-			listener_area_pos = listener_node->get_global_transform().affine_inverse().xform(area_sound_pos);
-		}
-#endif // PHYSICS_3D_DISABLED
 
 		if (max_distance > 0) {
 			float total_max = max_distance;
 
-#ifndef PHYSICS_3D_DISABLED
-			if (area && area->is_using_reverb_bus() && area->get_reverb_uniformity() > 0) {
-				total_max = MAX(total_max, listener_area_pos.length());
-			}
-#endif // PHYSICS_3D_DISABLED
 			if (dist > total_max || total_max > max_distance) {
 				continue; //can't hear this sound in this listener
 			}
@@ -508,14 +368,6 @@ Vector<AudioFrame> AudioStreamPlayer3D::_update_panning() {
 
 		_apply_max_volume_from_vector(output_volume_vector, listener_volume_vector);
 
-#ifndef PHYSICS_3D_DISABLED
-
-		if (area && area->is_using_reverb_bus()) {
-			FixedVector<AudioFrame, VOLUME_VECTOR_SIZE> listener_reverb_vector;
-			_calc_reverb_vol(area, listener_area_pos, listener_volume_vector, listener_reverb_vector);
-			_apply_max_volume_from_vector(output_reverb_vector, listener_reverb_vector);
-		}
-#endif
 
 		if (doppler_tracking != DOPPLER_TRACKING_DISABLED) {
 			Vector3 listener_velocity;
@@ -556,19 +408,6 @@ Vector<AudioFrame> AudioStreamPlayer3D::_update_panning() {
 
 	bus_volumes.clear();
 	if (has_any_listener_in_range) {
-#ifndef PHYSICS_3D_DISABLED
-		if (area) {
-			if (area->is_overriding_audio_bus()) {
-				//override audio bus
-				bus_volumes[area->get_audio_bus_name()] = output_volume_vector;
-			}
-
-			if (area->is_using_reverb_bus()) {
-				StringName reverb_bus_name = area->get_reverb_bus_name();
-				bus_volumes[reverb_bus_name] = output_reverb_vector;
-			}
-		} else
-#endif // PHYSICS_3D_DISABLED
 		{
 			bus_volumes[internal->bus] = output_volume_vector;
 		}

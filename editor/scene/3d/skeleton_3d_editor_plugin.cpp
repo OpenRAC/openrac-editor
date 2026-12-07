@@ -44,13 +44,9 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/3d/mesh_instance_3d.h"
-#include "scene/3d/physics/collision_shape_3d.h"
-#include "scene/3d/physics/physical_bone_3d.h"
-#include "scene/3d/physics/physical_bone_simulator_3d.h"
 #include "scene/gui/separator.h"
 #include "scene/gui/texture_rect.h"
 #include "scene/main/scene_tree.h"
-#include "scene/resources/3d/capsule_shape_3d.h"
 #include "scene/resources/skeleton_profile.h"
 #include "scene/resources/surface_tool.h"
 
@@ -418,10 +414,6 @@ void Skeleton3DEditor::_on_click_skeleton_option(int p_skeleton_option) {
 			pose_to_rest(false);
 			break;
 		}
-		case SKELETON_OPTION_CREATE_PHYSICAL_SKELETON: {
-			create_physical_skeleton();
-			break;
-		}
 		case SKELETON_OPTION_EXPORT_SKELETON_PROFILE: {
 			export_skeleton_profile();
 			break;
@@ -552,111 +544,6 @@ void Skeleton3DEditor::pose_to_rest(const bool p_all_bones) {
 	ur->add_do_method(this, "update_joint_tree");
 
 	ur->commit_action();
-}
-
-void Skeleton3DEditor::create_physical_skeleton() {
-	EditorUndoRedoManager *ur = EditorUndoRedoManager::get_singleton();
-	ERR_FAIL_NULL(get_tree());
-	Node *owner = get_tree()->get_edited_scene_root();
-
-	const int bone_count = skeleton->get_bone_count();
-
-	if (!bone_count) {
-		EditorNode::get_singleton()->show_warning(vformat(TTR("Cannot create a physical skeleton for a Skeleton3D node with no bones.")));
-		return;
-	}
-
-	Vector<BoneInfo> bones_infos;
-	bones_infos.resize(bone_count);
-
-	ur->create_action(TTR("Create physical bones"), UndoRedo::MERGE_ALL);
-
-	PhysicalBoneSimulator3D *simulator = memnew(PhysicalBoneSimulator3D);
-	ur->add_do_method(skeleton, "add_child", simulator);
-	ur->add_do_method(simulator, "set_owner", owner);
-	ur->add_do_method(simulator, "set_name", "PhysicalBoneSimulator3D");
-	for (int bone_id = 0; bone_count > bone_id; ++bone_id) {
-		const int parent = skeleton->get_bone_parent(bone_id);
-
-		if (parent < 0) {
-			bones_infos.write[bone_id].relative_rest = skeleton->get_bone_rest(bone_id);
-		} else {
-			const int parent_parent = skeleton->get_bone_parent(parent);
-
-			bones_infos.write[bone_id].relative_rest = bones_infos[parent].relative_rest * skeleton->get_bone_rest(bone_id);
-
-			// Create physical bone on parent.
-			if (!bones_infos[parent].physical_bone) {
-				PhysicalBone3D *physical_bone = create_physical_bone(parent, bone_id, bones_infos);
-				if (physical_bone && physical_bone->get_child(0)) {
-					CollisionShape3D *collision_shape = Object::cast_to<CollisionShape3D>(physical_bone->get_child(0));
-					if (collision_shape) {
-						bones_infos.write[parent].physical_bone = physical_bone;
-
-						ur->add_do_method(simulator, "add_child", physical_bone);
-						ur->add_do_method(physical_bone, "set_owner", owner);
-						ur->add_do_method(collision_shape, "set_owner", owner);
-						ur->add_do_property(physical_bone, "bone_name", skeleton->get_bone_name(parent));
-
-						// Create joint between parent of parent.
-						if (parent_parent != -1) {
-							ur->add_do_method(physical_bone, "set_joint_type", PhysicalBone3D::JOINT_TYPE_PIN);
-						}
-
-						ur->add_do_method(Node3DEditor::get_singleton(), SceneStringName(_request_gizmo), physical_bone);
-						ur->add_do_method(Node3DEditor::get_singleton(), SceneStringName(_request_gizmo), collision_shape);
-
-						ur->add_do_reference(physical_bone);
-						ur->add_undo_method(simulator, "remove_child", physical_bone);
-					}
-				}
-			}
-		}
-	}
-	ur->add_undo_method(skeleton, "remove_child", simulator);
-	ur->commit_action();
-}
-
-PhysicalBone3D *Skeleton3DEditor::create_physical_bone(int bone_id, int bone_child_id, const Vector<BoneInfo> &bones_infos) {
-	const Transform3D child_rest = skeleton->get_bone_rest(bone_child_id);
-
-	const real_t half_height(child_rest.origin.length() * 0.5);
-	const real_t radius(half_height * 0.2);
-
-	Ref<CapsuleShape3D> bone_shape_capsule;
-	bone_shape_capsule.instantiate();
-	bone_shape_capsule->set_height(half_height * 2);
-	bone_shape_capsule->set_radius(radius);
-
-	CollisionShape3D *bone_shape = memnew(CollisionShape3D);
-	bone_shape->set_shape(bone_shape_capsule);
-	bone_shape->set_name("CollisionShape3D");
-
-	Transform3D capsule_transform;
-	capsule_transform.basis.rows[0] = Vector3(1, 0, 0);
-	capsule_transform.basis.rows[1] = Vector3(0, 0, 1);
-	capsule_transform.basis.rows[2] = Vector3(0, -1, 0);
-	bone_shape->set_transform(capsule_transform);
-
-	/// Get an up vector not collinear with child rest origin
-	Vector3 up = Vector3(0, 1, 0);
-	if (up.cross(child_rest.origin).is_zero_approx()) {
-		up = Vector3(0, 0, 1);
-	}
-
-	Transform3D body_transform;
-	body_transform.basis = Basis::looking_at(child_rest.origin, up);
-	body_transform.origin = body_transform.basis.xform(Vector3(0, 0, -half_height));
-
-	Transform3D joint_transform;
-	joint_transform.origin = Vector3(0, 0, half_height);
-
-	PhysicalBone3D *physical_bone = memnew(PhysicalBone3D);
-	physical_bone->add_child(bone_shape);
-	physical_bone->set_name("Physical Bone " + skeleton->get_bone_name(bone_id));
-	physical_bone->set_body_offset(body_transform);
-	physical_bone->set_joint_offset(joint_transform);
-	return physical_bone;
 }
 
 void Skeleton3DEditor::export_skeleton_profile() {
@@ -1088,7 +975,6 @@ void Skeleton3DEditor::create_editors() {
 	p->add_shortcut(ED_SHORTCUT("skeleton_3d_editor/reset_selected_poses", TTRC("Reset Selected Poses")), SKELETON_OPTION_RESET_SELECTED_POSES);
 	p->add_shortcut(ED_SHORTCUT("skeleton_3d_editor/all_poses_to_rests", TTRC("Apply All Poses to Rests")), SKELETON_OPTION_ALL_POSES_TO_RESTS);
 	p->add_shortcut(ED_SHORTCUT("skeleton_3d_editor/selected_poses_to_rests", TTRC("Apply Selected Poses to Rests")), SKELETON_OPTION_SELECTED_POSES_TO_RESTS);
-	p->add_item(TTR("Create Physical Skeleton"), SKELETON_OPTION_CREATE_PHYSICAL_SKELETON);
 	p->add_item(TTR("Export Skeleton Profile"), SKELETON_OPTION_EXPORT_SKELETON_PROFILE);
 
 	p->connect(SceneStringName(id_pressed), callable_mp(this, &Skeleton3DEditor::_on_click_skeleton_option));

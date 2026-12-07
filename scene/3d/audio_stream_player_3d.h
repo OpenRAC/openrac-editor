@@ -34,9 +34,6 @@
 #include "scene/3d/node_3d.h"
 #include "servers/audio/audio_server.h"
 
-#ifndef PHYSICS_3D_DISABLED
-class Area3D;
-#endif // PHYSICS_3D_DISABLED
 struct AudioFrame;
 class AudioStream;
 class AudioStreamPlayback;
@@ -86,18 +83,12 @@ private:
 	static void _calc_output_vol(const Vector3 &source_dir, real_t tightness, FixedVector<AudioFrame, VOLUME_VECTOR_SIZE> &output);
 	static AudioFrame _calc_output_vol_stereo(const Vector3 &source_dir, real_t panning_strength);
 
-#ifndef PHYSICS_3D_DISABLED
-	void _calc_reverb_vol(Area3D *area, Vector3 listener_area_pos, const FixedVector<AudioFrame, VOLUME_VECTOR_SIZE> &direct_path_vol, FixedVector<AudioFrame, VOLUME_VECTOR_SIZE> &reverb_vol);
-#endif // PHYSICS_3D_DISABLED
 
 	static void _listener_changed_cb(void *self) { reinterpret_cast<AudioStreamPlayer3D *>(self)->force_update_panning = true; }
 
 	void _set_playing(bool p_enable);
 	bool _is_active() const;
 	StringName _get_actual_bus();
-#ifndef PHYSICS_3D_DISABLED
-	Area3D *_get_overriding_area();
-#endif // PHYSICS_3D_DISABLED
 	Vector<AudioFrame> _update_panning();
 
 	uint32_t area_mask = 0;

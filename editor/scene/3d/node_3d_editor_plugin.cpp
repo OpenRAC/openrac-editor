@@ -70,16 +70,6 @@
 #include "editor/scene/3d/gizmos/mesh_instance_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/occluder_instance_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/particles_3d_emission_shape_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/collision_object_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/collision_polygon_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/collision_shape_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/joint_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/physics_bone_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/ray_cast_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/shape_cast_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/soft_body_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/spring_arm_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/physics/vehicle_body_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/reflection_probe_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/spring_bone_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/sprite_base_3d_gizmo_plugin.h"
@@ -95,8 +85,6 @@
 #include "scene/3d/decal.h"
 #include "scene/3d/light_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
-#include "scene/3d/physics/collision_shape_3d.h"
-#include "scene/3d/physics/physics_body_3d.h"
 #include "scene/3d/sprite_3d.h"
 #include "scene/3d/visual_instance_3d.h"
 #include "scene/3d/world_environment.h"
@@ -862,32 +850,16 @@ float Node3DEditorViewport::_min_screen_dist_to_aabb(const AABB &p_aabb, const T
 	return Math::sqrt(dx * dx + dy * dy);
 }
 
-static bool _node_is_snap_source(Node *p_node, bool p_use_collision) {
-	if (!p_use_collision) {
-		return Object::cast_to<GeometryInstance3D>(p_node);
-	}
-	if (Object::cast_to<CollisionShape3D>(p_node)) {
-		return true;
-	}
-	Node3D *n3d = Object::cast_to<Node3D>(p_node);
-	if (!n3d) {
-		return false;
-	}
-	for (const Ref<Node3DGizmo> &g : n3d->get_gizmos()) {
-		Ref<EditorNode3DGizmo> seg = g;
-		if (seg.is_valid() && seg->get_collision_meshes_are_snap_source()) {
-			return true;
-		}
-	}
-	return false;
+static bool _node_is_snap_source(Node *p_node) {
+	return Object::cast_to<GeometryInstance3D>(p_node);
 }
 
-static bool _node_has_snap_target(Node *p_node, bool p_use_collision) {
-	if (_node_is_snap_source(p_node, p_use_collision)) {
+static bool _node_has_snap_target(Node *p_node) {
+	if (_node_is_snap_source(p_node)) {
 		return true;
 	}
 	for (int i = 0; i < p_node->get_child_count(); i++) {
-		if (_node_has_snap_target(p_node->get_child(i), p_use_collision)) {
+		if (_node_has_snap_target(p_node->get_child(i))) {
 			return true;
 		}
 	}
@@ -896,9 +868,6 @@ static bool _node_has_snap_target(Node *p_node, bool p_use_collision) {
 
 bool Node3DEditorViewport::_find_closest_vertex_on_node(const Point2 &p_screen_pos, Node3D *p_node, float &r_closest_screen_dist, Vector3 &r_vertex_world) const {
 	bool found = false;
-	bool use_collision = Node3DEditor::get_singleton()->is_vertex_snap_use_collision();
-	bool walk_collision_segments = use_collision && Object::cast_to<CollisionShape3D>(p_node);
-
 	Transform3D gt = p_node->get_global_transform();
 	Vector<Ref<Node3DGizmo>> gizmos = p_node->get_gizmos();
 
@@ -908,72 +877,53 @@ bool Node3DEditorViewport::_find_closest_vertex_on_node(const Point2 &p_screen_p
 			continue;
 		}
 
-		if (walk_collision_segments) {
-			const Vector<Vector3> &segments = seg->get_collision_segments();
-			for (int si = 0; si < segments.size(); si++) {
-				Vector3 world_v = gt.xform(segments[si]);
-				if (camera->is_position_behind(world_v)) {
-					continue;
-				}
-				Vector2 screen_v = camera->unproject_position(world_v);
-				float dist = screen_v.distance_to(p_screen_pos);
-				if (dist < r_closest_screen_dist) {
-					r_closest_screen_dist = dist;
-					r_vertex_world = world_v;
-					found = true;
-				}
+		const LocalVector<Ref<TriangleMesh>> &meshes = seg->get_collision_meshes();
+		for (const Ref<TriangleMesh> &tm : meshes) {
+			if (tm.is_null() || !tm->is_valid()) {
+				continue;
 			}
-		}
 
-		if (!use_collision || seg->get_collision_meshes_are_snap_source()) {
-			const LocalVector<Ref<TriangleMesh>> &meshes = seg->get_collision_meshes();
-			for (const Ref<TriangleMesh> &tm : meshes) {
-				if (tm.is_null() || !tm->is_valid()) {
+			const Vector<TriangleMesh::BVH> &bvh = tm->get_bvh();
+			const Vector<TriangleMesh::Triangle> &triangles = tm->get_triangles();
+			const Vector<Vector3> &vertices = tm->get_vertices();
+
+			if (bvh.is_empty()) {
+				continue;
+			}
+
+			// Traverse the TriangleMesh BVH, pruning branches whose screen-space
+			// AABB is farther than the current best.
+			LocalVector<int> stack;
+			stack.push_back(bvh.size() - 1);
+
+			while (!stack.is_empty()) {
+				int node_idx = stack[stack.size() - 1];
+				stack.resize(stack.size() - 1);
+
+				const TriangleMesh::BVH &b = bvh[node_idx];
+
+				if (_min_screen_dist_to_aabb(b.aabb, gt, p_screen_pos) >= r_closest_screen_dist) {
 					continue;
 				}
 
-				const Vector<TriangleMesh::BVH> &bvh = tm->get_bvh();
-				const Vector<TriangleMesh::Triangle> &triangles = tm->get_triangles();
-				const Vector<Vector3> &vertices = tm->get_vertices();
-
-				if (bvh.is_empty()) {
-					continue;
-				}
-
-				// Traverse the TriangleMesh BVH, pruning branches whose screen-space
-				// AABB is farther than the current best.
-				LocalVector<int> stack;
-				stack.push_back(bvh.size() - 1);
-
-				while (!stack.is_empty()) {
-					int node_idx = stack[stack.size() - 1];
-					stack.resize(stack.size() - 1);
-
-					const TriangleMesh::BVH &b = bvh[node_idx];
-
-					if (_min_screen_dist_to_aabb(b.aabb, gt, p_screen_pos) >= r_closest_screen_dist) {
-						continue;
-					}
-
-					if (b.face_index >= 0) {
-						const TriangleMesh::Triangle &tri = triangles[b.face_index];
-						for (int vi = 0; vi < 3; vi++) {
-							Vector3 world_v = gt.xform(vertices[tri.indices[vi]]);
-							if (camera->is_position_behind(world_v)) {
-								continue;
-							}
-							Vector2 screen_v = camera->unproject_position(world_v);
-							float dist = screen_v.distance_to(p_screen_pos);
-							if (dist < r_closest_screen_dist) {
-								r_closest_screen_dist = dist;
-								r_vertex_world = world_v;
-								found = true;
-							}
+				if (b.face_index >= 0) {
+					const TriangleMesh::Triangle &tri = triangles[b.face_index];
+					for (int vi = 0; vi < 3; vi++) {
+						Vector3 world_v = gt.xform(vertices[tri.indices[vi]]);
+						if (camera->is_position_behind(world_v)) {
+							continue;
 						}
-					} else {
-						stack.push_back(b.left);
-						stack.push_back(b.right);
+						Vector2 screen_v = camera->unproject_position(world_v);
+						float dist = screen_v.distance_to(p_screen_pos);
+						if (dist < r_closest_screen_dist) {
+							r_closest_screen_dist = dist;
+							r_vertex_world = world_v;
+							found = true;
+						}
 					}
+				} else {
+					stack.push_back(b.left);
+					stack.push_back(b.right);
 				}
 			}
 		}
@@ -990,14 +940,12 @@ bool Node3DEditorViewport::_find_closest_vertex_in_scene(const Point2 &p_screen_
 	Point2 max_pos(p_screen_pos.x + p_threshold, p_screen_pos.y + p_threshold);
 	Vector<Node3D *> nodes_with_gizmos = Node3DEditor::get_singleton()->gizmo_bvh_frustum_query(_build_screen_frustum(min_pos, max_pos));
 
-	bool use_collision = Node3DEditor::get_singleton()->is_vertex_snap_use_collision();
-
 	for (Node3D *spat : nodes_with_gizmos) {
 		if (!spat) {
 			continue;
 		}
 
-		if (!_node_is_snap_source(spat, use_collision)) {
+		if (!_node_is_snap_source(spat)) {
 			continue;
 		}
 
@@ -1116,7 +1064,6 @@ void Node3DEditorViewport::_vertex_snap_update_source(const Point2 &p_screen_pos
 	if (spatial_editor->is_vertex_snap_origin_mode()) {
 		found = _find_closest_vertex_in_scene(p_screen_pos, threshold, vw);
 	} else {
-		bool use_collision = spatial_editor->is_vertex_snap_use_collision();
 		bool selection_has_snap_target = false;
 		for (Node *E : selection) {
 			Node3D *sp = Object::cast_to<Node3D>(E);
@@ -1129,7 +1076,7 @@ void Node3DEditorViewport::_vertex_snap_update_source(const Point2 &p_screen_pos
 			while (!descendants.is_empty()) {
 				Node3D *node = descendants[descendants.size() - 1];
 				descendants.resize(descendants.size() - 1);
-				if (_node_is_snap_source(node, use_collision)) {
+				if (_node_is_snap_source(node)) {
 					selection_has_snap_target = true;
 					if (_find_closest_vertex_on_node(p_screen_pos, node, threshold, vw)) {
 						found = true;
@@ -2127,7 +2074,7 @@ void Node3DEditorViewport::_sinput(const Ref<InputEvent> &p_event) {
 					if (!use_origin_snap) {
 						bool has_snap_target = false;
 						for (Node *E : selection) {
-							if (_node_has_snap_target(E, spatial_editor->is_vertex_snap_use_collision())) {
+							if (_node_has_snap_target(E)) {
 								has_snap_target = true;
 								break;
 							}
@@ -5485,21 +5432,6 @@ void Node3DEditorViewport::assign_pending_data_pointers(Node3D *p_preview_node, 
 	accept = p_accept;
 }
 
-void _insert_rid_recursive(Node *node, HashSet<RID> &rids) {
-	CollisionObject3D *co = Object::cast_to<CollisionObject3D>(node);
-
-	if (co) {
-		rids.insert(co->get_rid());
-	} else if (node->is_class("CSGShape3D")) { // HACK: We should avoid referencing module logic.
-		rids.insert(node->call("_get_root_collision_instance"));
-	}
-
-	for (int i = 0; i < node->get_child_count(); i++) {
-		Node *child = node->get_child(i);
-		_insert_rid_recursive(child, rids);
-	}
-}
-
 // OpenRAC Editor: a drop placed by a plugin turns the way it asks. While EditorInterface has the
 // meta "openrac_drop_basis" (a Basis: the model's axes in the world), a dropped scene gets that
 // basis, turned about the world's up so the model's front faces the camera: its x axis, or the
@@ -5528,39 +5460,20 @@ Vector3 Node3DEditorViewport::_get_instance_position(const Point2 &p_pos, Node3D
 	Vector3 world_ray = get_ray(p_pos);
 	Vector3 world_pos = get_ray_pos(p_pos);
 
-	PhysicsDirectSpaceState3D *ss = get_tree()->get_root()->get_world_3d()->get_direct_space_state();
-
-	HashSet<RID> rids;
-
-	if (preview_node && preview_node->get_child_count() > 0) {
-		_insert_rid_recursive(preview_node, rids);
-	} else if (!preview_node->is_inside_tree() && !ruler->is_inside_tree()) {
-		const List<Node *> &selection = editor_selection->get_top_selected_node_list();
-
-		Node3D *first_selected_node = Object::cast_to<Node3D>(selection.front()->get());
-
-		if (first_selected_node) {
-			_insert_rid_recursive(first_selected_node, rids);
-		}
-	}
-
-	PhysicsDirectSpaceState3D::RayParameters ray_params;
-	ray_params.exclude = rids;
-	ray_params.from = world_pos;
-	ray_params.to = world_pos + world_ray * camera->get_far();
-
-	PhysicsDirectSpaceState3D::RayResult result;
+	const Vector3 ray_end = world_pos + world_ray * camera->get_far();
+	Vector3 hit_position;
+	Vector3 hit_normal;
 	const bool placing = preview_node->get_child_count() > 0 || !preview_node->is_inside_tree();
-	bool hit = placing && ss->intersect_ray(ray_params, result);
+	bool hit = false;
 
-	// OpenRAC Editor: this build has no physics, so the ray meets what the view shows instead: the
-	// nearest drawn mesh under the pointer, as a click selects it (not the dropped or moved nodes).
-	if (!hit && placing) {
+	// OpenRAC Editor: this build has no physics, so the ray meets what the view shows: the nearest
+	// drawn mesh under the pointer, as a click selects it (not the dropped or moved nodes).
+	if (placing) {
 		const List<Node *> &moving = editor_selection->get_top_selected_node_list();
 		HashSet<Ref<EditorNode3DGizmo>> seen;
 		real_t closest = 1e20;
 
-		for (Node3D *spat : Node3DEditor::get_singleton()->gizmo_bvh_ray_query(world_pos, ray_params.to)) {
+		for (Node3D *spat : Node3DEditor::get_singleton()->gizmo_bvh_ray_query(world_pos, ray_end)) {
 			// Only what is drawn: helpers with gizmos (volumes, markers, lights) are not ground.
 			if (!Object::cast_to<MeshInstance3D>(spat) || !spat->is_visible_in_tree() || preview_node == spat
 					|| preview_node->is_ancestor_of(spat)) {
@@ -5591,10 +5504,10 @@ Vector3 Node3DEditorViewport::_get_instance_position(const Point2 &p_pos, Node3D
 
 				if (dist < closest) {
 					closest = dist;
-					result.position = point;
-					result.normal = normal.is_zero_approx() ? Vector3(0, 1, 0) : normal.normalized();
-					if (result.normal.dot(world_ray) > 0) {
-						result.normal = -result.normal; // the side facing the camera
+					hit_position = point;
+					hit_normal = normal.is_zero_approx() ? Vector3(0, 1, 0) : normal.normalized();
+					if (hit_normal.dot(world_ray) > 0) {
+						hit_normal = -hit_normal; // the side facing the camera
 					}
 					hit = true;
 				}
@@ -5606,7 +5519,7 @@ Vector3 Node3DEditorViewport::_get_instance_position(const Point2 &p_pos, Node3D
 		// Calculate an offset for the `p_node` such that the its bounding box is on top of and touching the contact surface's plane.
 
 		// Use the Gram-Schmidt process to get an orthonormal Basis aligned with the surface normal.
-		const Vector3 bb_basis_x = result.normal;
+		const Vector3 bb_basis_x = hit_normal;
 		Vector3 bb_basis_y = Vector3(0, 1, 0);
 		bb_basis_y = bb_basis_y - bb_basis_y.project(bb_basis_x);
 		if (bb_basis_y.is_zero_approx()) {
@@ -5624,7 +5537,7 @@ Vector3 Node3DEditorViewport::_get_instance_position(const Point2 &p_pos, Node3D
 		const float offset_distance = -p_node_bb.position.x;
 
 		// `result_offset` is in global space.
-		const Vector3 result_offset = result.position + result.normal * offset_distance;
+		const Vector3 result_offset = hit_position + hit_normal * offset_distance;
 
 		return result_offset;
 	}
@@ -7756,7 +7669,6 @@ Dictionary Node3DEditor::get_state() const {
 	d["viewports"] = vpdata;
 
 	d["vertex_snap_origin_mode"] = vertex_snap_origin_mode;
-	d["vertex_snap_use_collision"] = vertex_snap_use_collision;
 	d["show_grid"] = view_layout_menu->get_popup()->is_item_checked(view_layout_menu->get_popup()->get_item_index(MENU_VIEW_GRID));
 	d["show_origin"] = view_layout_menu->get_popup()->is_item_checked(view_layout_menu->get_popup()->get_item_index(MENU_VIEW_ORIGIN));
 	d["fov"] = get_fov();
@@ -7837,14 +7749,6 @@ void Node3DEditor::set_state(const Dictionary &p_state) {
 		int idx_origin = transform_menu->get_popup()->get_item_index(MENU_VERTEX_SNAP_BASE_ORIGIN);
 		transform_menu->get_popup()->set_item_checked(idx_vertex, !vertex_snap_origin_mode);
 		transform_menu->get_popup()->set_item_checked(idx_origin, vertex_snap_origin_mode);
-	}
-
-	if (d.has("vertex_snap_use_collision")) {
-		vertex_snap_use_collision = d["vertex_snap_use_collision"];
-		int idx_mesh = transform_menu->get_popup()->get_item_index(MENU_VERTEX_SNAP_SOURCE_MESH);
-		int idx_collision = transform_menu->get_popup()->get_item_index(MENU_VERTEX_SNAP_SOURCE_COLLISION);
-		transform_menu->get_popup()->set_item_checked(idx_mesh, !vertex_snap_use_collision);
-		transform_menu->get_popup()->set_item_checked(idx_collision, vertex_snap_use_collision);
 	}
 
 	if (d.has("local_coords")) {
@@ -8029,10 +7933,6 @@ void Node3DEditor::_update_vertex_snap_tooltips() {
 			vformat(TTR("Hold %s and point at a corner of the selected object,\nthen drag to snap it to a corner of another object."), snap_key));
 	p->set_item_tooltip(p->get_item_index(MENU_VERTEX_SNAP_BASE_ORIGIN),
 			vformat(TTR("Hold %s to point at a corner of another object,\nthen click to move the selected object there."), snap_key));
-	p->set_item_tooltip(p->get_item_index(MENU_VERTEX_SNAP_SOURCE_MESH),
-			TTR("Snap to model corners.\nHold Shift to snap to collision instead."));
-	p->set_item_tooltip(p->get_item_index(MENU_VERTEX_SNAP_SOURCE_COLLISION),
-			TTR("Snap to collision corners.\nHold Shift to snap to models instead."));
 }
 
 void Node3DEditor::_xform_dialog_action() {
@@ -8214,20 +8114,6 @@ void Node3DEditor::_menu_item_pressed(int p_option) {
 			transform_menu->get_popup()->set_item_checked(idx_vertex, false);
 			transform_menu->get_popup()->set_item_checked(idx_origin, true);
 		} break;
-		case MENU_VERTEX_SNAP_SOURCE_MESH: {
-			vertex_snap_use_collision = false;
-			int idx_mesh = transform_menu->get_popup()->get_item_index(MENU_VERTEX_SNAP_SOURCE_MESH);
-			int idx_collision = transform_menu->get_popup()->get_item_index(MENU_VERTEX_SNAP_SOURCE_COLLISION);
-			transform_menu->get_popup()->set_item_checked(idx_mesh, true);
-			transform_menu->get_popup()->set_item_checked(idx_collision, false);
-		} break;
-		case MENU_VERTEX_SNAP_SOURCE_COLLISION: {
-			vertex_snap_use_collision = true;
-			int idx_mesh = transform_menu->get_popup()->get_item_index(MENU_VERTEX_SNAP_SOURCE_MESH);
-			int idx_collision = transform_menu->get_popup()->get_item_index(MENU_VERTEX_SNAP_SOURCE_COLLISION);
-			transform_menu->get_popup()->set_item_checked(idx_mesh, false);
-			transform_menu->get_popup()->set_item_checked(idx_collision, true);
-		} break;
 		case MENU_TRANSFORM_DIALOG: {
 			for (int i = 0; i < 3; i++) {
 				xform_translate[i]->set_text("0");
@@ -8348,9 +8234,6 @@ void Node3DEditor::_menu_item_pressed(int p_option) {
 		} break;
 		case MENU_VIEW_CAMERA_SETTINGS: {
 			settings_dialog->popup_centered(settings_vbc->get_combined_minimum_size() + Size2(50, 50));
-		} break;
-		case MENU_SNAP_TO_FLOOR: {
-			snap_selected_nodes_to_floor();
 		} break;
 		case MENU_LOCK_SELECTED: {
 			undo_redo->create_action(TTR("Lock Selected"));
@@ -9447,175 +9330,6 @@ void Node3DEditor::_refresh_menu_icons() {
 	tool_button[TOOL_UNLOCK_SELECTED]->set_disabled(!has_node3d_item);
 }
 
-template <typename T>
-HashSet<T *> _get_child_nodes(Node *parent_node) {
-	HashSet<T *> nodes = HashSet<T *>();
-	T *node = Node::cast_to<T>(parent_node);
-	if (node) {
-		nodes.insert(node);
-	}
-
-	for (int i = 0; i < parent_node->get_child_count(); i++) {
-		Node *child_node = parent_node->get_child(i);
-		HashSet<T *> child_nodes = _get_child_nodes<T>(child_node);
-		for (T *I : child_nodes) {
-			nodes.insert(I);
-		}
-	}
-
-	return nodes;
-}
-
-HashSet<RID> _get_physics_bodies_rid(Node *node) {
-	HashSet<RID> rids = HashSet<RID>();
-	PhysicsBody3D *pb = Node::cast_to<PhysicsBody3D>(node);
-	if (pb) {
-		rids.insert(pb->get_rid());
-	}
-	HashSet<PhysicsBody3D *> child_nodes = _get_child_nodes<PhysicsBody3D>(node);
-	for (const PhysicsBody3D *I : child_nodes) {
-		rids.insert(I->get_rid());
-	}
-
-	return rids;
-}
-
-void Node3DEditor::snap_selected_nodes_to_floor() {
-	do_snap_selected_nodes_to_floor = true;
-}
-
-void Node3DEditor::_snap_selected_nodes_to_floor() {
-	const List<Node *> &selection = editor_selection->get_top_selected_node_list();
-	Dictionary snap_data;
-
-	for (Node *E : selection) {
-		Node3D *sp = Object::cast_to<Node3D>(E);
-		if (sp) {
-			Vector3 from;
-			Vector3 position_offset;
-
-			// Priorities for snapping to floor are CollisionShapes, VisualInstances and then origin
-			HashSet<VisualInstance3D *> vi = _get_child_nodes<VisualInstance3D>(sp);
-			HashSet<CollisionShape3D *> cs = _get_child_nodes<CollisionShape3D>(sp);
-			bool found_valid_shape = false;
-
-			if (cs.size()) {
-				AABB aabb;
-				HashSet<CollisionShape3D *>::Iterator I = cs.begin();
-				if ((*I)->get_shape().is_valid()) {
-					CollisionShape3D *collision_shape = *cs.begin();
-					aabb = collision_shape->get_global_transform().xform(collision_shape->get_shape()->get_debug_mesh()->get_aabb());
-					found_valid_shape = true;
-				}
-
-				for (++I; I; ++I) {
-					CollisionShape3D *col_shape = *I;
-					if (col_shape->get_shape().is_valid()) {
-						aabb.merge_with(col_shape->get_global_transform().xform(col_shape->get_shape()->get_debug_mesh()->get_aabb()));
-						found_valid_shape = true;
-					}
-				}
-				if (found_valid_shape) {
-					Vector3 size = aabb.size * Vector3(0.5, 0.0, 0.5);
-					from = aabb.position + size;
-					position_offset.y = from.y - sp->get_global_transform().origin.y;
-				}
-			}
-			if (!found_valid_shape && vi.size()) {
-				VisualInstance3D *begin = *vi.begin();
-				AABB aabb = begin->get_global_transform().xform(begin->get_aabb());
-				for (const VisualInstance3D *I : vi) {
-					aabb.merge_with(I->get_global_transform().xform(I->get_aabb()));
-				}
-				Vector3 size = aabb.size * Vector3(0.5, 0.0, 0.5);
-				from = aabb.position + size;
-				position_offset.y = from.y - sp->get_global_transform().origin.y;
-			} else if (!found_valid_shape) {
-				from = sp->get_global_transform().origin;
-			}
-
-			// We add a bit of margin to the from position to avoid it from snapping
-			// when the spatial is already on a floor and there's another floor under
-			// it
-			from = from + Vector3(0.0, 1, 0.0);
-
-			Dictionary d;
-
-			d["from"] = from;
-			d["position_offset"] = position_offset;
-			snap_data[sp] = d;
-		}
-	}
-
-	PhysicsDirectSpaceState3D *ss = get_tree()->get_root()->get_world_3d()->get_direct_space_state();
-	PhysicsDirectSpaceState3D::RayResult result;
-
-	// The maximum height an object can travel to be snapped
-	const float max_snap_height = 500.0;
-
-	// Will be set to `true` if at least one node from the selection was successfully snapped
-	bool snapped_to_floor = false;
-
-	if (!snap_data.is_empty()) {
-		// For snapping to be performed, there must be solid geometry under at least one of the selected nodes.
-		// We need to check this before snapping to register the undo/redo action only if needed.
-		for (const KeyValue<Variant, Variant> &kv : snap_data) {
-			Node *node = Object::cast_to<Node>(kv.key);
-			Node3D *sp = Object::cast_to<Node3D>(node);
-			Dictionary d = kv.value;
-			Vector3 from = d["from"];
-			Vector3 to = from - Vector3(0.0, max_snap_height, 0.0);
-			HashSet<RID> excluded = _get_physics_bodies_rid(sp);
-
-			PhysicsDirectSpaceState3D::RayParameters ray_params;
-			ray_params.from = from;
-			ray_params.to = to;
-			ray_params.exclude = excluded;
-
-			if (ss->intersect_ray(ray_params, result)) {
-				snapped_to_floor = true;
-			}
-		}
-
-		if (snapped_to_floor) {
-			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-			undo_redo->create_action(TTR("Drop Objects to Floor"));
-
-			// Perform snapping if at least one node can be snapped
-			for (const KeyValue<Variant, Variant> &kv : snap_data) {
-				Node *node = Object::cast_to<Node>(kv.key);
-				Node3D *sp = Object::cast_to<Node3D>(node);
-				Dictionary d = kv.value;
-				Vector3 from = d["from"];
-				Vector3 to = from - Vector3(0.0, max_snap_height, 0.0);
-				HashSet<RID> excluded = _get_physics_bodies_rid(sp);
-
-				PhysicsDirectSpaceState3D::RayParameters ray_params;
-				ray_params.from = from;
-				ray_params.to = to;
-				ray_params.exclude = excluded;
-
-				if (ss->intersect_ray(ray_params, result)) {
-					Vector3 position_offset = d["position_offset"];
-					Transform3D new_transform = sp->get_global_transform();
-
-					new_transform.origin.y = result.position.y;
-					new_transform.origin = new_transform.origin - position_offset;
-
-					Node3D *parent = sp->get_parent_node_3d();
-					Transform3D new_local_xform = parent ? parent->get_global_transform().affine_inverse() * new_transform : new_transform;
-					undo_redo->add_do_method(sp, "set_transform", new_local_xform);
-					undo_redo->add_undo_method(sp, "set_transform", sp->get_transform());
-				}
-			}
-
-			undo_redo->commit_action();
-		} else {
-			EditorNode::get_singleton()->show_warning(TTR("Couldn't find a floor under the selected objects."));
-		}
-	}
-}
-
 void Node3DEditor::shortcut_input(const Ref<InputEvent> &p_event) {
 	ERR_FAIL_COND(p_event.is_null());
 
@@ -9813,22 +9527,11 @@ void Node3DEditor::_notification(int p_what) {
 				}
 				update_gizmo_opacity();
 			}
-			if (EditorSettings::get_singleton()->check_changed_settings_in_group("editors/3d_gizmos/gizmo_settings")) {
-				CollisionShape3DGizmoPlugin::set_show_only_when_selected(EDITOR_GET("editors/3d_gizmos/gizmo_settings/show_collision_shapes_only_when_selected"));
-				update_all_gizmos();
-			}
 			_update_vertex_snap_tooltips();
 			if (EditorSettings::get_singleton()->check_changed_settings_in_group("interface/inspector")) {
 				snap_translate->set_step(EDITOR_GET("interface/inspector/default_float_step"));
 			}
 		} break;
-
-		case NOTIFICATION_PHYSICS_PROCESS: {
-			if (do_snap_selected_nodes_to_floor) {
-				_snap_selected_nodes_to_floor();
-				do_snap_selected_nodes_to_floor = false;
-			}
-		}
 	}
 }
 
@@ -10160,17 +9863,12 @@ void Node3DEditor::_register_all_gizmos() {
 	add_gizmo_plugin(Ref<AudioListener3DGizmoPlugin>(memnew(AudioListener3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<MeshInstance3DGizmoPlugin>(memnew(MeshInstance3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<OccluderInstance3DGizmoPlugin>(memnew(OccluderInstance3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<SoftBody3DGizmoPlugin>(memnew(SoftBody3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<SpriteBase3DGizmoPlugin>(memnew(SpriteBase3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<Label3DGizmoPlugin>(memnew(Label3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<GeometryInstance3DGizmoPlugin>(memnew(GeometryInstance3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<Marker3DGizmoPlugin>(memnew(Marker3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<RayCast3DGizmoPlugin>(memnew(RayCast3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<ShapeCast3DGizmoPlugin>(memnew(ShapeCast3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<SpringArm3DGizmoPlugin>(memnew(SpringArm3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<SpringBoneCollision3DGizmoPlugin>(memnew(SpringBoneCollision3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<SpringBoneSimulator3DGizmoPlugin>(memnew(SpringBoneSimulator3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<VehicleWheel3DGizmoPlugin>(memnew(VehicleWheel3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<VisibleOnScreenNotifier3DGizmoPlugin>(memnew(VisibleOnScreenNotifier3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<GPUParticles3DGizmoPlugin>(memnew(GPUParticles3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<GPUParticlesCollision3DGizmoPlugin>(memnew(GPUParticlesCollision3DGizmoPlugin)));
@@ -10181,11 +9879,6 @@ void Node3DEditor::_register_all_gizmos() {
 	add_gizmo_plugin(Ref<VoxelGIGizmoPlugin>(memnew(VoxelGIGizmoPlugin)));
 	add_gizmo_plugin(Ref<LightmapGIGizmoPlugin>(memnew(LightmapGIGizmoPlugin)));
 	add_gizmo_plugin(Ref<LightmapProbeGizmoPlugin>(memnew(LightmapProbeGizmoPlugin)));
-	add_gizmo_plugin(Ref<CollisionObject3DGizmoPlugin>(memnew(CollisionObject3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<CollisionShape3DGizmoPlugin>(memnew(CollisionShape3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<CollisionPolygon3DGizmoPlugin>(memnew(CollisionPolygon3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<Joint3DGizmoPlugin>(memnew(Joint3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<PhysicalBone3DGizmoPlugin>(memnew(PhysicalBone3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<FogVolumeGizmoPlugin>(memnew(FogVolumeGizmoPlugin)));
 	add_gizmo_plugin(Ref<TwoBoneIK3DGizmoPlugin>(memnew(TwoBoneIK3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<ChainIK3DGizmoPlugin>(memnew(ChainIK3DGizmoPlugin)));
@@ -10776,7 +10469,6 @@ Node3DEditor::Node3DEditor() {
 	main_menu_hbox->add_child(transform_menu);
 
 	p = transform_menu->get_popup();
-	p->add_shortcut(ED_SHORTCUT("spatial_editor/snap_to_floor", TTRC("Snap Object to Floor"), Key::PAGEDOWN), MENU_SNAP_TO_FLOOR);
 	p->add_shortcut(ED_SHORTCUT("spatial_editor/transform_dialog", TTRC("Position, Rotation and Size...")), MENU_TRANSFORM_DIALOG);
 
 	p->add_separator();
@@ -10785,10 +10477,6 @@ Node3DEditor::Node3DEditor() {
 	p->set_item_checked(p->get_item_index(MENU_VERTEX_SNAP_BASE_VERTEX), true);
 	p->add_radio_check_item(TTRC("Snap Center to Corner"), MENU_VERTEX_SNAP_BASE_ORIGIN);
 
-	p->add_separator();
-	p->add_radio_check_item(TTRC("Snap to Model Corners"), MENU_VERTEX_SNAP_SOURCE_MESH);
-	p->set_item_checked(p->get_item_index(MENU_VERTEX_SNAP_SOURCE_MESH), true);
-	p->add_radio_check_item(TTRC("Snap to Collision Corners"), MENU_VERTEX_SNAP_SOURCE_COLLISION);
 	_update_vertex_snap_tooltips();
 
 	p->add_separator();
@@ -11233,12 +10921,10 @@ void Node3DEditorPlugin::make_visible(bool p_visible) {
 	if (p_visible) {
 		spatial_editor->show();
 		spatial_editor->set_process(true);
-		spatial_editor->set_physics_process(true);
 		spatial_editor->refresh_dirty_gizmos();
 	} else {
 		spatial_editor->hide();
 		spatial_editor->set_process(false);
-		spatial_editor->set_physics_process(false);
 	}
 }
 
@@ -11289,10 +10975,6 @@ bool Node3DEditor::is_gizmo_visible() const {
 		return gizmo.visible && selected->is_transform_gizmo_visible();
 	}
 	return gizmo.visible;
-}
-
-bool Node3DEditor::is_vertex_snap_use_collision() const {
-	return vertex_snap_use_collision != Input::get_singleton()->is_key_pressed(Key::SHIFT);
 }
 
 real_t Node3DEditor::get_translate_snap() const {

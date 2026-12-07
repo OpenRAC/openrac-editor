@@ -34,11 +34,7 @@
 #include "core/io/resource_importer.h"
 #include "core/variant/dictionary.h"
 #include "scene/3d/importer_mesh_instance_3d.h"
-#include "scene/resources/3d/box_shape_3d.h"
-#include "scene/resources/3d/capsule_shape_3d.h"
-#include "scene/resources/3d/cylinder_shape_3d.h"
 #include "scene/resources/3d/importer_mesh.h"
-#include "scene/resources/3d/sphere_shape_3d.h"
 #include "scene/resources/animation.h"
 #include "scene/resources/mesh.h"
 
@@ -165,20 +161,6 @@ class ResourceImporterScene : public ResourceImporter {
 		LIGHT_BAKE_DYNAMIC,
 	};
 
-	enum MeshPhysicsMode {
-		MESH_PHYSICS_DISABLED,
-		MESH_PHYSICS_MESH_AND_STATIC_COLLIDER,
-		MESH_PHYSICS_RIGID_BODY_AND_MESH,
-		MESH_PHYSICS_STATIC_COLLIDER_ONLY,
-		MESH_PHYSICS_AREA_ONLY,
-	};
-
-	enum NavMeshMode {
-		NAVMESH_DISABLED,
-		NAVMESH_MESH_AND_NAVMESH,
-		NAVMESH_NAVMESH_ONLY,
-	};
-
 	enum OccluderMode {
 		OCCLUDER_DISABLED,
 		OCCLUDER_MESH_AND_OCCLUDER,
@@ -191,28 +173,10 @@ class ResourceImporterScene : public ResourceImporter {
 		MESH_OVERRIDE_DISABLE,
 	};
 
-	enum BodyType {
-		BODY_TYPE_STATIC,
-		BODY_TYPE_DYNAMIC,
-		BODY_TYPE_AREA
-	};
-
-	enum ShapeType {
-		SHAPE_TYPE_DECOMPOSE_CONVEX,
-		SHAPE_TYPE_SIMPLE_CONVEX,
-		SHAPE_TYPE_TRIMESH,
-		SHAPE_TYPE_BOX,
-		SHAPE_TYPE_SPHERE,
-		SHAPE_TYPE_CYLINDER,
-		SHAPE_TYPE_CAPSULE,
-		SHAPE_TYPE_AUTOMATIC,
-	};
-
 	static Error _check_resource_save_paths(ResourceUID::ID p_source_id, const String &p_hash_suffix, const Dictionary &p_data);
 	Array _get_skinned_pose_transforms(ImporterMeshInstance3D *p_src_mesh_node);
 	void _replace_owner(Node *p_node, Node *p_scene, Node *p_new_owner);
 	Node *_generate_meshes(Node *p_node, const Dictionary &p_mesh_data, bool p_generate_lods, bool p_create_shadow_meshes, LightBakeMode p_light_bake_mode, float p_lightmap_texel_size, const Vector<uint8_t> &p_src_lightmap_cache, Vector<Vector<uint8_t>> &r_lightmap_caches);
-	void _add_shapes(Node *p_node, const Vector<Ref<Shape3D>> &p_shapes);
 	void _copy_meta(Object *p_src_object, Object *p_dst_object);
 	Node *_replace_node_with_type_and_script(Node *p_node, String p_node_type, Ref<Script> p_script);
 
@@ -281,9 +245,9 @@ public:
 	virtual int get_import_order() const override { return ResourceImporter::IMPORT_ORDER_SCENE; }
 
 	void _pre_fix_global(Node *p_scene, const HashMap<StringName, Variant> &p_options) const;
-	Node *_pre_fix_node(Node *p_node, Node *p_root, HashMap<Ref<ImporterMesh>, Vector<Ref<Shape3D>>> &r_collision_map, Pair<PackedVector3Array, PackedInt32Array> *r_occluder_arrays, List<Pair<NodePath, Node *>> &r_node_renames, const HashMap<StringName, Variant> &p_options);
+	Node *_pre_fix_node(Node *p_node, Node *p_root, Pair<PackedVector3Array, PackedInt32Array> *r_occluder_arrays, List<Pair<NodePath, Node *>> &r_node_renames, const HashMap<StringName, Variant> &p_options);
 	Node *_pre_fix_animations(Node *p_node, Node *p_root, const Dictionary &p_node_data, const Dictionary &p_animation_data, float p_animation_fps);
-	Node *_post_fix_node(Node *p_node, Node *p_root, HashMap<Ref<ImporterMesh>, Vector<Ref<Shape3D>>> &collision_map, Pair<PackedVector3Array, PackedInt32Array> &r_occluder_arrays, HashSet<Ref<ImporterMesh>> &r_scanned_meshes, const Dictionary &p_node_data, const Dictionary &p_material_data, const Dictionary &p_animation_data, float p_animation_fps, float p_applied_root_scale, const String &p_source_file, const HashMap<StringName, Variant> &p_options);
+	Node *_post_fix_node(Node *p_node, Node *p_root, Pair<PackedVector3Array, PackedInt32Array> &r_occluder_arrays, HashSet<Ref<ImporterMesh>> &r_scanned_meshes, const Dictionary &p_node_data, const Dictionary &p_material_data, const Dictionary &p_animation_data, float p_animation_fps, float p_applied_root_scale, const String &p_source_file, const HashMap<StringName, Variant> &p_options);
 	Node *_post_fix_animations(Node *p_node, Node *p_root, const Dictionary &p_node_data, const Dictionary &p_animation_data, float p_animation_fps, bool p_remove_immutable_tracks);
 
 	Ref<Animation> _save_animation_to_file(Ref<Animation> anim, bool p_save_to_file, const String &p_save_to_path, bool p_keep_custom_tracks);
@@ -301,12 +265,6 @@ public:
 	virtual void show_advanced_options(const String &p_path) override;
 
 	ResourceImporterScene(const String &p_scene_import_type = "PackedScene");
-
-	template <typename M>
-	static Vector<Ref<Shape3D>> get_collision_shapes(const Ref<ImporterMesh> &p_mesh, const M &p_options, float p_applied_root_scale);
-
-	template <typename M>
-	static Transform3D get_collision_shapes_transform(const M &p_options);
 };
 
 class EditorSceneFormatImporterESCN : public EditorSceneFormatImporter {
@@ -316,203 +274,3 @@ public:
 	virtual void get_extensions(List<String> *r_extensions) const override;
 	virtual Node *import_scene(const String &p_path, uint32_t p_flags, const HashMap<StringName, Variant> &p_options, List<String> *r_missing_deps, Error *r_err = nullptr) override;
 };
-
-template <typename M>
-Vector<Ref<Shape3D>> ResourceImporterScene::get_collision_shapes(const Ref<ImporterMesh> &p_mesh, const M &p_options, float p_applied_root_scale) {
-	ERR_FAIL_COND_V(p_mesh.is_null(), Vector<Ref<Shape3D>>());
-
-	ShapeType generate_shape_type = SHAPE_TYPE_AUTOMATIC;
-	if (p_options.has(SNAME("physics/shape_type"))) {
-		generate_shape_type = (ShapeType)p_options[SNAME("physics/shape_type")].operator int();
-	}
-
-	if (generate_shape_type == SHAPE_TYPE_AUTOMATIC) {
-		BodyType body_type = BODY_TYPE_STATIC;
-		if (p_options.has(SNAME("physics/body_type"))) {
-			body_type = (BodyType)p_options[SNAME("physics/body_type")].operator int();
-		}
-
-		generate_shape_type = body_type == BODY_TYPE_DYNAMIC ? SHAPE_TYPE_DECOMPOSE_CONVEX : SHAPE_TYPE_TRIMESH;
-	}
-
-	if (generate_shape_type == SHAPE_TYPE_DECOMPOSE_CONVEX) {
-		Ref<MeshConvexDecompositionSettings> decomposition_settings = Ref<MeshConvexDecompositionSettings>();
-		decomposition_settings.instantiate();
-		bool advanced = false;
-		if (p_options.has(SNAME("decomposition/advanced"))) {
-			advanced = p_options[SNAME("decomposition/advanced")];
-		}
-
-		if (advanced) {
-			if (p_options.has(SNAME("decomposition/max_concavity"))) {
-				decomposition_settings->set_max_concavity(p_options[SNAME("decomposition/max_concavity")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/symmetry_planes_clipping_bias"))) {
-				decomposition_settings->set_symmetry_planes_clipping_bias(p_options[SNAME("decomposition/symmetry_planes_clipping_bias")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/revolution_axes_clipping_bias"))) {
-				decomposition_settings->set_revolution_axes_clipping_bias(p_options[SNAME("decomposition/revolution_axes_clipping_bias")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/min_volume_per_convex_hull"))) {
-				decomposition_settings->set_min_volume_per_convex_hull(p_options[SNAME("decomposition/min_volume_per_convex_hull")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/resolution"))) {
-				decomposition_settings->set_resolution(p_options[SNAME("decomposition/resolution")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/max_num_vertices_per_convex_hull"))) {
-				decomposition_settings->set_max_num_vertices_per_convex_hull(p_options[SNAME("decomposition/max_num_vertices_per_convex_hull")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/plane_downsampling"))) {
-				decomposition_settings->set_plane_downsampling(p_options[SNAME("decomposition/plane_downsampling")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/convexhull_downsampling"))) {
-				decomposition_settings->set_convex_hull_downsampling(p_options[SNAME("decomposition/convexhull_downsampling")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/normalize_mesh"))) {
-				decomposition_settings->set_normalize_mesh(p_options[SNAME("decomposition/normalize_mesh")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/mode"))) {
-				decomposition_settings->set_mode((MeshConvexDecompositionSettings::Mode)p_options[SNAME("decomposition/mode")].operator int());
-			}
-
-			if (p_options.has(SNAME("decomposition/convexhull_approximation"))) {
-				decomposition_settings->set_convex_hull_approximation(p_options[SNAME("decomposition/convexhull_approximation")]);
-			}
-
-			if (p_options.has(SNAME("decomposition/max_convex_hulls"))) {
-				decomposition_settings->set_max_convex_hulls(MAX(1, (int)p_options[SNAME("decomposition/max_convex_hulls")]));
-			}
-
-			if (p_options.has(SNAME("decomposition/project_hull_vertices"))) {
-				decomposition_settings->set_project_hull_vertices(p_options[SNAME("decomposition/project_hull_vertices")]);
-			}
-		} else {
-			int precision_level = 5;
-			if (p_options.has(SNAME("decomposition/precision"))) {
-				precision_level = p_options[SNAME("decomposition/precision")];
-			}
-
-			const real_t precision = real_t(precision_level - 1) / 9.0;
-
-			decomposition_settings->set_max_concavity(Math::lerp(real_t(1.0), real_t(0.001), precision));
-			decomposition_settings->set_min_volume_per_convex_hull(Math::lerp(real_t(0.01), real_t(0.0001), precision));
-			decomposition_settings->set_resolution(Math::lerp(10'000, 100'000, precision));
-			decomposition_settings->set_max_num_vertices_per_convex_hull(Math::lerp(32, 64, precision));
-			decomposition_settings->set_plane_downsampling(Math::lerp(3, 16, precision));
-			decomposition_settings->set_convex_hull_downsampling(Math::lerp(3, 16, precision));
-			decomposition_settings->set_max_convex_hulls(Math::lerp(1, 32, precision));
-		}
-
-		return p_mesh->convex_decompose(decomposition_settings);
-	} else if (generate_shape_type == SHAPE_TYPE_SIMPLE_CONVEX) {
-		Vector<Ref<Shape3D>> shapes;
-		shapes.push_back(p_mesh->create_convex_shape(true, /*Passing false, otherwise VHACD will be used to simplify (Decompose) the Mesh.*/ false));
-		return shapes;
-	} else if (generate_shape_type == SHAPE_TYPE_TRIMESH) {
-		Vector<Ref<Shape3D>> shapes;
-		shapes.push_back(p_mesh->create_trimesh_shape());
-		return shapes;
-	} else if (generate_shape_type == SHAPE_TYPE_BOX) {
-		Ref<BoxShape3D> box;
-		box.instantiate();
-		if (p_options.has(SNAME("primitive/size"))) {
-			box->set_size(p_options[SNAME("primitive/size")].operator Vector3() * p_applied_root_scale);
-		} else {
-			box->set_size(Vector3(2, 2, 2) * p_applied_root_scale);
-		}
-
-		Vector<Ref<Shape3D>> shapes;
-		shapes.push_back(box);
-		return shapes;
-
-	} else if (generate_shape_type == SHAPE_TYPE_SPHERE) {
-		Ref<SphereShape3D> sphere;
-		sphere.instantiate();
-		if (p_options.has(SNAME("primitive/radius"))) {
-			sphere->set_radius(p_options[SNAME("primitive/radius")].operator float() * p_applied_root_scale);
-		} else {
-			sphere->set_radius(1.0f * p_applied_root_scale);
-		}
-
-		Vector<Ref<Shape3D>> shapes;
-		shapes.push_back(sphere);
-		return shapes;
-	} else if (generate_shape_type == SHAPE_TYPE_CYLINDER) {
-		Ref<CylinderShape3D> cylinder;
-		cylinder.instantiate();
-		if (p_options.has(SNAME("primitive/height"))) {
-			cylinder->set_height(p_options[SNAME("primitive/height")].operator float() * p_applied_root_scale);
-		} else {
-			cylinder->set_height(1.0f * p_applied_root_scale);
-		}
-		if (p_options.has(SNAME("primitive/radius"))) {
-			cylinder->set_radius(p_options[SNAME("primitive/radius")].operator float() * p_applied_root_scale);
-		} else {
-			cylinder->set_radius(1.0f * p_applied_root_scale);
-		}
-
-		Vector<Ref<Shape3D>> shapes;
-		shapes.push_back(cylinder);
-		return shapes;
-	} else if (generate_shape_type == SHAPE_TYPE_CAPSULE) {
-		Ref<CapsuleShape3D> capsule;
-		capsule.instantiate();
-		if (p_options.has(SNAME("primitive/height"))) {
-			capsule->set_height(p_options[SNAME("primitive/height")].operator float() * p_applied_root_scale);
-		} else {
-			capsule->set_height(1.0f * p_applied_root_scale);
-		}
-		if (p_options.has(SNAME("primitive/radius"))) {
-			capsule->set_radius(p_options[SNAME("primitive/radius")].operator float() * p_applied_root_scale);
-		} else {
-			capsule->set_radius(1.0f * p_applied_root_scale);
-		}
-
-		Vector<Ref<Shape3D>> shapes;
-		shapes.push_back(capsule);
-		return shapes;
-	}
-	return Vector<Ref<Shape3D>>();
-}
-
-template <typename M>
-Transform3D ResourceImporterScene::get_collision_shapes_transform(const M &p_options) {
-	Transform3D transform;
-
-	ShapeType generate_shape_type = SHAPE_TYPE_AUTOMATIC;
-	if (p_options.has(SNAME("physics/shape_type"))) {
-		generate_shape_type = (ShapeType)p_options[SNAME("physics/shape_type")].operator int();
-	}
-
-	if (generate_shape_type == SHAPE_TYPE_AUTOMATIC) {
-		BodyType body_type = BODY_TYPE_STATIC;
-		if (p_options.has(SNAME("physics/body_type"))) {
-			body_type = (BodyType)p_options[SNAME("physics/body_type")].operator int();
-		}
-
-		generate_shape_type = body_type == BODY_TYPE_DYNAMIC ? SHAPE_TYPE_DECOMPOSE_CONVEX : SHAPE_TYPE_TRIMESH;
-	}
-
-	if (generate_shape_type == SHAPE_TYPE_BOX ||
-			generate_shape_type == SHAPE_TYPE_SPHERE ||
-			generate_shape_type == SHAPE_TYPE_CYLINDER ||
-			generate_shape_type == SHAPE_TYPE_CAPSULE) {
-		if (p_options.has(SNAME("primitive/position"))) {
-			transform.origin = p_options[SNAME("primitive/position")];
-		}
-
-		if (p_options.has(SNAME("primitive/rotation"))) {
-			transform.basis = Basis::from_euler(p_options[SNAME("primitive/rotation")].operator Vector3() * (Math::PI / 180.0));
-		}
-	}
-	return transform;
-}
