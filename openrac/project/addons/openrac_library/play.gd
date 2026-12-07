@@ -261,10 +261,15 @@ func run(command: Dictionary, fixing: bool = false) -> void:
 	var lines: PackedStringArray = read_lines(process["stdio"], true)
 	lines.append_array(errors.wait_to_finish())
 
-	while OS.is_process_running(pid):
-		OS.delay_msec(20)
+	var code: int = -1
 
-	var code: int = OS.get_process_exit_code(pid)
+	# A stopped build's process is gone already (OS.kill waits for it).
+	if not stopped:
+		while OS.is_process_running(pid):
+			OS.delay_msec(20)
+
+		code = OS.get_process_exit_code(pid)
+
 	pid = -1
 	finish.call_deferred(code, lines, fixing)
 

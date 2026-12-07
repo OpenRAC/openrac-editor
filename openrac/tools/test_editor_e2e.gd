@@ -848,6 +848,10 @@ func dialog_fits() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 
+	# The editor's progress window moves into the newest dialog: freeing a test dialog during an
+	# import would free it too.
+	var files: EditorFileSystem = EditorInterface.get_resource_filesystem()
+	await until(func() -> bool: return not files.is_importing() and not files.is_scanning(), 600)
 	var screen: Rect2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
 	var long_text := "\n".join(range(200).map(func(i: int) -> String: return "Line %d of a long error." % i))
 
@@ -1396,6 +1400,12 @@ func play_steps_and_stop() -> void:
 	check("stopped at once", play.worker == null and Time.get_ticks_msec() - began < 5000, Time.get_ticks_msec() - began)
 	check("the button is back", play.play_button.text == "Play Level" and not play.progress.visible)
 	check("no dialog after a stop", not play.dialog.visible)
+	# A build that ends: its lines and exit code come back as before.
+	play.show_busy("Building")
+	play.worker = Thread.new()
+	play.worker.start(play.run.bind({"program": "python3", "args": PackedStringArray(["-c", "print('openrac-started')"])}))
+	await until(func() -> bool: return play.worker == null, 300)
+	check("a started game says so", play.play_button.text == "Game Started" and not play.dialog.visible, play.play_button.text)
 
 
 ## Add Model in the Collision panel takes a model from anywhere on the computer: there is no file
