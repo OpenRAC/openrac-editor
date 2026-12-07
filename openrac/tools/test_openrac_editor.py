@@ -218,6 +218,8 @@ class CheckAndPlay(unittest.TestCase):
             with self.assertRaises(FormatError) as caught:
                 oe.remembered_disc(level)
             self.assertEqual(caught.exception.code, "file-missing")
+            # The launcher has no "Extract the levels" button once levels are there: name what it shows.
+            self.assertIn("press Pack", str(caught.exception))
             iso = Path(tmp) / "disc.iso"
             iso.write_bytes(b"x")
             oe.remember_disc(projects, iso)

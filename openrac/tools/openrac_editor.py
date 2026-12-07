@@ -405,6 +405,12 @@ def remember_disc(projects: Path, iso: Path) -> None:
     note.write_text(json.dumps({"disc": str(iso.absolute())}) + "\n", encoding="utf-8", newline="\n")
 
 
+# How the player tells the editor where the disc is: the launcher's Pack and Rebuild steps both
+# write the note (the launcher's own words, editorFlow.ts).
+TELL_DISC = ("In the launcher, open Mods, then Level editor, and press Pack (or Rebuild your level "
+             "projects) once. Your edits are kept.")
+
+
 def remembered_disc(level_project: Path) -> Path:
     """The disc LEVEL_PROJECT's folder of projects was read from, or FormatError saying what to do."""
     for folder in (level_project, level_project.parent):
@@ -414,10 +420,9 @@ def remembered_disc(level_project: Path) -> Path:
             continue
         if disc.is_file():
             return disc
-        raise FormatError(f"the disc these levels were read from is no longer at {disc}: run \"Extract the "
-                          "levels\" in the launcher once (your edits are kept)", code="file-missing")
-    raise FormatError("the editor does not know your disc yet: run \"Extract the levels\" in the launcher once "
-                      "(levels you edited are kept)", code="file-missing")
+        raise FormatError(f"the disc these levels were read from is no longer at {disc}. {TELL_DISC}",
+                          code="file-missing")
+    raise FormatError(f"the editor does not know your disc yet. {TELL_DISC}", code="file-missing")
 
 
 def level_number(level_project: Path) -> int:
@@ -448,6 +453,11 @@ def game_program(game: Path) -> Path:
     return game
 
 
+def say_progress(text: str) -> None:
+    """Tells the editor's Play Level button what is being done now (play.gd shows it)."""
+    print(f"openrac-progress: {text}", flush=True)
+
+
 def check_or_play(args) -> int:
     """`check LEVEL_PROJECT` and `play LEVEL_PROJECT ...`: every level of the projects folder
     LEVEL_PROJECT is in packed (check: into a folder that is thrown away), each edit that cannot be
@@ -456,10 +466,12 @@ def check_or_play(args) -> int:
     level_project = args.project.resolve()
     projects = level_project.parent if (level_project / "project.godot").is_file() else level_project
     number = level_number(level_project)
+    say_progress("Reading your disc")
     with Disc(remembered_disc(level_project)) as disc:
         if wads.identify(disc) is not None:
             raise FormatError("Check and Play are for Ratchet & Clank's levels", code="game-not-packable")
         survey = disc.survey()
+        say_progress("Building your levels")
         try:
             keep = getattr(args, "keep_problems", False)
             if args.command == "check":
@@ -490,6 +502,7 @@ def check_or_play(args) -> int:
     if not game.is_file():
         raise FormatError(f"no game program at {game}: build the port (or start it from the launcher)",
                           code="file-missing")
+    say_progress("Starting the game")
     # --window as the launcher's Play has it: without it the game runs with no window at all.
     command = [str(game), "--data", str(args.data), "--window", "--levels", str(args.levels),
                "--mods", str(result["dest"]), "--level", str(number), "--skip-movies"]
@@ -689,6 +702,8 @@ def main() -> None:
                     raise FormatError("output must be a directory under this repository's assets/ or build/",
                                       code="folder-not-allowed")
                 result = pack_projects(disc, survey, args.project, dest, args.anywhere, args.keep_problems)
+                # Play in the editor packs with the disc it remembers.
+                remember_disc(args.project.resolve(), args.iso)
                 print(result["report"], end="")
                 print(f"Packed {result['levels']} level(s), {result['mobys']} edit(s): {result['dest']}")
                 program = args.states if args.states is None or args.states.is_file() else args.states.with_suffix(".exe")

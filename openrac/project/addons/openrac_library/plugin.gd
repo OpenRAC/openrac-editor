@@ -30,6 +30,10 @@ const GROUPS: Dictionary = {"mobys": "Mobys", "ties": "Ties", "shrubs": "Shrubs"
 ## Static scenery (openrac/tools/static_assets.py GROUP).
 const STATIC_GROUP: String = "StaticAssets"
 
+## How the undo steps that copy objects start (scene_tree_dock.cpp): "Duplicate Objects", "Paste
+## Next to ...", "Paste Inside ...", "Paste as Replacement".
+const COPY_ACTIONS: PackedStringArray = ["Duplicate", "Paste"]
+
 ## How far in front of the 3D view's camera Add places an asset, in the game's units.
 const ADD_DISTANCE: float = 12.0
 
@@ -474,7 +478,15 @@ func show_skins(root: Node) -> void:
 		var scale: float = float(moby.get_meta("rc1_skin_class_scale", 1.0))
 		look.name = "SkinLook"
 		look.transform = Transform3D(Basis.from_scale(Vector3(scale, scale, scale)), Vector3.ZERO)
-		moby.add_child(look)
+		add_look(moby, look)
+
+
+## Adds LOOK (drawn in place of MOBY's own model) to MOBY: internal, so a copy (Ctrl+D) does not
+## take it (show_skins() gives the copy its own), and owned by MOBY, so a click on it in the 3D view
+## picks the moby, and the level does not save it.
+static func add_look(moby: Node, look: Node3D) -> void:
+	moby.add_child(look, false, Node.INTERNAL_MODE_BACK)
+	look.owner = moby
 
 
 ## A moby of another level (add_foreign) drawn with its skeleton and animations: its placed model is
@@ -494,7 +506,7 @@ func show_foreign_look(moby: Node) -> void:
 		(mesh as GeometryInstance3D).visible = false
 
 	look.name = "ForeignLook"
-	moby.add_child(look)
+	add_look(moby, look)
 	var players: Array[Node] = look.find_children("*", "AnimationPlayer", true, false)
 
 	if players.is_empty():
@@ -906,7 +918,13 @@ func in_view(game: Node3D, asset: Dictionary, size: Vector3 = Vector3.ONE, at: V
 
 ## A node of a file the dock prepared: put it where it belongs once the drop has finished.
 func handle_node_added(node: Node) -> void:
-	if placing or pending.is_empty() or not node.scene_file_path in pending or settling.has(node.get_instance_id()):
+	if placing or not node is Node3D or settling.has(node.get_instance_id()):
+		return
+
+	var has_look: bool = node.has_meta("rc1_foreign_look") or node.has_meta("rc1_skin")
+
+	# Cheap first: a level opening adds thousands of nodes, none of them a drop.
+	if not has_look and not node.scene_file_path in pending:
 		return
 
 	var root: Node = EditorInterface.get_edited_scene_root()
@@ -920,10 +938,30 @@ func handle_node_added(node: Node) -> void:
 	if not history.is_committing_action():
 		return
 
+	# A copy (Ctrl+D, paste) stays where Godot put it: next to its original, in the same group. Its
+	# original's look is not copied (an internal child), so it gets its own.
+	if is_copy(history.get_current_action_name()):
+		if has_look:
+			show_skins.call_deferred(root)
+
+		return
+
+	if not node.scene_file_path in pending:
+		return
+
 	arrived.append(node)
 
 	if arrived.size() == 1:
 		settle.call_deferred()
+
+
+## Whether ACTION (an undo step's name) makes copies of objects: Godot's Duplicate and Paste.
+static func is_copy(action: String) -> bool:
+	for start in COPY_ACTIONS:
+		if action.begins_with(start):
+			return true
+
+	return false
 
 
 ## Whether NODE, added while the edited scene took an edit, is a drop settle() has work on: not

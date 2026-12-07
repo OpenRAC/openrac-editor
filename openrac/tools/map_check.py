@@ -719,6 +719,8 @@ def packed_problems(project: Path, report: str) -> list[str]:
                 break
         else:
             continue
+        # The editor's Play Level button shows it (play.gd).
+        print(f"openrac-progress: Checking the map of level {number:02}", flush=True)
         found = check_level(root, water_of(root) if (root / "project.godot").is_file() else None,
                             edited=edited_names(section), level=number)
         lines += [p.line() for ps in found["problems"].values() for p in ps]

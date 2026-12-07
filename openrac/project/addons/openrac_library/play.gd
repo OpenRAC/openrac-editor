@@ -11,12 +11,22 @@ extends HBoxContainer
 
 ## The button's gold, as the game's bolts.
 const GOLD := Color("f5c040")
+## How openrac_editor.py says the step it is on.
+const PROGRESS: String = "openrac-progress: "
 
 var play_button: Button
 var dialog: AcceptDialog
 var problems: ItemList
 var summary: Label
+## Holds summary, so a long text scrolls.
+var summary_scroll: ScrollContainer
 var worker: Thread
+## The running build's process id, or -1. Play Level pressed again while it runs stops it.
+var pid: int = -1
+## Set when the person stopped the build: no dialog then.
+var stopped: bool = false
+## What the build does now, beside the button (openrac_editor.py's "openrac-progress:" lines).
+var progress: Label
 ## Fix in the dialog when the map has problems (openrac_editor.py check-map --fix).
 var fix_button: Button
 
@@ -31,12 +41,22 @@ func _init() -> void:
 	# A gamepad's View button stops here too, as at each panel.
 	play_button.add_to_group("editor_gamepad_area")
 	add_child(play_button)
+	progress = Label.new()
+	progress.visible = false
+	progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	add_child(progress)
 	dialog = AcceptDialog.new()
 	dialog.title = "Play Level"
 	var box := VBoxContainer.new()
+	# A long build error scrolls here instead of making the window taller than the screen.
+	summary_scroll = ScrollContainer.new()
+	summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	summary_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(summary_scroll)
 	summary = Label.new()
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(summary)
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary_scroll.add_child(summary)
 	problems = ItemList.new()
 	problems.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	problems.custom_minimum_size = Vector2(0, 160)
@@ -101,6 +121,7 @@ static func box_for(colour: Color, scale: float) -> StyleBoxFlat:
 
 func _exit_tree() -> void:
 	if worker != null and worker.is_started():
+		stop()
 		worker.wait_to_finish()
 
 
@@ -163,6 +184,7 @@ static func command_for(kind: String, level: Dictionary) -> Variant:
 ## Saves the scenes and builds and plays in the background; problems show in the dialog.
 func start() -> void:
 	if worker != null and worker.is_started():
+		stop()
 		return
 
 	var command: Variant = command_for("play", this_level())
@@ -172,8 +194,7 @@ func start() -> void:
 		return
 
 	EditorInterface.save_all_scenes()
-	play_button.disabled = true
-	play_button.text = "Building"
+	show_busy("Building")
 	worker = Thread.new()
 	worker.start(run.bind(command))
 
@@ -194,30 +215,91 @@ func fix() -> void:
 	command["args"] = args
 	EditorInterface.save_all_scenes()
 	dialog.hide()
-	play_button.disabled = true
-	play_button.text = "Fixing"
+	show_busy("Fixing")
 	worker = Thread.new()
 	worker.start(run.bind(command, true))
 
 
-## On the worker's thread: runs the command and hands its lines back to the editor's thread.
+## The button while a build runs: pressing it stops the build. WHAT says what runs, until the
+## build says more.
+func show_busy(what: String) -> void:
+	stopped = false
+	play_button.text = "Stop"
+	play_button.tooltip_text = "Stops building. Your saved edits stay as they are."
+	progress.text = what + "…"
+	progress.visible = true
+
+
+## Stops the build that runs: its process ends, and finish() puts the button back.
+func stop() -> void:
+	if pid < 0:
+		return
+
+	stopped = true
+	progress.text = "Stopping…"
+	OS.kill(pid)
+
+
+func show_progress(text: String) -> void:
+	if not stopped:
+		progress.text = text + "…"
+
+
+## On the worker's thread: runs the command, shows each step it says beside the button, and hands
+## its lines back to the editor's thread.
 func run(command: Dictionary, fixing: bool = false) -> void:
-	var output: Array = []
-	var code: int = OS.execute(command["program"], command["args"], output, true)
+	var process: Dictionary = OS.execute_with_pipe(command["program"], command["args"])
+
+	if process.is_empty():
+		finish.call_deferred(-1, PackedStringArray(["Couldn't start Python (%s)." % command["program"]]), fixing)
+		return
+
+	pid = int(process["pid"])
+	# Errors come on their own pipe: read at the same time, or a full pipe stops the build.
+	var errors := Thread.new()
+	errors.start(read_lines.bind(process["stderr"], false))
+	var lines: PackedStringArray = read_lines(process["stdio"], true)
+	lines.append_array(errors.wait_to_finish())
+
+	while OS.is_process_running(pid):
+		OS.delay_msec(20)
+
+	var code: int = OS.get_process_exit_code(pid)
+	pid = -1
+	finish.call_deferred(code, lines, fixing)
+
+
+## Every line from PIPE until it closes; with SHOWN, each step line is shown as it comes.
+func read_lines(pipe: FileAccess, shown: bool) -> PackedStringArray:
 	var lines := PackedStringArray()
 
-	# Windows ends lines with \r\n: drop the \r or no marker line matches.
-	for chunk in output:
-		lines.append_array(String(chunk).replace("\r\n", "\n").split("\n", false))
+	while true:
+		# Windows ends lines with \r\n: drop the \r or no marker line matches.
+		var line: String = pipe.get_line().trim_suffix("\r")
+		var ended: bool = pipe.get_error() != OK
 
-	finish.call_deferred(code, lines, fixing)
+		if not line.is_empty():
+			lines.append(line)
+
+			if shown and line.begins_with(PROGRESS):
+				show_progress.call_deferred(line.trim_prefix(PROGRESS))
+
+		if ended:
+			return lines
+
+	return lines
 
 
 func finish(code: int, lines: PackedStringArray, fixing: bool = false) -> void:
 	worker.wait_to_finish()
 	worker = null
-	play_button.disabled = false
 	play_button.text = "Play Level"
+	play_button.tooltip_text = "Saves, builds your edits and starts the game here."
+	progress.visible = false
+
+	if stopped:
+		stopped = false
+		return
 
 	# The fix wrote the level's scene and ground: show them as they are now.
 	if fixing:
@@ -233,7 +315,7 @@ func finish(code: int, lines: PackedStringArray, fixing: bool = false) -> void:
 	if code == 0 and lines.has("openrac-started"):
 		play_button.text = "Game Started"
 		play_button.get_tree().create_timer(3.0).timeout.connect(func() -> void:
-			if is_instance_valid(play_button) and not play_button.disabled:
+			if is_instance_valid(play_button) and worker == null:
 				play_button.text = "Play Level")
 		return
 
@@ -280,6 +362,11 @@ func show_result(code: int, lines: PackedStringArray) -> void:
 	# whole height: give both their size first.
 	var wanted := Vector2i(Vector2(560, 320) * EditorInterface.get_editor_scale())
 	summary.size = Vector2(summary.custom_minimum_size.x, 0)
+	# Next to the problem list the text takes what it needs, up to a few lines; alone it fills the
+	# dialog. Either way a longer text scrolls.
+	var text_height: float = summary.get_minimum_size().y
+	summary_scroll.custom_minimum_size.y = minf(text_height, 120 * EditorInterface.get_editor_scale()) if problems.visible else 0.0
+	summary_scroll.size_flags_vertical = Control.SIZE_FILL if problems.visible else Control.SIZE_EXPAND_FILL
 	dialog.size = wanted
 	dialog.popup_centered_clamped(wanted, 0.8)
 
