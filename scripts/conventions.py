@@ -68,6 +68,7 @@ MEMBER_KINDS = [
 ]
 # The old three-line section headers (# ====, # NAME, # ====): gone, the order says it.
 BANNER = re.compile(r"^# ?={10,}\s*$")
+GD_RUN = re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(?:var|const)\s")
 GD_DECLARATION = re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(func|var|const|signal|enum)\s+(\w+)")
 # Hex colours and number colours in the editor's own panels: the theme's colours fit both looks.
 GD_COLOUR = re.compile(r"\bColor\(\s*(?:\"#?[0-9a-fA-F]{3,8}\"|\d)")
@@ -117,7 +118,9 @@ def line_problems(path: str, text: str, in_string: bool = False) -> list[str]:
         # " * " lines carry on a block comment; a multi-line string keeps its own spaces.
         if not (kind in CPP_SUFFIXES and text.startswith(" *")):
             found.append("spaces in the indentation (this file indents with tabs)")
-    if kind in {".gd", ".py"} | CPP_SUFFIXES and not is_godot_code(path) and columns(text) > MAX_COLUMNS:
+    # A multi-line string's lines are text a person reads: wrapping them would change it.
+    if kind in {".gd", ".py"} | CPP_SUFFIXES and not is_godot_code(path) and columns(text) > MAX_COLUMNS \
+            and not in_string:
         found.append(f"{columns(text)} columns (limit {MAX_COLUMNS})")
     if kind == ".py" and BANNER.match(text.strip()):
         found.append("no section banners: use a '# --- Name ---' caption")
@@ -193,8 +196,8 @@ def gd_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
         if not m or WAIVER in text:
             continue
         what, name = m.groups()
-        # Godot documents its own callbacks (_ready, _process, _notification...).
-        if not name.startswith("_") and not has_doc(lines, number):
+        # Godot documents its own callbacks (_ready, _process, _notification...); a test's name says it.
+        if not name.startswith(("_", "test_")) and not has_doc(lines, number):
             found.append(f"{path}:{number}: {what} {name} has no ## comment above it")
         if what == "func":
             found += [f"{path}:{number}: {p}" for p in signature_problems(lines, number)]
@@ -203,9 +206,11 @@ def gd_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
 
 
 def has_doc(lines: list[str], number: int) -> bool:
-    """Whether a ## line sits above line NUMBER (annotations on their own lines may come between)."""
+    """Whether a ## line sits above line NUMBER. Annotations on their own lines may come between,
+    and a var or const may share the doc of the run of vars or consts right above it."""
     i = number - 2
-    while i >= 0 and lines[i].startswith("@"):
+    shares = bool(GD_RUN.match(lines[number - 1]))
+    while i >= 0 and (lines[i].startswith("@") or shares and GD_RUN.match(lines[i])):
         i -= 1
     return i >= 0 and lines[i].startswith("##")
 

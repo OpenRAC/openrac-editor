@@ -51,4 +51,5 @@ static func apply_edited() -> void:
 				var end: float = distance if distance > 0.0 else shape.visibility_range_end
 				RenderingServer.instance_geometry_set_visibility_range(shape.get_instance(),
 					shape.visibility_range_begin, end, shape.visibility_range_begin_margin,
-					shape.visibility_range_end_margin, int(shape.visibility_range_fade_mode) as RenderingServer.VisibilityRangeFadeMode)
+					shape.visibility_range_end_margin,
+					int(shape.visibility_range_fade_mode) as RenderingServer.VisibilityRangeFadeMode)

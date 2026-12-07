@@ -10,6 +10,7 @@ var undo_redo: EditorUndoRedoManager
 ## A level's name by its number, or "" (the dock knows the levels read).
 var level_name: Callable = func(_level: int) -> String: return ""
 
+## The behaviours' Inspector section, whose rows this one shares.
 const BehaviourInspector = preload("behaviour_inspector.gd")
 
 
@@ -45,7 +46,8 @@ func section(node: Node3D) -> Control:
 	var level: int = int(node.get_meta("rc1_foreign_level", -1))
 	var name: String = String(level_name.call(level))
 	text.text = ("[b]From another level[/b]\nActs like it does in level %02d%s. "
-		+ "[color=#9aa4b2]What it needs comes with it. Sounds and texts are this level's.[/color]") % [level, "" if name.is_empty() else " (%s)" % name]
+		+ "[color=#9aa4b2]What it needs comes with it. Sounds and texts are this level's.[/color]") \
+				% [level, "" if name.is_empty() else " (%s)" % name]
 	var box := VBoxContainer.new()
 	box.add_child(text)
 	box.add_child(partial_toggle(node))

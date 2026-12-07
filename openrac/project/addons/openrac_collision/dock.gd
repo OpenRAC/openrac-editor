@@ -64,9 +64,11 @@ var mode_option: OptionButton
 ## The help page.
 var help_text: RichTextLabel
 
+## Scripts the dock uses.
 const Surfaces = preload("surfaces.gd")
 const Help = preload("help.gd")
 const ClassCollision = preload("class_collision.gd")
+const LevelFaces = preload("level_faces.gd")
 
 ## The finest step a position takes across (the leaves' grid), in game units.
 const STEP_ACROSS: float = 0.0625
@@ -172,7 +174,8 @@ func build_edit(box: VBoxContainer) -> void:
 			surface_option.add_item(Surfaces.describe(surface), surface)
 
 	surface_option.select(surface_option.get_item_index(Surfaces.DEFAULT_SURFACE))
-	surface_option.item_selected.connect(func(_index: int) -> void: handle_surface_changed(surface_option.get_selected_id()))
+	surface_option.item_selected.connect(
+			func(_index: int) -> void: handle_surface_changed(surface_option.get_selected_id()))
 	grid.add_child(surface_option)
 	var sound_label := Label.new()
 	sound_label.text = "Footstep sound"
@@ -304,7 +307,7 @@ func spin(box: Control, caption: String, low: float, high: float, step: float, v
 # --- What the plugin shows ---
 
 ## The level's collision: the status line and the legend (null: the scene has none).
-func show_level(faces) -> void:
+func show_level(faces: LevelFaces) -> void:
 	for row in legend.get_children():
 		row.queue_free()
 
@@ -365,7 +368,7 @@ func legend_row(colour: Color, text: String) -> void:
 
 
 ## The selection: its faces in words (empty faces: nothing selected).
-func show_selection(faces, selected: PackedInt32Array) -> void:
+func show_selection(faces: LevelFaces, selected: PackedInt32Array) -> void:
 	enable("selection", not selected.is_empty())
 
 	# Nothing selected: say how to select.
@@ -423,7 +426,7 @@ func show_selection(faces, selected: PackedInt32Array) -> void:
 
 
 ## Where added faces go (null: nowhere yet).
-func show_place(place) -> void:
+func show_place(place: Variant) -> void:
 	enable("place", place != null)
 	place_label.text = ("Click a face to choose where." if place == null
 		else "Here: the last point you clicked.")

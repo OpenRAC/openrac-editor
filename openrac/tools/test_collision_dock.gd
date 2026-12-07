@@ -12,6 +12,7 @@ extends SceneTree
 ## Failed checks, printed at the end.
 var failures: PackedStringArray = PackedStringArray()
 
+## Scripts under test.
 const LevelFaces = preload("res://addons/openrac_collision/level_faces.gd")
 const ClassCollision = preload("res://addons/openrac_collision/class_collision.gd")
 
@@ -208,7 +209,8 @@ func test_class(folder: String) -> Dictionary:
 		var path: String = "%s/%s" % [folder, file]
 		var scene: Node = (load(path) as PackedScene).instantiate()
 		var layer: Node3D = ClassCollision.class_layer(scene)
-		var triangles: PackedVector3Array = ClassCollision.model_triangles(scene) if layer != null else PackedVector3Array()
+		var triangles: PackedVector3Array = (ClassCollision.model_triangles(scene) if layer != null
+				else PackedVector3Array())
 
 		if triangles.is_empty():
 			scene.free()

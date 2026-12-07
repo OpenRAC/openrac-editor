@@ -8,6 +8,7 @@ extends RefCounted
 ##
 ## The collision belongs to the class: an edit is every moby of that class in that level.
 
+## Scripts this uses.
 const Surfaces = preload("surfaces.gd")
 const LevelFaces = preload("level_faces.gd")
 

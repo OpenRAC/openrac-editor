@@ -69,6 +69,10 @@ a body. Every `var`, `const`, `signal` and `func` gets one; a one-line
 summary is enough. Several lines are consecutive `##` lines. `@param` and
 `@return` are optional, for parameters the name does not explain.
 
+A run of `var` or `const` lines with no blank line between them may share one
+`##` above the run, when they belong together (a tab's controls, the paths a
+dock is given).
+
 ```gdscript
 ## The size of the environment's sky panorama, or zero without one.
 func sky_size(root: Node) -> Vector2i:

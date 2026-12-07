@@ -2,6 +2,7 @@ extends SceneTree
 ## test_library_dock.py's Godot half: runs addons/openrac_library/library.gd in the project it
 ## made and writes what it found to the file named after --.
 
+## Scripts under test.
 const Library = preload("res://addons/openrac_library/library.gd")
 const Dock = preload("res://addons/openrac_library/dock.gd")
 const Plugin = preload("res://addons/openrac_library/plugin.gd")

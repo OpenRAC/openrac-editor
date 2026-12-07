@@ -17,11 +17,13 @@ extends RefCounted
 ##   (openrac/tools/static_assets.py bakes it into the level's terrain at pack, with collision when
 ##   rc1_static_collision is on).
 
+## The readable asset names of each game (names/<game>.tsv), read once.
 static var names_by_game: Dictionary = {}
 
 ## Each level folder's placed moby classes, by its scene's time: {dir: [time, {class: true}]}.
 static var placed_cache: Dictionary = {}
 
+## The asset kinds, as their folders are named.
 const KINDS: PackedStringArray = ["mobys", "ties", "shrubs"]
 
 ## Each game's name, as the dock shows it (games/<game>/game.json's title).
@@ -34,6 +36,7 @@ const GAME_TITLES: Dictionary = {"rac1": "Ratchet & Clank", "rac2": "Ratchet & C
 const DISC_NAMES: Dictionary = {"pal": "Europe", "pal1": "Europe v1.00", "ntsc": "USA",
 	"ntsc2": "USA v2.00", "jp": "Japan"}
 
+## What placing an asset does (status()).
 const FULL: String = "full"
 const LOOK: String = "look"
 
@@ -84,7 +87,8 @@ static func game_folders(project_dir: String, extra: PackedStringArray = PackedS
 	var games: String = String(here["games"])
 
 	for game in DirAccess.get_directories_at(games):
-		var folder: String = games.path_join(game).path_join("data/levels") if here["installed"] else games.path_join(game)
+		var folder: String = (games.path_join(game).path_join("data/levels") if here["installed"]
+				else games.path_join(game))
 		if DirAccess.dir_exists_absolute(folder):
 			add_folder(found, game, folder)
 
@@ -96,6 +100,7 @@ static func game_folders(project_dir: String, extra: PackedStringArray = PackedS
 	return found
 
 
+## Adds the assets of FOLDER to FOUND under GAME.
 static func add_folder(found: Dictionary, game: String, folder: String) -> void:
 	var list: Array = found.get(game, [])
 	if not list.has(folder):
@@ -124,7 +129,8 @@ static func levels_in(game: String, folder: String) -> Array:
 	var levels: Array = []
 
 	for disc in DirAccess.get_directories_at(folder):
-		if disc.begins_with(".") or Array(SKIPPED_SUFFIXES).any(func(suffix: String) -> bool: return disc.ends_with(suffix)):
+		var skipped: bool = Array(SKIPPED_SUFFIXES).any(func(suffix: String) -> bool: return disc.ends_with(suffix))
+		if disc.begins_with(".") or skipped:
 			continue
 
 		var disc_dir: String = folder.path_join(disc)
@@ -211,7 +217,8 @@ static func assets_of(level: Dictionary) -> Array:
 		var prefix: String = kind.trim_suffix("s") + "_"
 
 		for file in DirAccess.get_files_at(folder):
-			if not file.begins_with(prefix) or file.get_extension() != "glb" or not file.get_basename().trim_prefix(prefix).is_valid_int():
+			if (not file.begins_with(prefix) or file.get_extension() != "glb"
+					or not file.get_basename().trim_prefix(prefix).is_valid_int()):
 				continue
 
 			var number: int = file.get_basename().trim_prefix(prefix).to_int()
@@ -365,11 +372,14 @@ static func original_classes(dir: String, level: int) -> Variant:
 	var text: String = FileAccess.get_file_as_string(scene)
 	var by_id: Dictionary = {}
 
-	for hit in RegEx.create_from_string("\\[ext_resource[^\\]]*mobys/moby_(\\d+)\\.tscn\"[^\\]]*id=\"([^\"]+)\"").search_all(text):
+	var resource := RegEx.create_from_string(
+			"\\[ext_resource[^\\]]*mobys/moby_(\\d+)\\.tscn\"[^\\]]*id=\"([^\"]+)\"")
+	for hit in resource.search_all(text):
 		by_id[hit.get_string(2)] = hit.get_string(1).to_int()
 
 	var found: Dictionary = {}
-	var node := RegEx.create_from_string("\\[node [^\\]]*parent=\"Game/Mobys\" instance=ExtResource\\(\"([^\"]+)\"\\)\\]((?:(?!\\n\\[)[\\s\\S])*)")
+	var node := RegEx.create_from_string(
+			"\\[node [^\\]]*parent=\"Game/Mobys\" instance=ExtResource\\(\"([^\"]+)\"\\)\\]((?:(?!\\n\\[)[\\s\\S])*)")
 
 	for hit in node.search_all(text):
 		if by_id.has(hit.get_string(1)) and hit.get_string(2).contains("metadata/rc1_index"):
@@ -420,7 +430,8 @@ static func here_of(scene_path: String) -> Dictionary:
 		for file in DirAccess.get_files_at(dir.path_join(kind)):
 			var number: String = file.get_basename().trim_prefix(prefix)
 
-			if file.begins_with(prefix) and number.is_valid_int() and file.get_extension() == ("tscn" if kind == "mobys" else "glb"):
+			var wanted: String = "tscn" if kind == "mobys" else "glb"
+			if file.begins_with(prefix) and number.is_valid_int() and file.get_extension() == wanted:
 				by_class[number.to_int()] = dir.path_join(kind).path_join(file)
 
 		classes[kind] = by_class
@@ -610,9 +621,11 @@ static func self_contained(path: String) -> PackedByteArray:
 		var uri: String = String(image.get("uri", ""))
 
 		if not uri.is_empty() and not uri.begins_with("data:"):
-			var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path.get_base_dir().path_join(uri).simplify_path())
+			var bytes: PackedByteArray = FileAccess.get_file_as_bytes(
+					path.get_base_dir().path_join(uri).simplify_path())
 			# A texture that is gone is drawn white, so the model still shows.
-			image["uri"] = "data:image/png;base64," + (Marshalls.raw_to_base64(bytes) if not bytes.is_empty() else WHITE_PNG)
+			image["uri"] = "data:image/png;base64," + (
+					Marshalls.raw_to_base64(bytes) if not bytes.is_empty() else WHITE_PNG)
 
 	return write_glb(glb["json"], glb["bin"])
 

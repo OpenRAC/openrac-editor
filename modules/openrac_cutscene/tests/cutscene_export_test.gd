@@ -3,28 +3,32 @@
 # sounds and events, and what each becomes in the file.
 extends SceneTree
 
+## How many checks failed.
 var failures := 0
-# The full cutscene's export and file, for the round trip.
+## The full cutscene's export, for the round trip.
 var full_export: Dictionary
 var full_path: String
 
 
+## Prints WHAT and counts a failure when OK is false.
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("FAILED: ", what)
 
 
+## Whether A and B are within EPS.
 func near(a: float, b: float, eps := 0.001) -> bool:
 	return absf(a - b) <= eps
 
 
+## Whether the array A is the vector B, within EPS.
 func near3(a: Array, b: Vector3, eps := 0.001) -> bool:
 	return a.size() == 3 and near(a[0], b.x, eps) and near(a[1], b.y, eps) and near(a[2], b.z, eps)
 
 
-# Whether two exports are the same, numbers to `eps` (a file read back has floats for ints).
-func same(a, b, eps := 0.002) -> bool:
+## Whether A and B hold the same values, numbers within EPS.
+func same(a: Variant, b: Variant, eps := 0.002) -> bool:
 	if (a is int or a is float) and (b is int or b is float):
 		return absf(float(a) - float(b)) <= eps
 	if a is Dictionary and b is Dictionary:
@@ -44,6 +48,7 @@ func same(a, b, eps := 0.002) -> bool:
 	return a == b
 
 
+## Writes TEXT to PATH, making its folder.
 func write(path: String, text: String) -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -51,7 +56,7 @@ func write(path: String, text: String) -> void:
 	f.close()
 
 
-# A level as the extractor writes it: the Game node turns the game's axes (z up) into Godot's.
+## A level scene with a Game node and level.json, in DIR.
 func make_level(dir: String, level_json: Dictionary) -> Node3D:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir.path_join("level.json"), FileAccess.WRITE)
@@ -69,12 +74,14 @@ func make_level(dir: String, level_json: Dictionary) -> Node3D:
 	return root
 
 
+## Adds NODE under PARENT, owned by OWNER.
 func add(parent: Node, node: Node, owner: Node) -> Node:
 	parent.add_child(node)
 	node.owner = owner
 	return node
 
 
+## A timeline of LENGTH seconds for CUTSCENE.
 func timeline(cutscene: Node, length: float) -> Animation:
 	var player := AnimationPlayer.new()
 	player.name = "Timeline"
@@ -535,7 +542,7 @@ func test_walk_shake_and_pictures() -> void:
 	root.queue_free()
 
 
-# A WAV of 16-bit mono at 8000 Hz: `parts` of [seconds, loudness 0 to 1] one after the other.
+## Writes a WAV file of PARTS (seconds and loudness) to PATH.
 func wav(path: String, parts: Array) -> void:
 	var samples := PackedByteArray()
 	for part in parts:
@@ -1022,7 +1029,7 @@ func test_retarget() -> void:
 	root.queue_free()
 
 
-# A joint's pose record in a pose file: frame f, joint j of `joints`.
+## The pose record of joint J at frame F in BYTES.
 func pose_record(bytes: PackedByteArray, joints: int, f: int, j: int) -> Dictionary:
 	var at := (f * joints + j) * 20
 	var q := Quaternion(bytes.decode_s16(at), bytes.decode_s16(at + 2), bytes.decode_s16(at + 4),
@@ -1214,6 +1221,7 @@ func test_odd_numbers() -> void:
 	root.queue_free()
 
 
+## The names of NODE's properties.
 func names_of(node: Object) -> Array:
 	var out := []
 	for p in node.get_property_list():

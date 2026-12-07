@@ -6,6 +6,7 @@ extends EditorDock
 ## for another level's moby that can come with its own logic, white for the rest (its look only, as
 ## static scenery, or on a class's logic).
 
+## The plugin the dock belongs to.
 var plugin: EditorPlugin
 
 ## The level the edited scene is (library.gd here_of()), or empty.
@@ -35,6 +36,7 @@ var importing: bool = false
 ## Shown until an asset's preview is made, so the list is a grid of pictures from the start.
 var placeholder: Texture2D
 
+## The dock's controls.
 var search: LineEdit
 var filter: OptionButton
 var planet: OptionButton
@@ -54,6 +56,7 @@ var classes_menu: PopupMenu
 ## The colour legend's lines.
 var legend: VBoxContainer
 
+## Scripts the dock uses.
 const Library = preload("library.gd")
 const AssetList = preload("asset_list.gd")
 const BehaviourInspector = preload("behaviour_inspector.gd")
@@ -222,7 +225,8 @@ func _init() -> void:
 		simple_menu.set_item_metadata(i, moves[i])
 
 	simple_menu.id_pressed.connect(func(id: int) -> void:
-		with_selected(func(asset: Dictionary) -> void: plugin.add_simple(asset, String(simple_menu.get_item_metadata(id)))))
+		var simple: String = String(simple_menu.get_item_metadata(id))
+		with_selected(func(asset: Dictionary) -> void: plugin.add_simple(asset, simple)))
 	add_child(simple_menu)
 	as_button = action_button(buttons, "Add as Another Type", show_classes)
 	classes_menu = PopupMenu.new()
@@ -298,7 +302,8 @@ func show_selected() -> void:
 
 	var status: String = Library.status(asset, here)
 	var refusal: String = Library.import_refusal(asset, here)
-	var colour: Color = FULL_COLOUR if status == Library.FULL else (IMPORT_COLOUR if refusal.is_empty() else LOOK_COLOUR)
+	var colour: Color = (FULL_COLOUR if status == Library.FULL
+			else (IMPORT_COLOUR if refusal.is_empty() else LOOK_COLOUR))
 	details.text = "[b][color=#%s]%s[/color][/b]  type %d\n%s" % [colour.to_html(false),
 		asset["name"], int(asset["class"]), Library.origin(asset)]
 
@@ -564,11 +569,13 @@ static func matches(asset: Dictionary, words: String) -> bool:
 	return true
 
 
+## Whether LEVEL is the level being edited.
 func is_here(level: Dictionary) -> bool:
 	return not here.is_empty() and level["game"] == here["game"] and level["disc"] == here["disc"] \
 		and int(level["level"]) == int(here["level"])
 
 
+## The tooltip of ASSET: where it comes from and what adding it does (STATUS).
 func tooltip(asset: Dictionary, status: String) -> String:
 	var where: String = Library.origin(asset)
 	var does: String = ("In this level: acts as the game's own %s." % asset["kind"].trim_suffix("s")
@@ -624,6 +631,7 @@ func show_moves() -> void:
 	simple_menu.popup()
 
 
+## Adds the asset of list row INDEX to the level.
 func add(index: int) -> void:
 	var asset: Dictionary = asset_at(index)
 
@@ -738,6 +746,7 @@ static func standing(mesh: Mesh, front: Vector3 = Vector3(1, 0, 0)) -> ArrayMesh
 	return turned
 
 
+## Shows the PREVIEW made for ASSET in its row.
 func handle_preview(_path: String, preview: Texture2D, _thumbnail: Texture2D, asset: Variant) -> void:
 	if preview == null or not asset is Dictionary:
 		return

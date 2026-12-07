@@ -44,6 +44,7 @@ const RING_OUTER: float = 0.3 * 1.125
 ## The ring's inner corners' colour (0x20, 0x20, 0x80; alpha 0x80, pulsed by the shader).
 const RING_COLOUR := Color(0x20 / 255.0, 0x20 / 255.0, 0x80 / 255.0, 0x80 / 255.0)
 
+## The shaders of the ball, ring, shimmer and sparks.
 const BALL_SHADER: Shader = preload("res://rc1/nanotech_ball.gdshader")
 const RING_SHADER: Shader = preload("res://rc1/nanotech_ring.gdshader")
 const SHIMMER_SHADER: Shader = preload("res://rc1/nanotech_shimmer.gdshader")
@@ -175,6 +176,7 @@ func follow() -> void:
 		material.set_shader_parameter("up_axis", up)
 
 
+## Builds the effect from the effect TABLES and pictures in EFFECTS_DIR.
 func build(tables: Dictionary, effects_dir: String) -> void:
 	var textures: Dictionary = tables.get("textures", {})
 	var ball_picture: Texture2D = load_picture(effects_dir.path_join(textures.get("ball", "")))
@@ -225,6 +227,7 @@ func set_sparks(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("turn_angle", turn_angle)
 
 
+## Adds MESH as a child CALLED, drawn with SHADER and PICTURE.
 func add_mesh(called: String, mesh: ArrayMesh, shader: Shader, picture: Texture2D, phase: float,
 		billboard: bool) -> void:
 	var material := ShaderMaterial.new()
@@ -341,6 +344,7 @@ static func shimmer_mesh(shimmer: Dictionary) -> ArrayMesh:
 	return triangles(vertices, PackedVector2Array(), PackedColorArray())
 
 
+## An ArrayMesh of triangles from VERTICES, UVS and COLOURS.
 static func triangles(vertices: PackedVector3Array, uvs: PackedVector2Array,
 		colours: PackedColorArray) -> ArrayMesh:
 	var arrays: Array = []

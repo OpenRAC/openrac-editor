@@ -5,6 +5,7 @@ extends EditorPlugin
 ## writes the results to the file named after --, then quits. Each scenario is short; the editor
 ## starts once for all of them.
 
+## The Assets dock, the plugin and the results.
 var dock: Control
 var plugin: EditorPlugin
 var checks: Array = []
@@ -21,6 +22,7 @@ var shots: String = OS.get_environment("OPENRAC_E2E_SHOTS")
 var started: int = 0
 var finished: bool = false
 
+## The addon's scripts the scenarios use.
 const Library = preload("res://addons/openrac_library/library.gd")
 const Dock = preload("res://addons/openrac_library/dock.gd")
 const BehaviourInspector = preload("res://addons/openrac_library/behaviour_inspector.gd")
@@ -31,10 +33,12 @@ const MOST_SECONDS: float = 120.0
 
 ## Each a method below, run in this order.
 const SCENARIOS: PackedStringArray = ["stand_up", "dock_lists", "search", "typing", "filters", "planet_and_tree",
-	"details", "add_full", "add_look", "own_logic_after_pick", "simple_move", "class_logic", "drag_to_view", "drag_to_scene_dock",
+	"details", "add_full", "add_look", "own_logic_after_pick", "simple_move", "class_logic", "drag_to_view",
+	"drag_to_scene_dock",
 	"drag_onto_a_selected_node", "drag_cancelled", "copies_left_alone", "foreign_switch", "previews",
 	"class_menu_names", "keyboard", "many_adds", "new_group", "broken_assets", "odd_clicks", "refresh_click",
-	"layout", "looks", "ui_sizes", "planet_settings", "no_level", "closed_while_importing", "plugin_off_and_on", "speed",
+	"layout", "looks", "ui_sizes", "planet_settings", "no_level", "closed_while_importing", "plugin_off_and_on",
+	"speed",
 	"check_and_play", "model_from_outside", "model_dropped", "level_list", "copy_with_ctrl_d", "dialog_fits",
 	"play_steps_and_stop", "dialog_looks"]
 
@@ -56,6 +60,7 @@ func _enter_tree() -> void:
 
 # --- The run ---
 
+## Runs the scenarios once the level is open, then writes the results.
 func run() -> void:
 	started = Time.get_ticks_msec()
 	# Frames as fast as they come: the editor otherwise sleeps between them to save power.
@@ -90,6 +95,7 @@ func run() -> void:
 	finish()
 
 
+## Writes the results and quits (once).
 func finish() -> void:
 	if finished:
 		return
@@ -108,14 +114,17 @@ static func narrow() -> float:
 	return NARROW * EditorInterface.get_editor_scale()
 
 
+## Records check NAME of the running scenario.
 func check(name: String, ok: bool, detail: Variant = "") -> void:
 	checks.append({"scenario": scenario, "name": name, "ok": ok, "detail": str(detail)})
 
 
+## Waits one frame.
 func frame() -> void:
 	await get_tree().process_frame
 
 
+## Waits COUNT frames.
 func frames(count: int) -> void:
 	for _i in range(count):
 		await get_tree().process_frame
@@ -131,6 +140,7 @@ func until(condition: Callable, most: int = 600) -> bool:
 	return condition.call()
 
 
+## Finds the Assets dock.
 func find_dock() -> void:
 	dock = null
 	plugin = null
@@ -144,15 +154,18 @@ func find_dock() -> void:
 			return
 
 
+## Shows the Assets dock.
 func show_dock() -> void:
 	if dock.has_method("make_visible"):
 		dock.make_visible()
 
 
+## The level being edited.
 func scene() -> Node:
 	return EditorInterface.get_edited_scene_root()
 
 
+## The level's Game node, or null.
 func game() -> Node3D:
 	return scene().get_node_or_null("Game") as Node3D if scene() != null else null
 
@@ -169,12 +182,14 @@ func history() -> PackedStringArray:
 	return names
 
 
+## Undoes the last step.
 func undo() -> void:
 	var manager: EditorUndoRedoManager = plugin.get_undo_redo()
 	manager.get_history_undo_redo(manager.get_object_history_id(scene())).undo()
 	await frame()
 
 
+## Redoes the last step undone.
 func redo() -> void:
 	var manager: EditorUndoRedoManager = plugin.get_undo_redo()
 	manager.get_history_undo_redo(manager.get_object_history_id(scene())).redo()
@@ -186,17 +201,31 @@ func up_of(node: Node3D) -> Vector3:
 	return (game().global_basis.inverse() * node.global_basis).z.normalized()
 
 
+## Whether NODE stands up (its up is the game's up).
 func standing(node: Node3D) -> bool:
 	return node != null and up_of(node).is_equal_approx(Vector3(0, 0, 1))
 
 
+## The children of the Game node GROUP.
 func children_of(group: String) -> Array:
 	var node: Node = game().get_node_or_null(group)
 	return node.get_children() if node != null else []
 
 
+## The children of the Game node GROUP that have metadata KEY.
+func with_meta(group: String, key: String) -> Array:
+	return children_of(group).filter(func(node: Node) -> bool: return node.has_meta(key))
+
+
+## How many steps the level's undo history holds.
+func steps_in_history() -> int:
+	var manager: EditorUndoRedoManager = plugin.get_undo_redo()
+	return manager.get_history_undo_redo(manager.get_object_history_id(scene())).get_history_count()
+
+
 # --- Input, as a person gives it ---
 
+## Sends a mouse button event at AT.
 func mouse(at: Vector2, pressed: bool, double: bool = false, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
@@ -208,6 +237,7 @@ func mouse(at: Vector2, pressed: bool, double: bool = false, button: MouseButton
 	Input.parse_input_event(event)
 
 
+## Sends a mouse move to AT by BY.
 func move(at: Vector2, by: Vector2, held: bool) -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = at
@@ -217,6 +247,7 @@ func move(at: Vector2, by: Vector2, held: bool) -> void:
 	Input.parse_input_event(event)
 
 
+## Clicks at AT.
 func click(at: Vector2, double: bool = false) -> void:
 	move(at, Vector2.ZERO, false)
 	mouse(at, true)
@@ -229,10 +260,12 @@ func click(at: Vector2, double: bool = false) -> void:
 	await frames(2)
 
 
+## Clicks BUTTON.
 func press(button: Button) -> void:
 	await click(button.get_global_rect().get_center())
 
 
+## Presses and lets go of key CODE.
 func key(code: Key, ctrl: bool = false, unicode: int = 0) -> void:
 	for pressed in [true, false]:
 		var event := InputEventKey.new()
@@ -244,6 +277,7 @@ func key(code: Key, ctrl: bool = false, unicode: int = 0) -> void:
 		Input.parse_input_event(event)
 
 
+## Types TEXT into the focused control.
 func type_text(text: String) -> void:
 	for character in text:
 		key(OS.find_keycode_from_string(character.to_upper()) if character != " " else KEY_SPACE, false,
@@ -267,6 +301,7 @@ func drag(from: Vector2, to: Vector2, hold: bool = false) -> void:
 		await frames(3)
 
 
+## The centre of the dock list's item INDEX on screen.
 func item_centre(index: int) -> Vector2:
 	dock.list.ensure_current_is_visible()
 	return dock.list.get_global_transform() * dock.list.get_item_rect(index).get_center()
@@ -286,10 +321,12 @@ func pick(words: String, index: int = 0) -> Dictionary:
 	return dock.asset_at(index)
 
 
+## The centre of the 3D view.
 func view_centre() -> Vector2:
 	return (EditorInterface.get_editor_viewport_3d(0).get_parent() as Control).get_global_rect().get_center()
 
 
+## Clears the dock's search and filters.
 func reset_dock() -> void:
 	dock.search.text = ""
 	dock.filter.select(0)
@@ -323,6 +360,7 @@ func stand_up() -> void:
 	check("redo stands it up", standing(old))
 
 
+## The dock lists every level's assets, and this level's first.
 func dock_lists() -> void:
 	reset_dock()
 	var games: Dictionary = {}
@@ -343,17 +381,20 @@ func dock_lists() -> void:
 		unique[planet] = true
 
 	check("planets listed once each", planets[0] == "Every planet" and unique.size() == planets.size()
-		and planets.has("Kerwan") and planets.has("Rilgar") and planets.has("Veldin") and planets.has("Blarg Station"), planets)
+		and planets.has("Kerwan") and planets.has("Rilgar") and planets.has("Veldin")
+		and planets.has("Blarg Station"), planets)
 	check("this level's own at first", dock.shown.size() == 2
 			and dock.shown.all(func(asset: Dictionary) -> bool: return int(asset["level"]) == 5), names())
 	check("nothing picked: buttons off", dock.add_button.disabled and dock.own_button.disabled
 			and dock.simple_button.disabled and dock.as_button.disabled)
 
 
+## The names of the assets the dock shows.
 func names() -> Array:
 	return dock.shown.map(func(asset: Dictionary) -> String: return String(asset["name"]))
 
 
+## Search finds assets by any order or case of their words.
 func search() -> void:
 	for case in [["ship red", ["red_ship_1"]], ["RED_ship", ["red_ship_1"]], ["  red   ship ", ["red_ship_1"]],
 			["75", ["red_ship_1"]], ["kerwan red", ["red_ship_1"]], ["veldin", ["something"]]]:
@@ -363,7 +404,8 @@ func search() -> void:
 
 	dock.search.text = "kerwan"
 	dock.refill()
-	check("a planet's name lists its assets", dock.shown.all(func(asset: Dictionary) -> bool: return asset["level_name"] == "Kerwan") and dock.shown.size() >= 3, names())
+	var from_kerwan := func(asset: Dictionary) -> bool: return asset["level_name"] == "Kerwan"
+	check("a planet's name lists its assets", dock.shown.all(from_kerwan) and dock.shown.size() >= 3, names())
 
 	for words in ["zzz", "[b]x[/b]", "%s %d", "ząb", "_", "__", "-1", "a".repeat(400)]:
 		dock.search.text = words
@@ -401,6 +443,7 @@ func typing() -> void:
 	dock.search.release_focus()
 
 
+## The filters narrow the list.
 func filters() -> void:
 	reset_dock()
 	var expect: Dictionary = {Dock.SHOW_ALL: 2, Dock.SHOW_HERE: 2, Dock.SHOW_THIS_GAME: 2}
@@ -413,7 +456,8 @@ func filters() -> void:
 	dock.filter.select(dock.filter.get_item_index(Dock.SHOW_IMPORTS))
 	dock.refill()
 	check("from other levels: every level's importable mobys", names().has("red_ship_1") and names().has("codebot_slot")
-		and dock.shown.all(func(asset: Dictionary) -> bool: return Library.import_refusal(asset, dock.here).is_empty()), names())
+		and dock.shown.all(func(asset: Dictionary) -> bool: return Library.import_refusal(asset, dock.here).is_empty()),
+		names())
 	# A class its level never places (the game's code makes it) cannot bring its actions.
 	var ship: Array = dock.shown.filter(func(asset: Dictionary) -> bool: return asset["name"] == "red_ship_1")
 	if not ship.is_empty():
@@ -421,7 +465,9 @@ func filters() -> void:
 		var scene: String = dir.path_join("level_%02d.tscn" % int(ship[0]["level"]))
 		var was: String = FileAccess.get_file_as_string(scene)
 		var file := FileAccess.open(scene, FileAccess.WRITE)
-		file.store_string('[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="res://levels/level_03/mobys/moby_75.tscn" id="1"]\n\n[node name="Level" type="Node3D"]\n')
+		file.store_string('[gd_scene format=3]\n\n'
+				+ '[ext_resource type="PackedScene" path="res://levels/level_03/mobys/moby_75.tscn" id="1"]\n\n'
+				+ '[node name="Level" type="Node3D"]\n')
 		file.close()
 		Library.placed_cache.clear()
 		var codebot: Array = dock.shown.filter(func(asset: Dictionary) -> bool: return asset["name"] == "codebot_slot")
@@ -448,6 +494,7 @@ func filters() -> void:
 	reset_dock()
 
 
+## The planet and the Level list's tree pick the assets shown.
 func planet_and_tree() -> void:
 	reset_dock()
 	var kerwan: int = -1
@@ -507,8 +554,8 @@ func planet_and_tree() -> void:
 			labels.append("  " + disc.get_text(0))
 		item = item.get_next()
 	check("every game and disc has a name", not labels.has("rac1") and not labels.has("rac3")
-			and not labels.has("  ntsc")
-		and not labels.has("  pal") and labels.has("Ratchet & Clank: Up Your Arsenal") and labels.has("  Europe"), labels)
+			and not labels.has("  ntsc") and not labels.has("  pal")
+			and labels.has("Ratchet & Clank: Up Your Arsenal") and labels.has("  Europe"), labels)
 	check("the details say where an asset comes from",
 		Library.origin({"game": "rac1", "disc": "pal1", "level": 3,
 				"level_name": "Kerwan"}) == "Ratchet & Clank (Europe v1.00), level 03 (Kerwan)"
@@ -559,6 +606,7 @@ func details() -> void:
 	reset_dock()
 
 
+## A double-click adds the game's own moby, standing, its front to the camera.
 func add_full() -> void:
 	reset_dock()
 	var count: int = children_of("Mobys").size()
@@ -593,8 +641,10 @@ func add_look() -> void:
 	reset_dock()
 	var asset: Dictionary = await pick("682")
 	await press(dock.add_button)
-	await until(func() -> bool: return children_of("StaticAssets").any(func(node: Node) -> bool: return node.has_meta("rc1_asset") and String(node.get_meta("rc1_asset")).ends_with("ties/682")), 900)
-	var placed: Array = children_of("StaticAssets").filter(func(node: Node) -> bool: return node.has_meta("rc1_asset") and String(node.get_meta("rc1_asset")).ends_with("ties/682"))
+	var is_tie_682 := func(node: Node) -> bool:
+		return node.has_meta("rc1_asset") and String(node.get_meta("rc1_asset")).ends_with("ties/682")
+	await until(func() -> bool: return children_of("StaticAssets").any(is_tie_682), 900)
+	var placed: Array = children_of("StaticAssets").filter(is_tie_682)
 	check("added under StaticAssets once", placed.size() == 1,
 			[dock.report.text, dock.add_button.get_global_rect(), get_viewport().get_visible_rect(),
 			dock.add_button.disabled, asset.get("name")])
@@ -616,8 +666,8 @@ func own_logic_after_pick() -> void:
 	await pick("red_ship_1")
 	await frames(5)
 	await press(dock.own_button)
-	await until(func() -> bool: return children_of("Mobys").any(func(node: Node) -> bool: return node.has_meta("rc1_foreign_level")), 600)
-	var foreign: Array = children_of("Mobys").filter(func(node: Node) -> bool: return node.has_meta("rc1_foreign_level"))
+	await until(func() -> bool: return not with_meta("Mobys", "rc1_foreign_level").is_empty(), 600)
+	var foreign: Array = with_meta("Mobys", "rc1_foreign_level")
 	check("a moby with its own logic under Mobys", foreign.size() == 1,
 			children_of("Mobys").map(func(node: Node) -> String: return node.name))
 	check("not moved to StaticAssets",
@@ -640,7 +690,8 @@ func simple_move() -> void:
 	var patrol: int = BehaviourInspector.LABELS.keys().find("patrol")
 	dock.simple_menu.hide()
 	var moving: Callable = func(move: String) -> Array:
-		return children_of("Mobys").filter(func(node: Node) -> bool: return String(node.get_meta("rc1_behaviour", "")) == move)
+		return children_of("Mobys").filter(
+				func(node: Node) -> bool: return String(node.get_meta("rc1_behaviour", "")) == move)
 	dock.simple_menu.id_pressed.emit(patrol)
 	await until(func() -> bool: return not moving.call("patrol").is_empty(), 600)
 	var ship: Array = moving.call("patrol")
@@ -657,6 +708,7 @@ func simple_move() -> void:
 		and vendor[0].scene_file_path.ends_with("moby_11.tscn"), vendor)
 
 
+## A class from the class menu gives a moby that class's logic and look.
 func class_logic() -> void:
 	reset_dock()
 	await pick("red_ship_1")
@@ -705,12 +757,12 @@ func drag_to_view() -> void:
 	await undo()
 	await undo()
 	check("undo twice takes it out", not children_of("StaticAssets").has(node))
-	var steps: int = plugin.get_undo_redo().get_history_undo_redo(plugin.get_undo_redo().get_object_history_id(scene())).get_history_count()
+	var steps: int = steps_in_history()
 	await redo()
 	await redo()
 	await frames(3)
 	check("redo puts it back where it was", children_of("StaticAssets").has(node) and standing(node))
-	check("undo and redo add no steps", plugin.get_undo_redo().get_history_undo_redo(plugin.get_undo_redo().get_object_history_id(scene())).get_history_count() == steps)
+	check("undo and redo add no steps", steps_in_history() == steps)
 
 
 ## Onto the Scene dock's root row: Godot drops it at the root's origin, lying; the dock moves it in
@@ -775,6 +827,7 @@ func drag_to_scene_dock() -> void:
 		node.global_position if node != null else null)
 
 
+## A cancelled drag adds nothing.
 func drag_cancelled() -> void:
 	reset_dock()
 	await pick("red_ship_1")
@@ -823,8 +876,8 @@ func copy_with_ctrl_d() -> void:
 	reset_dock()
 	await pick("red_ship_1")
 	await press(dock.own_button)
-	await until(func() -> bool: return children_of("Mobys").any(func(node: Node) -> bool: return node.has_meta("rc1_foreign_look")), 600)
-	var original: Node3D = children_of("Mobys").filter(func(node: Node) -> bool: return node.has_meta("rc1_foreign_look")).back()
+	await until(func() -> bool: return not with_meta("Mobys", "rc1_foreign_look").is_empty(), 600)
+	var original: Node3D = with_meta("Mobys", "rc1_foreign_look").back()
 	check("the original's look is drawn", original.has_node("ForeignLook"))
 	check("the original can be clicked", pickable(original), meshes_of(original))
 	var count: int = children_of("Mobys").size()
@@ -845,7 +898,8 @@ func copy_with_ctrl_d() -> void:
 		check("the copy keeps its kind", copy.has_meta("rc1_foreign_level") and not copy.has_meta("rc1_asset"),
 				copy.get_meta_list())
 		check("the copy stands on its original", copy.global_transform.is_equal_approx(original.global_transform))
-		var looks: Array = copy.get_children(true).filter(func(child: Node) -> bool: return child.name == &"ForeignLook")
+		var looks: Array = copy.get_children(true).filter(
+				func(child: Node) -> bool: return child.name == &"ForeignLook")
 		check("the copy has one look of its own, not saved", looks.size() == 1 and not copy.get_children().has(looks[0])
 			and looks[0] != original.get_node("ForeignLook"), copy.get_children(true))
 		check("the copy can be clicked", pickable(copy), meshes_of(copy))
@@ -883,6 +937,7 @@ func picked_for(mesh: Node) -> Node:
 	return picked
 
 
+## The meshes under NODE.
 func meshes_of(node: Node3D) -> Array:
 	return node.find_children("*", "VisualInstance3D", true, false)
 
@@ -918,8 +973,9 @@ func dialog_fits() -> void:
 		await frame()
 
 
+## A moby with a foreign look can switch it off and on.
 func foreign_switch() -> void:
-	var foreign: Array = children_of("Mobys").filter(func(node: Node) -> bool: return node.has_meta("rc1_foreign_level"))
+	var foreign: Array = with_meta("Mobys", "rc1_foreign_level")
 
 	if foreign.is_empty():
 		check("a moby with its own logic to switch", false)
@@ -946,6 +1002,7 @@ func foreign_switch() -> void:
 	EditorInterface.edit_node(null)
 
 
+## The dock's previews face the camera.
 func previews() -> void:
 	var mesh := ArrayMesh.new()
 	var arrays: Array = []
@@ -964,7 +1021,9 @@ func previews() -> void:
 		check("front %s to the camera, up stays up" % side, up.is_equal_approx(Vector3(0, 1, 0))
 				and on_side.is_equal_approx(Vector3(0, 0, 1)), [up, on_side, face])
 
-	var flat: Dictionary = dock.assets_of(dock.levels.filter(func(level: Dictionary) -> bool: return level["disc"] == "ntsc" and int(level["level"]) == 3)[0]) \
+	var level_03: Dictionary = dock.levels.filter(
+			func(level: Dictionary) -> bool: return level["disc"] == "ntsc" and int(level["level"]) == 3)[0]
+	var flat: Dictionary = dock.assets_of(level_03) \
 		.filter(func(asset: Dictionary) -> bool: return int(asset["class"]) == 1430)[0]
 	check("the names table turns codebot_slot to -y", Library.front_for(flat).is_equal_approx(Vector3(0, -1, 0)))
 	var plain: Dictionary = flat.duplicate()
@@ -974,6 +1033,7 @@ func previews() -> void:
 			and dock.placeholder.get_width() == dock.list.fixed_icon_size.x)
 
 
+## The class menu uses the dock's names.
 func class_menu_names() -> void:
 	await pick("red_ship_1")
 	dock.show_classes()
@@ -1006,7 +1066,8 @@ func no_level() -> void:
 	await pick("red_ship_1")
 	check("no button works", dock.add_button.disabled and dock.own_button.disabled and dock.simple_button.disabled
 			and dock.as_button.disabled)
-	var files: int = DirAccess.get_files_at("res://library/rac1/ntsc/level_03/ties").size() if DirAccess.dir_exists_absolute("res://library/rac1/ntsc/level_03/ties") else 0
+	var ties: String = "res://library/rac1/ntsc/level_03/ties"
+	var files: int = DirAccess.get_files_at(ties).size() if DirAccess.dir_exists_absolute(ties) else 0
 	check("a drag carries nothing", dock.list._get_drag_data(dock.list.get_local_mouse_position()) == null
 			and dock.report.text == "Open a level first.", dock.report.text)
 	await click(item_centre(0), true)
@@ -1018,7 +1079,8 @@ func no_level() -> void:
 		await frames(2)
 	check("no scene: the dock still lists", dock.here.is_empty() and (dock.list.item_count > 0 or dock.note.visible),
 			dock.note.text)
-	check("no files copied meanwhile", (DirAccess.get_files_at("res://library/rac1/ntsc/level_03/ties").size() if DirAccess.dir_exists_absolute("res://library/rac1/ntsc/level_03/ties") else 0) == files)
+	check("no files copied meanwhile",
+			(DirAccess.get_files_at(ties).size() if DirAccess.dir_exists_absolute(ties) else 0) == files)
 	EditorInterface.open_scene_from_path("res://levels/level_05/level_05.tscn")
 	await until(func() -> bool: return scene() != null and not dock.here.is_empty(), 300)
 	check("back on the level", int(dock.here.get("level", -1)) == 5)
@@ -1049,6 +1111,7 @@ func plugin_off_and_on() -> void:
 	await frame()
 
 
+## The dock stays quick with many levels.
 func speed() -> void:
 	reset_dock()
 	var began: int = Time.get_ticks_usec()
@@ -1061,7 +1124,9 @@ func speed() -> void:
 	check("a refill of every level takes under 50 ms", each < 50.0, "%.2f ms" % each)
 	dock.search.text = "thing"
 	dock.refill()
-	check("a search over many levels finds each class once", dock.shown.filter(func(asset: Dictionary) -> bool: return String(asset["name"]).begins_with("thing_")).size() == STRESS_MOBYS, dock.shown.size())
+	var things: Array = dock.shown.filter(
+			func(asset: Dictionary) -> bool: return String(asset["name"]).begins_with("thing_"))
+	check("a search over many levels finds each class once", things.size() == STRESS_MOBYS, dock.shown.size())
 	reset_dock()
 
 
@@ -1092,7 +1157,8 @@ func level_list() -> void:
 	for group in objects.get_children():
 		if group.has_meta("openrac_group") and String(group.get_meta("openrac_group")).ends_with("moby_11.tscn"):
 			vendors = group
-	var copies: Array = children_of("Mobys").filter(func(node: Node) -> bool: return node.scene_file_path.ends_with("moby_11.tscn"))
+	var copies: Array = children_of("Mobys").filter(
+			func(node: Node) -> bool: return node.scene_file_path.ends_with("moby_11.tscn"))
 	check("one group per model, named with its count", vendors != null
 			and vendors.get_text(0).ends_with(" ×%d" % copies.size())
 		and not vendors.get_text(0).begins_with("Moby"), [vendors.get_text(0) if vendors != null else null,
@@ -1106,7 +1172,9 @@ func level_list() -> void:
 	tree.set_selected(vendors, 0)
 	await frames(2)
 	var selected: Array = EditorInterface.get_selection().get_selected_nodes()
-	check("a group's row selects all its copies", copies.all(func(node: Node) -> bool: return selected.has(node)) and selected.size() == copies.size(), selected)
+	check("a group's row selects all its copies",
+			copies.all(func(node: Node) -> bool: return selected.has(node)) and selected.size() == copies.size(),
+			selected)
 	EditorInterface.get_selection().clear()
 	var steps: int = history().size()
 	tree.button_clicked.emit(vendors, 0, 20, MOUSE_BUTTON_LEFT)
@@ -1115,7 +1183,8 @@ func level_list() -> void:
 			copies.all(func(node: Node) -> bool: return node.get_meta("_edit_lock_", false)), history())
 	await undo()
 	await frames(2)
-	check("undo unlocks them", copies.all(func(node: Node) -> bool: return not node.get_meta("_edit_lock_", false)) and history().size() >= steps, history())
+	var unlocked: bool = copies.all(func(node: Node) -> bool: return not node.get_meta("_edit_lock_", false))
+	check("undo unlocks them", unlocked and history().size() >= steps, history())
 
 
 ## A level's model, or a scene, picked in the Scene dock: Godot drops the asset as its child; the
@@ -1219,7 +1288,8 @@ func broken_assets() -> void:
 	check("nothing added", children_of("StaticAssets").size() == count)
 	check("not left waiting", not plugin.waiting_for_import)
 	await press(dock.own_button)
-	check("own logic: refused too", children_of("Mobys").all(func(node: Node) -> bool: return not String(node.name).begins_with("MachinegunTurret")))
+	check("own logic: refused too", children_of("Mobys").all(
+			func(node: Node) -> bool: return not String(node.name).begins_with("MachinegunTurret")))
 
 
 ## Clicks that do nothing must break nothing: the "none match" note, a right-click, empty space.
@@ -1699,7 +1769,8 @@ func model_dropped() -> void:
 	for _i in range(600):
 		await frame()
 
-		if not EditorInterface.get_resource_filesystem().is_scanning() and ResourceLoader.exists("res://models/skipped/box.obj"):
+		if (not EditorInterface.get_resource_filesystem().is_scanning()
+				and ResourceLoader.exists("res://models/skipped/box.obj")):
 			break
 
 	check("a skipped .blend does not stop the rest", load("res://models/skipped/box.obj") is Mesh)
@@ -1719,6 +1790,7 @@ func collision_plugin() -> EditorPlugin:
 	return null
 
 
+## The planet's name and id are project settings shown in Properties.
 func planet_settings() -> void:
 	for key in ["openrac/planet/name", "openrac/planet/id"]:
 		check("%s is a project setting" % key, ProjectSettings.has_setting(key))
@@ -1784,6 +1856,7 @@ static func measure(control: Control) -> Dictionary:
 	return entry
 
 
+## The dock looks right (pictures when the editor draws).
 func looks() -> void:
 	if DisplayServer.get_name() == "headless":
 		return

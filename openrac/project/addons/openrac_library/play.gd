@@ -9,6 +9,7 @@ extends HBoxContainer
 ## editor-open): --openrac-python, --openrac-tools, --openrac-packed, and for play --openrac-data,
 ## --openrac-levels and --openrac-states (the game program sits beside the states program).
 
+## The Play button and its problems window.
 var play_button: Button
 var dialog: AcceptDialog
 var problems: ItemList
@@ -63,7 +64,8 @@ func _init() -> void:
 	box.add_child(problems)
 	dialog.add_child(box)
 	fix_button = dialog.add_button("Fix", true, "fix")
-	fix_button.tooltip_text = "Mends what can be mended without a choice: cracks and holes in your ground welded, collision made from what you see, things set down on the ground and moved out of each other."
+	fix_button.tooltip_text = ("Mends what can be mended without a choice: cracks and holes in your ground welded, "
+			+ "collision made from what you see, things set down on the ground and moved out of each other.")
 	fix_button.visible = false
 	# Fix is the step to take: it gets the main (gold) look, OK the plain one.
 	fix_button.theme_type_variation = &"DialogButtonMain"
@@ -102,7 +104,8 @@ func style_button() -> void:
 	var dark := Color("1d1608")
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
 			"font_hover_pressed_color",
-			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color",
+			"icon_hover_pressed_color"]:
 		play_button.add_theme_color_override(state, dark)
 	play_button.add_theme_color_override("font_disabled_color", dark * Color(1, 1, 1, 0.6))
 	play_button.add_theme_color_override("icon_disabled_color", dark * Color(1, 1, 1, 0.6))
@@ -119,6 +122,7 @@ func style_button() -> void:
 	play_button.add_theme_stylebox_override("focus", focus)
 
 
+## A rounded box of COLOUR at display SCALE.
 static func box_for(colour: Color, scale: float) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = colour
@@ -303,6 +307,7 @@ func read_lines(pipe: FileAccess) -> PackedStringArray:
 	return lines
 
 
+## Ends a run (exit CODE, printed LINES); FIXING when it was Fix's run.
 func finish(code: int, lines: PackedStringArray, fixing: bool = false) -> void:
 	worker.wait_to_finish()
 	worker = null

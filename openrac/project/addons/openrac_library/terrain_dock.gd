@@ -8,6 +8,7 @@ extends EditorDock
 ## recipe into the Rocks mesh. Every change keeps a backup (Undo). The work is
 ## openrac/tools/terrain_tools.py's (docs/TERRAIN.md), the same commands as the terrain_* MCP tools.
 
+## The dock's controls.
 var mode_list: OptionButton
 var picture_list: OptionButton
 var size_box: SpinBox
@@ -17,6 +18,7 @@ var mode_button: Button
 var status: Label
 var buttons: Array[Button] = []
 
+## Runs the terrain tool off the editor's thread.
 var worker: Thread = null
 ## The ground's triangles for picking, read when first needed and after each change.
 var picker: Array = []
@@ -35,8 +37,10 @@ var dragging := false
 var stroke: Array[Vector3] = []
 var pending: Array[Vector3] = []
 
+## The terrain tools of the MCP server, which this dock shares.
 const Tools = preload("mcp_terrain_tools.gd")
 
+## The brush modes: the name shown, the tool command and its mode.
 const MODES: Array = [
 	["Raise", "sculpt", "raise"], ["Lower", "sculpt", "lower"], ["Smooth", "sculpt", "smooth"],
 	["Roughen", "sculpt", "roughen"], ["Flatten", "sculpt", "flatten"],
@@ -64,7 +68,8 @@ func _ready() -> void:
 	mode_button = Button.new()
 	mode_button.text = "Brush mode"
 	mode_button.toggle_mode = true
-	mode_button.tooltip_text = "Paint on the ground in the 3D view: click or drag. Right drag still moves the camera. [ ] size, Esc to stop."
+	mode_button.tooltip_text = ("Paint on the ground in the 3D view: click or drag. Right drag still moves the "
+			+ "camera. [ ] size, Esc to stop.")
 	mode_button.clip_text = true
 	mode_button.toggled.connect(set_brush)
 	box.add_child(mode_button)
@@ -127,6 +132,7 @@ func _exit_tree() -> void:
 		worker.wait_to_finish()
 
 
+## CONTROL in a row with a label TEXT.
 static func labelled(text: String, control: Control) -> Control:
 	var row := HBoxContainer.new()
 	var label := Label.new()
@@ -143,6 +149,7 @@ static func labelled(text: String, control: Control) -> Control:
 	return row
 
 
+## A number box from LOW to HIGH by STEP.
 static func number(value: float, low: float, high: float, step: float) -> SpinBox:
 	var s := SpinBox.new()
 	s.min_value = low
@@ -152,6 +159,7 @@ static func number(value: float, low: float, high: float, step: float) -> SpinBo
 	return s
 
 
+## Fills the list of pictures the terrain uses.
 func fill_pictures() -> void:
 	picture_list.clear()
 	var path := Tools.terrain_res()
@@ -168,6 +176,7 @@ func fill_pictures() -> void:
 			picture_list.set_item_metadata(picture_list.item_count - 1, "textures/" + file)
 
 
+## Shows the rows the picked mode uses.
 func update_rows() -> void:
 	var kind: String = MODES[mode_list.selected][1]
 	picture_list.get_parent().visible = kind == "paint"
@@ -175,6 +184,7 @@ func update_rows() -> void:
 	strength_box.get_parent().visible = kind != "uv"
 
 
+## Whether the terrain tool is running.
 func busy() -> bool:
 	return worker != null and worker.is_alive()
 
@@ -203,6 +213,7 @@ func start(op: String, args: PackedStringArray, what: String, changes: bool = tr
 		done.call_deferred(code, lines, what, changes))
 
 
+## Ends a run of the terrain tool and says WHAT it did.
 func done(code: int, lines: PackedStringArray, what: String, changes: bool) -> void:
 	for b in buttons:
 		b.disabled = false
@@ -221,18 +232,22 @@ func done(code: int, lines: PackedStringArray, what: String, changes: bool) -> v
 		send_stroke()
 
 
+## Bakes light into the terrain.
 func bake_light() -> void:
 	start("bake-light", PackedStringArray(), "Baking light")
 
 
+## Builds the rock recipe into the terrain.
 func build_rocks() -> void:
 	start("build", PackedStringArray(), "Building rocks")
 
 
+## Puts the last terrain backup back.
 func undo() -> void:
 	start("undo", PackedStringArray(), "Undo")
 
 
+## Shows numbers that describe the terrain.
 func numbers() -> void:
 	start("info", PackedStringArray(), "Reading the numbers", false)
 
@@ -259,6 +274,7 @@ func set_brush(on: bool) -> void:
 	ask_redraw()
 
 
+## Asks the 3D view to draw again.
 func ask_redraw() -> void:
 	if redraw.is_valid():
 		redraw.call()
@@ -405,6 +421,7 @@ func pick(from: Vector3, dir: Vector3) -> Variant:
 	return best
 
 
+## Reads the picture picker's choices.
 func read_picker() -> void:
 	picker.clear()
 	var root := EditorInterface.get_edited_scene_root()

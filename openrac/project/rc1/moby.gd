@@ -429,7 +429,8 @@ func set_class_rule(text: String) -> bool:
 		push_warning("The class rule is not a JSON object; nothing was saved.")
 		return false
 
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH)) if FileAccess.file_exists(RULES_PATH) else {}
+	var parsed: Variant = (JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH))
+			if FileAccess.file_exists(RULES_PATH) else {})
 	# A file that does not read as JSON is left as it is: writing over it would lose its other
 	# rules.
 	if not parsed is Dictionary or not parsed.get("classes", {}) is Dictionary:
@@ -525,7 +526,9 @@ func decide_start() -> void:
 		decide_by_pvars(rule)
 
 	# A pvar word the class's code hides it by in a way the run does not count as hidden.
-	if rule.has("hidden_if_pvar") and not hidden_at_start and int(pvar_word(String(rule["hidden_if_pvar"]).hex_to_int())) != 0:
+	var hidden_by_pvar: bool = (rule.has("hidden_if_pvar")
+			and int(pvar_word(String(rule["hidden_if_pvar"]).hex_to_int())) != 0)
+	if hidden_by_pvar and not hidden_at_start:
 		hidden_at_start = true
 		depends_on_game = true
 		may_change = true

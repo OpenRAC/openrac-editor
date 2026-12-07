@@ -7,13 +7,16 @@ extends RefCounted
 ## up. plugin.gd makes one and calls register() and unregister(); the Terrain panel
 ## (terrain_dock.gd) runs the same commands.
 
+## The plugin, the MCP server and the names of the tools registered on it.
 var plugin: EditorPlugin
 var server: Object
 var names: PackedStringArray = []
 
+## The Play button's script: it runs the editor's Python tools.
 const Play = preload("play.gd")
 
 
+## Registers the terrain tools on server ON, for the plugin OWNER.
 func register(on: Object, owner: EditorPlugin) -> void:
 	server = on
 	plugin = owner
@@ -33,7 +36,8 @@ func register(on: Object, owner: EditorPlugin) -> void:
 	}
 
 	add("terrain_info", "The level terrain's numbers next to Pokitaru's: triangles per 100 m2 (Pokitaru 54), shares "
-		+ "of flat ground (17%), walls (30%) and overhangs (25%), light spread (0.44) and share in shadow (41%), texture "
+		+ "of flat ground (17%), walls (30%) and overhangs (25%), light spread (0.44) and share in shadow (41%), "
+		+ "texture "
 		+ "tile size (3 units), the textures used, and plain advice. A job.",
 		{"near": prop("array", "Only within [x, y, radius].")}, [], terrain_info, read_only)
 	add("terrain_textures", "The ground pictures this level has (textures/terrain_*.png), to name in terrain_paint.",
@@ -84,6 +88,7 @@ func register(on: Object, owner: EditorPlugin) -> void:
 	add("terrain_undo", "Takes the terrain back to before the last terrain change.", {}, [], terrain_undo)
 
 
+## Takes the tools off the server.
 func unregister() -> void:
 	if server == null:
 		return
@@ -93,6 +98,7 @@ func unregister() -> void:
 	server = null
 
 
+## Registers tool NAME on the server and notes its name.
 func add(name: String, description: String, properties: Dictionary, required: Array, callable: Callable,
 		annotations: Dictionary = {}) -> void:
 	server.register_tool(name, description, {"type": "object", "properties": properties, "required": required},
@@ -100,16 +106,19 @@ func add(name: String, description: String, properties: Dictionary, required: Ar
 	names.append(name)
 
 
+## A JSON schema property of TYPE.
 static func prop(type: String, description: String) -> Dictionary:
 	return {"type": type, "description": description}
 
 
+## A and B in one Dictionary, B's keys winning.
 static func merged(a: Dictionary, b: Dictionary) -> Dictionary:
 	var out := a.duplicate()
 	out.merge(b, true)
 	return out
 
 
+## A tool's error answer.
 func fail(message: String) -> Dictionary:
 	return {"error": message}
 
@@ -168,6 +177,7 @@ func run(op: String, args: PackedStringArray, title: String, changes: bool = tru
 	return {"job": job, "state": "running", "next": "job_wait with this id"}
 
 
+## The tool's answer from the terrain tool's exit CODE and printed LINES.
 static func finished(code: int, lines: PackedStringArray, changes: bool) -> Dictionary:
 	var result: Variant = null
 	for i in range(lines.size() - 1, -1, -1):
@@ -183,6 +193,7 @@ static func finished(code: int, lines: PackedStringArray, changes: bool) -> Dict
 	return result
 
 
+## Imports the terrain file again, so the level shows the change.
 static func reimport() -> void:
 	var path := terrain_res()
 	if path.is_empty():
@@ -192,6 +203,7 @@ static func reimport() -> void:
 	fs.reimport_files(PackedStringArray([path]))
 
 
+## terrain_info: numbers that describe the terrain.
 func terrain_info(args: Dictionary) -> Variant:
 	var extra: PackedStringArray = []
 	if args.get("near") is Array and (args["near"] as Array).size() == 3:
@@ -201,6 +213,7 @@ func terrain_info(args: Dictionary) -> Variant:
 	return run("info", extra, "Terrain numbers", false)
 
 
+## terrain_textures: the pictures the terrain uses.
 func terrain_textures(_args: Dictionary) -> Variant:
 	var path := terrain_res()
 	if path.is_empty():
@@ -214,22 +227,26 @@ func terrain_textures(_args: Dictionary) -> Variant:
 		+ "0011 creepers, 0017 rock, 0022 sand (other levels differ: look at them in the Assets panel)."}
 
 
+## terrain_sculpt: raises, lowers, smooths or flattens under a brush.
 func terrain_sculpt(args: Dictionary) -> Variant:
 	var extra: PackedStringArray = ["--mode", String(args.get("mode", ""))]
 	extra.append_array(brush_args(args))
 	return run("sculpt", extra, "Sculpt terrain")
 
 
+## terrain_paint: paints a picture under a brush.
 func terrain_paint(args: Dictionary) -> Variant:
 	var extra: PackedStringArray = ["--texture", String(args.get("texture", ""))]
 	extra.append_array(brush_args(args))
 	return run("paint", extra, "Paint terrain")
 
 
+## terrain_uv: maps the pictures under a brush.
 func terrain_uv(args: Dictionary) -> Variant:
 	return run("uv", brush_args(args), "Map terrain pictures")
 
 
+## terrain_bake_light: bakes sun, shadows and lights into the terrain.
 func terrain_bake_light(args: Dictionary) -> Variant:
 	var extra: PackedStringArray = []
 	if args.get("sun") is Array and (args["sun"] as Array).size() == 2:
@@ -262,6 +279,7 @@ func terrain_bake_light(args: Dictionary) -> Variant:
 	return run("bake-light", extra, "Bake terrain light")
 
 
+## terrain_rock_add: adds a rock to the recipe.
 func terrain_rock_add(args: Dictionary) -> Variant:
 	if not args.get("at") is Array or (args["at"] as Array).size() != 3:
 		return fail("at: the rock's foot [x, y, z].")
@@ -278,10 +296,12 @@ func terrain_rock_add(args: Dictionary) -> Variant:
 	return run("rock-add", extra, "Add a rock", false)
 
 
+## terrain_rocks_clear: empties the rock recipe.
 func terrain_rocks_clear(_args: Dictionary) -> Variant:
 	return run("rock-clear", PackedStringArray(), "Clear the rocks", false)
 
 
+## terrain_build: builds the recipe's rocks into the terrain.
 func terrain_build(args: Dictionary) -> Variant:
 	var extra: PackedStringArray = []
 	if args.has("step"):
@@ -291,5 +311,6 @@ func terrain_build(args: Dictionary) -> Variant:
 	return run("build", extra, "Build the rocks")
 
 
+## terrain_undo: puts the last terrain backup back.
 func terrain_undo(_args: Dictionary) -> Variant:
 	return run("undo", PackedStringArray(), "Undo terrain change")

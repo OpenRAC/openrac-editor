@@ -67,6 +67,7 @@ var bucket_bounds: Dictionary = {}
 ## Faces of nodes the packer cannot read either (an ArrayMesh, a scene), left out.
 var unread: PackedStringArray = PackedStringArray()
 
+## The surface types' names and colours.
 const Surfaces = preload("surfaces.gd")
 
 ## Positions are stored in 1/64 game units.
@@ -965,7 +966,8 @@ static func cell_corners(array: PackedInt32Array, count: int, inside: AABB) -> D
 		var corners: Array[Vector3i] = corners_of(array, face)
 
 		# Faces far from the box do not share its cells.
-		if inside.has_point(Vector3(corners[0])) or inside.has_point(Vector3(corners[1])) or inside.has_point(Vector3(corners[2])):
+		if (inside.has_point(Vector3(corners[0])) or inside.has_point(Vector3(corners[1]))
+				or inside.has_point(Vector3(corners[2]))):
 			count_corners(cells, corners)
 
 	return cells

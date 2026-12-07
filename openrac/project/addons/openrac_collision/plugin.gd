@@ -73,6 +73,7 @@ var dropped_models: PackedStringArray = PackedStringArray()
 ## Where the next model goes: a point in the world, or null for in front of the 3D view's camera.
 var drop_point: Variant = null
 
+## Scripts the plugin uses.
 const Dock = preload("dock.gd")
 const LevelFaces = preload("level_faces.gd")
 const ClassCollision = preload("class_collision.gd")
@@ -1042,13 +1043,13 @@ func apply_part(values: Dictionary) -> void:
 
 
 ## One property change, both ways.
-func property(history: EditorUndoRedoManager, target: Object, key: String, value) -> void:
+func property(history: EditorUndoRedoManager, target: Object, key: String, value: Variant) -> void:
 	history.add_do_property(target, key, value)
 	history.add_undo_property(target, key, target.get(key))
 
 
 ## One metadata change, both ways.
-func meta(history: EditorUndoRedoManager, node: Node, key: String, value) -> void:
+func meta(history: EditorUndoRedoManager, node: Node, key: String, value: Variant) -> void:
 	history.add_do_method(node, "set_meta", key, value)
 
 	# A value that was not there goes again on undo.

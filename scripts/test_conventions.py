@@ -41,6 +41,7 @@ class Lines(unittest.TestCase):
     def test_block_comments_and_strings_keep_their_spaces(self):
         self.assertEqual(c.line_problems("modules/openrac_x/a.h", " * more text */"), [])
         self.assertEqual(c.line_problems("openrac/a.gd", "   text", in_string=True), [])
+        self.assertEqual(c.line_problems("openrac/a.gd", "word " * 30 + "end", in_string=True), [])
         self.assertEqual(c.string_lines(['x = """a', "   b", 'c"""', "d"]), {2, 3})
 
     def test_width_counts_tabs_as_four(self):
@@ -96,11 +97,19 @@ class Markers(unittest.TestCase):
 
 class GDScript(unittest.TestCase):
     def test_declarations_need_a_doc_comment(self):
-        lines = ["extends Node", "## Documented.", "var a: int", "var b: int", "@export", "var c: int"]
-        found = c.gd_problems("a.gd", lines, {3, 4, 6})
+        lines = ["extends Node", "## Documented.", "var a: int", "", "var b: int", "", "@export", "var c: int"]
+        found = c.gd_problems("a.gd", lines, {3, 5, 8})
         self.assertEqual(
-            found, ["a.gd:4: var b has no ## comment above it", "a.gd:6: var c has no ## comment above it"]
+            found, ["a.gd:5: var b has no ## comment above it", "a.gd:8: var c has no ## comment above it"]
         )
+
+    def test_tests_need_no_doc(self):
+        self.assertEqual(c.gd_problems("a.gd", ["extends Node", "func test_adds() -> void:", "\tpass"], {2}), [])
+
+    def test_a_run_of_vars_shares_one_doc(self):
+        lines = ["extends Node", "## The header's controls.", "var a: Label", "@export var b: int", "const C = 1",
+                 "func f() -> void:", "\tpass"]
+        self.assertEqual(c.gd_problems("a.gd", lines, {3, 4, 5, 6}), ["a.gd:6: func f has no ## comment above it"])
 
     def test_engine_callbacks_need_none(self):
         self.assertEqual(c.gd_problems("a.gd", ["func _ready() -> void:", "\tpass"], {1}), [])

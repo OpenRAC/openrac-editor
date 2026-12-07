@@ -14,6 +14,7 @@ extends EditorPlugin
 ## voices_dock.gd is the Voices dock: the characters' lines spoken again by AI voice models.
 ## draw_distance.gd draws ties and shrubs only as far as the game does in the editor's light mode.
 
+## The docks and Inspector sections the plugin adds.
 var dock: Dock
 var behaviour_inspector: BehaviourInspector
 var foreign_inspector: ForeignInspector
@@ -51,6 +52,7 @@ var last_result: Dictionary = {}
 ## The level's tools for AI assistants (MCP), when the editor has its MCP server.
 var mcp_tools: Array[RefCounted] = []
 
+## Scripts the plugin uses.
 const Dock = preload("dock.gd")
 const Library = preload("library.gd")
 const BehaviourInspector = preload("behaviour_inspector.gd")
@@ -104,7 +106,8 @@ func _enter_tree() -> void:
 	brush_button.text = "Terrain brush"
 	brush_button.toggle_mode = true
 	brush_button.flat = true
-	brush_button.tooltip_text = "Paint on the ground: click or drag in the 3D view. Right drag still moves the camera. [ ] size, Esc to stop."
+	brush_button.tooltip_text = ("Paint on the ground: click or drag in the 3D view. Right drag still moves the "
+			+ "camera. [ ] size, Esc to stop.")
 	brush_button.toggled.connect(terrain.set_brush)
 	terrain.brush_changed = func(on: bool) -> void: brush_button.set_pressed_no_signal(on)
 	terrain.redraw = update_overlays
@@ -337,6 +340,7 @@ func placement(game: Node3D, asset: Dictionary, node: Node3D, camera: Camera3D, 
 	return Transform3D(game.global_basis * node.basis, at)
 
 
+## Follows a new scene: the docks show its level.
 func handle_scene_changed(root: Node) -> void:
 	if dock != null:
 		dock.set_here(Library.here_of(root.scene_file_path) if root != null else {})
@@ -593,7 +597,8 @@ func add_in_view(asset: Dictionary, place: Variant = null, job: String = "", beh
 
 	var node := scene.instantiate() as Node3D
 	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
-	var at: Vector3 = camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null else game.global_position
+	var at: Vector3 = (camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null
+			else game.global_position)
 	var group: Node3D = group_for(game, asset)
 	var make_group: bool = group.get_parent() == null
 	node.name = free_name(group, base_name(asset))
@@ -681,7 +686,8 @@ func add_as(asset: Dictionary, host_class: int, place: Variant = null, job: Stri
 	var node := host_scene.instantiate() as Node3D
 	var scale: float = float(asset["scale"])
 	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
-	var at: Vector3 = camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null else game.global_position
+	var at: Vector3 = (camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null
+			else game.global_position)
 	var group: Node3D = game.get_node_or_null(GROUPS["mobys"]) as Node3D
 	var make_group: bool = group == null
 
@@ -725,7 +731,8 @@ func add_as(asset: Dictionary, host_class: int, place: Variant = null, job: Stri
 	last_added = node
 	report(("Added %s: a %s of this level that looks like %s from %s. "
 		+ "Set its animations in Properties, then Play Level.") % [node.name,
-		host["name"], asset["name"], asset["level_name"] if not String(asset["level_name"]).is_empty() else "its level"])
+		host["name"], asset["name"],
+		asset["level_name"] if not String(asset["level_name"]).is_empty() else "its level"])
 
 
 ## Adds ASSET, a moby of another level of this disc, with its own class and logic: a moby of its
@@ -768,7 +775,8 @@ func add_foreign(asset: Dictionary, place: Variant = null, job: String = "", beh
 
 	var node := scene.instantiate() as Node3D
 	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
-	var at: Vector3 = camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null else game.global_position
+	var at: Vector3 = (camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null
+			else game.global_position)
 	var group: Node3D = game.get_node_or_null(GROUPS["mobys"]) as Node3D
 	var make_group: bool = group == null
 
@@ -778,7 +786,8 @@ func add_foreign(asset: Dictionary, place: Variant = null, job: String = "", beh
 
 	node.name = free_name(group, base_name(asset))
 	var undo_redo := get_undo_redo()
-	undo_redo.create_action(("Add %s with its actions" if behaviour.is_empty() else "Add %s with a simple move") % asset["name"], UndoRedo.MERGE_DISABLE, root)
+	var action: String = "Add %s with its actions" if behaviour.is_empty() else "Add %s with a simple move"
+	undo_redo.create_action(action % asset["name"], UndoRedo.MERGE_DISABLE, root)
 
 	if make_group:
 		undo_redo.add_do_method(game, "add_child", group)
@@ -812,7 +821,8 @@ func add_foreign(asset: Dictionary, place: Variant = null, job: String = "", beh
 	EditorInterface.get_selection().clear()
 	EditorInterface.get_selection().add_node(node)
 	last_added = node
-	var from: String = asset["level_name"] if not String(asset["level_name"]).is_empty() else "level %02d" % int(asset["level"])
+	var from: String = (asset["level_name"] if not String(asset["level_name"]).is_empty()
+			else "level %02d" % int(asset["level"]))
 	report(("Added %s with its actions from %s. Then Play Level." % [node.name, from]) if behaviour.is_empty() else
 		("Added %s from %s with a simple move: pick its animations in the Inspector. Then Play Level." % [node.name,
 				from]))
@@ -842,6 +852,7 @@ func base_name(asset: Dictionary) -> String:
 	return "%s_%s_%s_L%02d" % [name, asset["game"], asset["disc"], int(asset["level"])]
 
 
+## A node name under GROUP made from BASE that no child has yet.
 func free_name(group: Node, base: String) -> String:
 	var name: String = base
 	var suffix: int = 2
@@ -865,6 +876,7 @@ func add_metadata(undo_redo: EditorUndoRedoManager, node: Node3D, asset: Diction
 		int(asset["level"]), asset["kind"], int(asset["class"])])
 
 
+## What adding ASSET as NODE did, in words.
 func placed_report(asset: Dictionary, node: Node) -> String:
 	if Library.status(asset, here()) == Library.FULL:
 		return "Added %s, a %s of this level. Move it, then Play Level." % [node.name, asset["kind"].trim_suffix("s")]
@@ -886,6 +898,7 @@ func turn_drops_upright(front: Vector3 = Vector3(1, 0, 0)) -> void:
 		EditorInterface.set_meta(DROP_FRONT, front)
 
 
+## Stops the 3D view turning drops up (the asset's meta is cleared).
 func stop_turning_drops() -> void:
 	for meta in [DROP_BASIS, DROP_FRONT]:
 		if EditorInterface.has_meta(meta):

@@ -13,6 +13,7 @@ extends Node3D
 ## The gate it belongs to.
 var gate: Node3D
 
+## The gate's material and its own time.
 var material: ShaderMaterial
 var own_seconds: float = 0.0
 
@@ -26,6 +27,7 @@ var shown_transform: Transform3D = Transform3D(Basis(), Vector3.INF)
 ## The tables of every level read so far, by their file.
 static var tables_of: Dictionary = {}
 
+## The gate's shader, and the nanotech script whose meshes it reuses.
 const SHADER: Shader = preload("res://rc1/electric_gate.gdshader")
 const Nanotech: Script = preload("res://rc1/nanotech.gd")
 
@@ -55,7 +57,8 @@ static func read_tables(effects_dir: String) -> Dictionary:
 	var path: String = effects_dir.path_join("electric_gate.json")
 
 	if not tables_of.has(path):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		var parsed: Variant = (JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path)
+				else null)
 		tables_of[path] = parsed if parsed is Dictionary else {}
 
 	return tables_of[path]
@@ -78,6 +81,7 @@ func follow() -> void:
 		global_transform = shown_transform.orthonormalized()
 
 
+## Builds the gate from the effect TABLES and pictures in EFFECTS_DIR.
 func build(tables: Dictionary, effects_dir: String) -> void:
 	material = ShaderMaterial.new()
 	material.shader = SHADER
@@ -98,6 +102,7 @@ func build(tables: Dictionary, effects_dir: String) -> void:
 	follow()
 
 
+## C as a Vector4.
 static func rgba(c: Array) -> Vector4:
 	return Vector4(c[0], c[1], c[2], c[3])
 

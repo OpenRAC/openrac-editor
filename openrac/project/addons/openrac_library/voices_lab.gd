@@ -5,6 +5,7 @@ extends RefCounted
 ## (voice_lab.py's RESULT and PROGRESS prefixes) on a thread of its own, so the editor never waits.
 ## poll() hands what arrived to the editor's thread.
 
+## The voice tools' process, the threads that read its output, and a lock for what they share.
 var pipe: Dictionary = {}
 var reader: Thread
 var error_reader: Thread
@@ -18,6 +19,7 @@ var next_id: int = 0
 var pending: Dictionary = {}
 var stopped_told: bool = false
 
+## How the tools' answer and progress lines start.
 const RESULT: String = "openrac-voices: "
 const PROGRESS: String = "openrac-voices-progress: "
 ## Lines the process printed for people, kept to say why it stopped.
@@ -39,6 +41,7 @@ static func arguments(tools: String, data: String, overrides: String, game: Stri
 	return args
 
 
+## TEXT as JSON, or null when it is not JSON (no error printed).
 static func quiet_json(text: String) -> Variant:
 	var json := JSON.new()
 	return json.data if json.parse(text) == OK else null
@@ -86,6 +89,7 @@ func start(python: String, args: PackedStringArray) -> String:
 	return ""
 
 
+## Whether the voice tools' process runs.
 func running() -> bool:
 	return not pipe.is_empty() and OS.is_process_running(int(pipe["pid"]))
 
@@ -178,6 +182,7 @@ func poll() -> Array:
 	return shown
 
 
+## The tools' last COUNT error lines.
 func last_words(count: int) -> PackedStringArray:
 	lock.lock()
 	var words: PackedStringArray = last_lines.slice(max(0, last_lines.size() - count))

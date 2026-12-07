@@ -238,7 +238,9 @@ func check_moby_meshes(level: String, root: Node, info: Dictionary) -> bool:
 		and placed.meshes == int(expected.get("mesh_instances", 0))
 		and placed.triangles == int(expected.get("triangles", 0)))
 
-	print("%s: %d moby classes, %d with models (%d triangles, %d textures), %d animated (%d bones, %d animations); %d placed meshes, %d triangles; class collision %d classes, %d primitives, %d triangles: %s" % [
+	print(("%s: %d moby classes, %d with models (%d triangles, %d textures), %d animated (%d bones, "
+			+ "%d animations); %d placed meshes, %d triangles; class collision %d classes, %d primitives, "
+			+ "%d triangles: %s") % [
 		level, classes.scenes, classes.models, classes.triangles, classes.textures.size(), classes.skeletons,
 		classes.bones, classes.animations, placed.meshes, placed.triangles, collision.classes,
 		collision.primitives, collision.triangles, "ok" if ok else "MISMATCH"])
