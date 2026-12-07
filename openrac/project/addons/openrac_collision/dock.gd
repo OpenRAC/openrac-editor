@@ -228,6 +228,7 @@ func build_add(box: VBoxContainer) -> void:
 	needs.mesh.append(button(box, "Collision From Model", handle_mesh_pressed))
 	needs.level.append(button(box, "Add Model", handle_static_model_pressed))
 	needs.level.append(button(box, "Add Spinning Model", handle_animated_model_pressed))
+	wrapped(box, "Or drop a model file (.glb, .obj, .blend) on the window.")
 	wrapped(box, "New faces use the ground type and sound above.")
 	needs.level.append(button(box, "Check Limits", handle_check_pressed))
 

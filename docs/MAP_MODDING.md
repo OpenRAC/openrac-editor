@@ -160,9 +160,11 @@ Texture and buffer files must be inside the donor level or creator project; `.gl
 buffer files are flattened into the project-local import. Unsupported animation,
 skinning and behavior are refused.
 
-For a model already in the OpenRAC Editor project, open the extracted level scene and
-choose **Add a static glTF model to the level** in the Collision dock. The editor instances it
-under **Game/StaticAssets**, where you can position, rotate and scale it. This
+The easy way: open the level and drop the model file on the editor's window. It goes in where
+the mouse is, under **Game/StaticAssets**. **Add Model** in the Collision dock does the same
+with a file picker. Both take `.glb`, `.gltf`, `.obj`, `.blend` and `.dae`. An `.obj`, `.blend` or
+`.dae` is saved as a `.glb` beside it first. A `.blend` needs Blender: the editor asks where it is
+once, and Cancel skips the file. You can then position, rotate and scale it. This
 is undoable and keeps the model linked to its project asset. For a donor model
 outside the project, use the import command below to copy it and its textures
 into the project first.

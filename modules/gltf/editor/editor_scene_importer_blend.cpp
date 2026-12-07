@@ -430,6 +430,11 @@ static bool _test_blender_path(const String &p_path, String *r_err = nullptr) {
 }
 
 bool EditorFileSystemImportFormatSupportQueryBlend::is_active() const {
+	// OpenRAC Editor: after Cancel the .blend files are skipped until the editor starts again.
+	if (skipped) {
+		return true;
+	}
+
 	bool blend_enabled = GLOBAL_GET_CACHED(bool, "filesystem/import/blender/enabled");
 
 	if (blend_enabled && !_test_blender_path(EDITOR_GET("filesystem/import/blender/blender_path").operator String())) {
@@ -549,7 +554,17 @@ void EditorFileSystemImportFormatSupportQueryBlend::_update_icons() {
 }
 
 bool EditorFileSystemImportFormatSupportQueryBlend::query() {
-	ERR_FAIL_COND_V_MSG(DisplayServer::get_singleton()->get_name() == "headless", true, "Blender path is invalid or not set, check your Editor Settings. Cannot configure blender path in headless mode.");
+	// OpenRAC Editor: asked once per run; the scan skips the .blend files after a Cancel.
+	if (skipped) {
+		return false;
+	}
+
+	// OpenRAC Editor: headless, nobody can answer; skip the .blend files instead of stopping the scan.
+	if (DisplayServer::get_singleton()->get_name() == "headless") {
+		WARN_PRINT("Blender is not set up: .blend files are skipped.");
+		skipped = true;
+		return false;
+	}
 
 	if (!configure_blender_dialog) {
 		configure_blender_dialog = memnew(ConfirmationDialog);
@@ -592,8 +607,8 @@ bool EditorFileSystemImportFormatSupportQueryBlend::query() {
 		EditorNode::get_singleton()->get_gui_base()->add_child(configure_blender_dialog);
 
 		configure_blender_dialog->set_ok_button_text(TTR("Confirm Path"));
-		configure_blender_dialog->set_cancel_button_text(TTR("Turn Off .blend Files"));
-		configure_blender_dialog->get_cancel_button()->set_tooltip_text(TTR("Stops opening .blend files. You can turn this back on in Settings."));
+		// OpenRAC Editor: Cancel only skips the .blend files for now; no restart, nothing turned off.
+		configure_blender_dialog->get_cancel_button()->set_tooltip_text(TTR("Skips .blend files until the editor starts again. Everything else still opens."));
 		configure_blender_dialog->connect(SceneStringName(confirmed), callable_mp(this, &EditorFileSystemImportFormatSupportQueryBlend::_path_confirmed));
 
 		browse_dialog = memnew(EditorFileDialog);
@@ -635,15 +650,7 @@ bool EditorFileSystemImportFormatSupportQueryBlend::query() {
 		EditorSettings::get_singleton()->set("filesystem/import/blender/blender_path", blender_path->get_text());
 		EditorSettings::get_singleton()->save();
 	} else {
-		// Disable Blender import
-		ProjectSettings::get_singleton()->set("filesystem/import/blender/enabled", false);
-		ProjectSettings::get_singleton()->save();
-
-		if (EditorNode::immediate_confirmation_dialog(TTR("Restart the editor to apply this."), TTR("Save and Restart"), TTR("Restart"))) {
-			EditorNode::get_singleton()->save_all_scenes();
-		}
-		EditorNode::get_singleton()->restart_editor();
-		return true;
+		skipped = true;
 	}
 
 	return false;
