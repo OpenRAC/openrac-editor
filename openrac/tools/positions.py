@@ -1,20 +1,14 @@
-"""The pvar words that hold a place in the world, by class (rac1_position_fields.tsv): an imported
-moby's are moved with it (foreign_classes.py), as its paths are, so a lift still stops at its own
-floors and not at the heights of its old level.
+"""The pvar words that hold a place in the world, by class (rac1_position_fields.tsv). An imported
+moby's places move with it (foreign_classes.py), so a lift still stops at its own floors.
 
     positions.py write GEN LIBRARIES [DECOMP]
-                                       the table again, from the port's generated C of a build
-                                       (port/build/<preset>/games/rac1-ntsc/gen) and the version's
-                                       libraries.tsv (its "The update of class N" hooks); with
-                                       rac1-decomp's checkout (OpenRAC's games/rac1/decomp) also
-                                       the updates no hook names (spawns.roles)
 
-A word is a place when the game sets a moby's position to it: `pos.z = vars->raised_z`, or eases
-the position to it (a lift going to `vars->top`), followed
-back through locals and the arguments callers pass as groups.py does. A word the code only adds to
-a position (a speed) is not one. A class gets the words of its update and the functions it calls.
-Standard library and clang.
+Writes the table again from a build's generated C (port/build/<preset>/games/rac1-ntsc/gen) and
+the version's libraries.tsv. With DECOMP (OpenRAC's games/rac1/decomp) it also reads updates no
+hook names. More in docs/TOOLS.md.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import re
@@ -26,8 +20,8 @@ import spawns
 
 TABLE = Path(__file__).with_name("rac1_position_fields.tsv")
 SET = re.compile(r"offsetof\(struct Moby, pos\)\)+->([xyz])\) = ")
-# The game's eases (rac1-ntsc's names): (value, its speed, target, ...) move a value to the target
-# a step a tick, as a lift goes to its floor. With a moby's position as the value, the target is a place.
+# The game's eases (rac1-ntsc names): (value, speed, target, ...) move a value a step a tick, as a
+# lift goes to its floor. With a moby's position as the value, the target is a place.
 EASES = ("game_FUN_00213f38", "game_FUN_L00_0025b8c0")
 EASE = re.compile(r"\b(" + "|".join(EASES) + r")\s*\(")
 
@@ -147,6 +141,7 @@ def place_of(expr: str) -> list[str]:
 
 
 def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = None) -> int:
+    """Writes the positions table from the decomp's generated code GEN; returns its row count."""
     found = spawns.functions(gen)
     offsets: dict[str, set[tuple[int, str]]] = {}
     for axis in "xyz":
@@ -180,4 +175,6 @@ if __name__ == "__main__":
     sys.argv = [a for a in sys.argv if a != "--debug"]
     if len(sys.argv) not in (4, 5) or sys.argv[1] != "write":
         sys.exit(__doc__)
-    print(f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows")
+    print(
+        f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows"
+    )

@@ -5,11 +5,11 @@ extends RefCounted
 ## draws far less of a big level. Set on the renderer only: nothing of it is saved, and the nodes'
 ## own visibility range comes back when the light mode is off.
 
-## The groups under Game whose instances carry rc1_draw_distance.
-const GROUPS: PackedStringArray = ["Ties", "Shrubs"]
-
 ## The scenes drawn at the game's distances now, by instance id.
 static var lit: Dictionary = {}
+
+## The groups under Game whose instances carry rc1_draw_distance.
+const GROUPS: PackedStringArray = ["Ties", "Shrubs"]
 
 
 ## Whether the editor runs in its light mode (the editor sets EditorInterface's meta).
@@ -51,4 +51,5 @@ static func apply_edited() -> void:
 				var end: float = distance if distance > 0.0 else shape.visibility_range_end
 				RenderingServer.instance_geometry_set_visibility_range(shape.get_instance(),
 					shape.visibility_range_begin, end, shape.visibility_range_begin_margin,
-					shape.visibility_range_end_margin, int(shape.visibility_range_fade_mode) as RenderingServer.VisibilityRangeFadeMode)
+					shape.visibility_range_end_margin,
+					int(shape.visibility_range_fade_mode) as RenderingServer.VisibilityRangeFadeMode)

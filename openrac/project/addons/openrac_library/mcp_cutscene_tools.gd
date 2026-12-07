@@ -6,31 +6,39 @@ extends RefCounted
 ## into its children and timeline (from_cutscene) and back (to_cutscene). Each write is one undo
 ## step. plugin.gd makes one and calls register() and unregister().
 
+## The plugin, the MCP server and the names of the tools registered on it.
+var plugin: EditorPlugin
+var server: Object
+var names: PackedStringArray = []
+
+## Ticks per second (the game's frames).
 const TICKS: float = 60.0
 
 ## The picture cutscene_frame takes, 4:3 as the game's.
 const FRAME_SIZE := Vector2i(640, 480)
 
-var plugin: EditorPlugin
-var server: Object
-var names: PackedStringArray = []
 
-
+## Registers the cutscene tools on server ON, for the plugin OWNER.
 func register(on: Object, owner: EditorPlugin) -> void:
 	server = on
 	plugin = owner
 	var read_only := {"readOnlyHint": true}
 	var document := prop("object", "A .cutscene document (resource openrac://docs/cutscene-format): format, version, "
-		+ "level, name, length (ticks), languages, trigger, options, hero, camera {keys, shake, end}, actors, subtitles, "
+		+ "level, name, length (ticks), languages, trigger, options, hero, camera {keys, shake, end}, actors, "
+		+ "subtitles, "
 		+ "sounds, events. Times in ticks (60 a second), places in the game's coordinates.")
 
-	add("cutscene_list", "The level's cutscenes: name, title, length in ticks and seconds, trigger, actors, lines.", {}, [], cutscene_list, read_only)
+	add("cutscene_list", "The level's cutscenes: name, title, length in ticks and seconds, trigger, actors, lines.", {},
+			[], cutscene_list, read_only)
 	add("cutscene_get", "One cutscene as its .cutscene document, with what an export would leave out or the player "
-		+ "would skip.", {"name": prop("string", "The cutscene's name (cutscene_list).")}, ["name"], cutscene_get, read_only)
+		+ "would skip.", {"name": prop("string",
+				"The cutscene's name (cutscene_list).")}, ["name"], cutscene_get, read_only)
 	add("cutscene_write", "Writes a whole cutscene from a .cutscene document: a new one, or in place of the one of "
 		+ "that name. The editor builds its camera, actors, lines, sounds and events. One undo step. Answers the "
-		+ "document as the editor kept it and any problems.", {"name": prop("string", "Its name (a node and file name: letters, digits, _)."),
-		"document": document, "position": prop("array", "Where the Cutscene node stands [x, y, z] (its trigger's centre).")},
+		+ "document as the editor kept it and any problems.", {"name": prop("string",
+				"Its name (a node and file name: letters, digits, _)."),
+		"document": document, "position": prop("array",
+				"Where the Cutscene node stands [x, y, z] (its trigger's centre).")},
 		["name", "document"], cutscene_write)
 	add("cutscene_add", "Adds to a cutscene without writing it whole: camera keys, actors (an actor of the same id "
 		+ "is replaced), subtitles, sounds, events; and sets top-level keys (length, trigger, options, hero, "
@@ -40,15 +48,19 @@ func register(on: Object, owner: EditorPlugin) -> void:
 		"subtitles": prop("array", "Lines {t, end, text: {en: ...}, actor}."),
 		"sounds": prop("array", "Sounds {t, kind, file | game_sound, actor}."),
 		"events": prop("array", "Events {t, do, ...}."),
-		"set": prop("object", "Top-level keys to set, e.g. {\"length\": 900, \"trigger\": {...}}.")}, ["name"], cutscene_add)
-	add("cutscene_remove", "Deletes a cutscene from the level. One undo step.", {"name": prop("string", "The cutscene.")}, ["name"], cutscene_remove)
+		"set": prop("object",
+				"Top-level keys to set, e.g. {\"length\": 900, \"trigger\": {...}}.")}, ["name"], cutscene_add)
+	add("cutscene_remove", "Deletes a cutscene from the level. One undo step.",
+			{"name": prop("string", "The cutscene.")}, ["name"], cutscene_remove)
 	add("cutscene_check", "What the packer and the player would refuse or skip in a cutscene (every cutscene "
 		+ "without name).", {"name": prop("string", "The cutscene (default: all).")}, [], cutscene_check, read_only)
 	add("cutscene_frame", "A picture of a cutscene at a tick, through its own camera, with its actors where the "
 		+ "timeline puts them, at the game's 4:3 (or 16:9 with wide).", {"name": prop("string", "The cutscene."),
-		"t": prop("number", "The tick (60 a second)."), "wide": prop("boolean", "16:9 instead of 4:3.")}, ["name", "t"], cutscene_frame, read_only)
+		"t": prop("number", "The tick (60 a second)."), "wide": prop("boolean",
+				"16:9 instead of 4:3.")}, ["name", "t"], cutscene_frame, read_only)
 
 
+## Takes the tools off the server.
 func unregister() -> void:
 	if server == null:
 		return
@@ -60,23 +72,30 @@ func unregister() -> void:
 	server = null
 
 
-func add(name: String, description: String, properties: Dictionary, required: Array, callable: Callable, annotations: Dictionary = {}) -> void:
-	server.register_tool(name, description, {"type": "object", "properties": properties, "required": required}, callable, annotations)
+## Registers tool NAME on the server and notes its name.
+func add(name: String, description: String, properties: Dictionary, required: Array, callable: Callable,
+		annotations: Dictionary = {}) -> void:
+	server.register_tool(name, description, {"type": "object", "properties": properties, "required": required},
+			callable, annotations)
 	names.append(name)
 
 
+## A JSON schema property of TYPE.
 static func prop(type: String, description: String) -> Dictionary:
 	return {"type": type, "description": description}
 
 
+## A tool's error answer.
 static func fail(text: String) -> Dictionary:
 	return {"error": text}
 
 
+## The level being edited.
 func root() -> Node:
 	return EditorInterface.get_edited_scene_root()
 
 
+## The level's Game node, or null.
 func game() -> Node3D:
 	return root().get_node_or_null("Game") as Node3D if root() != null else null
 
@@ -86,6 +105,7 @@ func cutscenes() -> Array:
 	return root().find_children("*", "Cutscene", true, false) if root() != null else []
 
 
+## The cutscene NAME, or null.
 func find(name: String) -> Node:
 	for node in cutscenes():
 		if String(node.name) == name or String(node.call("get_cutscene_id")) == name:
@@ -94,24 +114,30 @@ func find(name: String) -> Node:
 	return null
 
 
+## The level's number.
 func level_number() -> int:
 	var here: Dictionary = plugin.here()
 	return int(here.get("level", -1))
 
 
+## cutscene_list: the level's cutscenes.
 func cutscene_list(_args: Dictionary) -> Variant:
 	var out: Array = []
 
 	for node in cutscenes():
 		var doc: Dictionary = node.call("to_cutscene")
-		out.append({"name": String(node.name), "file": String(node.call("get_cutscene_id")), "title": doc.get("name", ""),
+		out.append({"name": String(node.name), "file": String(node.call("get_cutscene_id")),
+				"title": doc.get("name", ""),
 			"length": doc.get("length", 0), "seconds": snappedf(float(doc.get("length", 0)) / TICKS, 0.01),
-			"trigger": doc.get("trigger", {}), "actors": Array(doc.get("actors", [])).map(func(a: Dictionary) -> String: return String(a.get("id", ""))),
+			"trigger": doc.get("trigger",
+					{}), "actors": Array(doc.get("actors",
+					[])).map(func(a: Dictionary) -> String: return String(a.get("id", ""))),
 			"lines": Array(doc.get("subtitles", [])).size(), "path": String(root().get_path_to(node))})
 
 	return {"cutscenes": out}
 
 
+## cutscene_get: a cutscene as its .cutscene JSON.
 func cutscene_get(args: Dictionary) -> Variant:
 	var node: Node = find(String(args.get("name", "")))
 
@@ -192,6 +218,7 @@ func own(node: Node, owner: Node) -> void:
 			own(child, owner)
 
 
+## cutscene_write: replaces a cutscene with JSON.
 func cutscene_write(args: Dictionary) -> Variant:
 	var name: String = String(args.get("name", ""))
 	var doc: Variant = args.get("document")
@@ -202,6 +229,7 @@ func cutscene_write(args: Dictionary) -> Variant:
 	return write(name, doc, find(name), args.get("position"))
 
 
+## cutscene_add: adds a new cutscene.
 func cutscene_add(args: Dictionary) -> Variant:
 	var name: String = String(args.get("name", ""))
 	var node: Node = find(name)
@@ -228,7 +256,8 @@ func cutscene_add(args: Dictionary) -> Variant:
 
 	for list in ["subtitles", "sounds", "events"]:
 		var items: Array = Array(doc.get(list, [])) + Array(args.get(list, []))
-		items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.get("t", 0)) < float(b.get("t", 0)))
+		items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return float(a.get("t", 0)) < float(b.get("t", 0)))
 		doc[list] = items
 
 	for key in Dictionary(args.get("set", {})):
@@ -250,6 +279,7 @@ func cutscene_add(args: Dictionary) -> Variant:
 	return write(String(node.name), doc, node, null)
 
 
+## cutscene_remove: removes a cutscene.
 func cutscene_remove(args: Dictionary) -> Variant:
 	var node: Node = find(String(args.get("name", "")))
 
@@ -268,6 +298,7 @@ func cutscene_remove(args: Dictionary) -> Variant:
 	return {"deleted": String(node.name)}
 
 
+## cutscene_check: what the game would refuse or skip in a cutscene.
 func cutscene_check(args: Dictionary) -> Variant:
 	var out: Dictionary = {}
 
@@ -297,7 +328,8 @@ func cutscene_check(args: Dictionary) -> Variant:
 
 				for c in "&*=[]{}~":
 					if text.contains(c):
-						problems.append("The line at tick %d has \"%s\", which the game's font cannot write." % [int(line.get("t", 0)), c])
+						problems.append("The line at tick %d has \"%s\", which the game's font cannot write."
+								% [int(line.get("t", 0)), c])
 
 		out[String(node.name)] = problems
 
@@ -307,6 +339,7 @@ func cutscene_check(args: Dictionary) -> Variant:
 	return {"problems": out}
 
 
+## cutscene_frame: a picture of the cutscene at a time.
 func cutscene_frame(args: Dictionary) -> Variant:
 	var node: Node = find(String(args.get("name", "")))
 
@@ -327,8 +360,9 @@ func cutscene_frame(args: Dictionary) -> Variant:
 
 	var player: AnimationPlayer = node.call("get_timeline")
 
-	if player != null and player.has_animation(player.assigned_animation if not player.assigned_animation.is_empty() else String(node.call("get_cutscene_id"))):
-		var animation: String = player.assigned_animation if not player.assigned_animation.is_empty() else String(node.call("get_cutscene_id"))
+	var current: String = player.assigned_animation if player != null else ""
+	var animation: String = current if not current.is_empty() else String(node.call("get_cutscene_id"))
+	if player != null and player.has_animation(animation):
 		player.assigned_animation = animation
 		player.seek(float(args.get("t", 0)) / TICKS, true)
 
@@ -362,7 +396,8 @@ func editor_marks() -> Array:
 		return marks
 
 	for node in root().find_children("*", "VisualInstance3D", true, false):
-		if node is Label3D or (node is MeshInstance3D and (node.name == &"Marker" or String(node.name).begins_with("Collision"))):
+		if node is Label3D or (node is MeshInstance3D
+				and (node.name == &"Marker" or String(node.name).begins_with("Collision"))):
 			if node.is_visible_in_tree():
 				RenderingServer.instance_set_visible(node.get_instance(), false)
 				marks.append(node)
@@ -370,7 +405,8 @@ func editor_marks() -> Array:
 	return marks
 
 
-## Two frames on, the picture is drawn: hands it to the job, frees the view and shows the marks again.
+## Two frames on, the picture is drawn: hands it to the job, frees the view and shows the marks
+## again.
 func finish_frame(view: SubViewport, job: String, tick: int, marks: Array) -> void:
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
@@ -387,5 +423,8 @@ func finish_frame(view: SubViewport, job: String, tick: int, marks: Array) -> vo
 
 	image.convert(Image.FORMAT_RGB8)
 	var png: PackedByteArray = image.save_png_to_buffer()
-	server.job_finish(job, {"content": [{"type": "image", "mimeType": "image/png", "data": Marshalls.raw_to_base64(png)},
-		{"type": "text", "text": "Tick %d, %dx%d, through the cutscene's camera." % [tick, image.get_width(), image.get_height()]}]})
+	server.job_finish(job,
+			{"content": [{"type": "image", "mimeType": "image/png", "data": Marshalls.raw_to_base64(png)},
+		{"type": "text",
+				"text": "Tick %d, %dx%d, through the cutscene's camera." % [tick, image.get_width(),
+				image.get_height()]}]})

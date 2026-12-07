@@ -5,17 +5,7 @@ says and telling voices apart.
 It reads one JSON request a line on its standard input and answers each with one JSON line on its
 standard output, so the model stays loaded between lines:
 
-    {"id": 1, "op": "load", "backend": "chatterbox", "repo": "...", "device": "cuda"}
-    {"id": 2, "op": "speak", "text": "...", "language": "en", "reference": "ref.wav",
-     "reference_text": "...", "out": "take.wav", "rate": 22050, "seed": 7, "loudness": 0.12}
-    {"id": 3, "op": "transcribe", "files": ["a.wav"], "language": null}
-    {"id": 4, "op": "embed", "files": ["a.wav"]}
-    {"id": 5, "op": "quit"}
-
-An answer is {"id": n, "ok": true, ...} or {"id": n, "ok": false, "error": "..."}; long requests
-also send {"id": n, "event": "progress", "done": k, "total": t} lines first. What the libraries
-print goes to standard error, so it cannot break the answers. Only the standard library is
-imported before a request needs more, so `hello` works in any Python.
+More in docs/TOOLS.md, voices/worker.py.
 """
 
 from __future__ import annotations
@@ -48,11 +38,12 @@ PAD_SECONDS = 0.05
 
 
 def answer(message: dict) -> None:
+    """Sends one answer line to the lab."""
     _ANSWERS.write(json.dumps(message, ensure_ascii=False) + "\n")
     _ANSWERS.flush()
 
 
-# ---- sound files (standard library) ------------------------------------------------------------
+# --- Sound files (standard library) ---
 
 
 def read_wav(path: str) -> tuple[list[float], int]:
@@ -80,7 +71,7 @@ def read_wav(path: str) -> tuple[list[float], int]:
     return [sum(data[i:i + channels]) / (32768.0 * channels) for i in range(0, len(data), channels)], rate
 
 
-def write_wav(path: str, samples, rate: int) -> None:
+def write_wav(path: str, samples: list, rate: int) -> None:
     """Mono 16-bit WAV, clipped to full scale; written beside PATH and moved in place."""
     import array
     data = array.array("h", (max(-32768, min(32767, int(round(float(s) * 32767.0)))) for s in samples))
@@ -104,7 +95,8 @@ def trim(samples: list[float], rate: int) -> list[float]:
     return samples[max(0, loud[0] - pad):min(len(samples), loud[-1] + pad + 1)]
 
 
-def rms(samples) -> float:
+def rms(samples: list) -> float:
+    """The loudness (root mean square) of SAMPLES."""
     count = len(samples)
     return math.sqrt(sum(float(s) * float(s) for s in samples) / count) if count else 0.0
 
@@ -142,7 +134,7 @@ def resample(samples: list[float], source: int, target: int) -> list[float]:
     return out
 
 
-# ---- the models ---------------------------------------------------------------------------------
+# --- The models ---
 
 
 class Backend:
@@ -156,10 +148,12 @@ class Backend:
         self.url = (request.get("url") or "").rstrip("/")
 
     def speak(self, text: str, language: str, reference: str, reference_text: str, options: dict) -> list[float]:
+        """TEXT in LANGUAGE in the voice of REFERENCE (a WAV file and its words), as samples."""
         raise NotImplementedError
 
 
 def seed_all(seed: int | None) -> None:
+    """Seeds every random source a model may use, so a seed gives the same take."""
     if seed is None:
         return
     import random
@@ -184,7 +178,8 @@ class Chatterbox(Backend):
         self.rate = self.model.sr
         self.reference = None
 
-    def speak(self, text, language, reference, reference_text, options):
+    def speak(self, text: str, language: str, reference: str, reference_text: str, options: dict) -> list[float]:
+        """Chatterbox: see Model.speak."""
         # The reference is prepared once per character: the model keeps it until another comes.
         if reference != self.reference:
             self.model.prepare_conditionals(reference, exaggeration=float(options.get("exaggeration", 0.5)))
@@ -205,7 +200,8 @@ class Qwen3(Backend):
         self.model = Qwen3TTSModel.from_pretrained(self.repo, device_map=self.device, dtype=dtype)
         self.prompts: dict[str, object] = {}
 
-    def speak(self, text, language, reference, reference_text, options):
+    def speak(self, text: str, language: str, reference: str, reference_text: str, options: dict) -> list[float]:
+        """Qwen3-TTS: see Model.speak."""
         name = LANGUAGE_NAMES.get(language)
         if name is None:
             raise ValueError(f"Qwen3-TTS does not speak {language}")
@@ -228,7 +224,8 @@ class VoxCPM(Backend):
         self.model = Model.from_pretrained(self.repo, load_denoiser=False, optimize=optimize, device=self.device)
         self.rate = self.model.tts_model.sample_rate
 
-    def speak(self, text, language, reference, reference_text, options):
+    def speak(self, text: str, language: str, reference: str, reference_text: str, options: dict) -> list[float]:
+        """VoxCPM: see Model.speak."""
         extra = {"prompt_wav_path": reference, "prompt_text": reference_text} if reference_text else {}
         wav = self.model.generate(text=text, reference_wav_path=reference, cfg_value=float(options.get("cfg", 2.0)),
                                   inference_timesteps=int(options.get("steps", 10)), **extra)
@@ -236,6 +233,7 @@ class VoxCPM(Backend):
 
 
 def post(url: str, body: dict, timeout: float = 600.0) -> tuple[bytes, dict]:
+    """POSTs BODY as JSON to URL; returns the answer's bytes and headers."""
     import urllib.request
     data = json.dumps(body).encode("utf-8")
     import urllib.error
@@ -265,6 +263,7 @@ def wav_bytes_samples(data: bytes) -> tuple[list[float], int]:
 
 
 def b64_file(path: str) -> str:
+    """The file at PATH in base64."""
     import base64
     with open(path, "rb") as file:
         return base64.b64encode(file.read()).decode("ascii")
@@ -276,7 +275,8 @@ class Zonos3(Backend):
 
     rate = 44100
 
-    def speak(self, text, language, reference, reference_text, options):
+    def speak(self, text: str, language: str, reference: str, reference_text: str, options: dict) -> list[float]:
+        """Zonos (its server): see Model.speak."""
         body = {"text": text, "language": ZONOS_LANGUAGES.get(language, language), "stream": False, "format": "wav",
                 "speaker_audio_base64": b64_file(reference)}
         if options.get("seed") is not None:
@@ -292,7 +292,8 @@ class Fish(Backend):
 
     rate = 44100
 
-    def speak(self, text, language, reference, reference_text, options):
+    def speak(self, text: str, language: str, reference: str, reference_text: str, options: dict) -> list[float]:
+        """Fish Speech (its server): see Model.speak."""
         body = {"text": text, "format": "wav", "streaming": False, "normalize": True,
                 "references": [{"audio": b64_file(reference), "text": reference_text or ""}]}
         if options.get("seed") is not None:
@@ -306,7 +307,8 @@ class OpenAI(Backend):
     """An OpenAI-style speech server (vLLM-Omni serving Voxtral): POST /v1/audio/speech with the
     reference clip as a data URL in ref_audio, "response_format": "wav"."""
 
-    def speak(self, text, language, reference, reference_text, options):
+    def speak(self, text: str, language: str, reference: str, reference_text: str, options: dict) -> list[float]:
+        """An OpenAI-style speech server: see Model.speak."""
         body = {"model": self.repo, "input": text, "response_format": "wav", "language": language,
                 "ref_audio": "data:audio/wav;base64," + b64_file(reference)}
         if reference_text:
@@ -320,7 +322,7 @@ BACKENDS = {"chatterbox": Chatterbox, "qwen3": Qwen3, "voxcpm": VoxCPM, "zonos3"
             "openai": OpenAI}
 
 
-# ---- listening: words and voices ----------------------------------------------------------------
+# --- Listening: words and voices ---
 
 
 class Listener:
@@ -333,11 +335,13 @@ class Listener:
         self.speaker = None
 
     def transcribe(self, path: str, language: str | None, model: str) -> dict:
+        """The words in the WAV at PATH, with their times and language (Whisper)."""
         if self.whisper is None:
             from faster_whisper import WhisperModel
             compute = "float16" if self.device == "cuda" else "int8"
             self.whisper = WhisperModel(model, device="cuda" if self.device == "cuda" else "cpu", compute_type=compute)
-        # A processor reads greedily: five beams take about three times as long for the same words here.
+        # A processor reads greedily: five beams take about three times as long for the same words
+        # here.
         segments, info = self.whisper.transcribe(path, language=language, beam_size=5 if self.device == "cuda" else 1,
                                                  vad_filter=False,
                                                  condition_on_previous_text=False)
@@ -347,12 +351,15 @@ class Listener:
                 "language_probability": round(float(info.language_probability), 3), "segments": parts}
 
     def embed(self, path: str) -> list[float]:
+        """The voice print of the WAV at PATH (a speaker model)."""
         import torch
         if self.speaker is None:
             from speechbrain.inference.speaker import EncoderClassifier
             self.speaker = EncoderClassifier.from_hparams(
-                source="speechbrain/spkrec-ecapa-voxceleb", run_opts={"device": "cuda" if self.device == "cuda" else "cpu"},
-                savedir=os.path.join(os.environ.get("HF_HOME", "."), "speechbrain-ecapa"))
+                source="speechbrain/spkrec-ecapa-voxceleb",
+                run_opts={"device": "cuda" if self.device == "cuda" else "cpu"},
+                savedir=os.path.join(os.environ.get("HF_HOME", "."), "speechbrain-ecapa"),
+            )
         samples, rate = read_wav(path)
         samples = resample(samples, rate, 16000)
         if len(samples) < 1600:
@@ -363,10 +370,11 @@ class Listener:
         return [round(v / norm, 6) for v in vector]
 
 
-# ---- the loop -----------------------------------------------------------------------------------
+# --- The loop ---
 
 
 def versions() -> dict:
+    """The versions of Python and of the libraries the worker has."""
     found = {"python": sys.version.split()[0], "platform": sys.platform}
     for name in ("torch", "numpy"):
         try:
@@ -386,6 +394,7 @@ def versions() -> dict:
 
 
 def handle(request: dict, state: dict) -> dict:
+    """Answers one request of the lab (hello, load, speak, transcribe, embed)."""
     op = request.get("op")
     if op == "hello":
         return versions()
@@ -437,6 +446,7 @@ def handle(request: dict, state: dict) -> dict:
 
 
 def main() -> int:
+    """Answers requests read from stdin, one JSON line each, until stdin ends."""
     state: dict = {}
     for line in sys.stdin:
         line = line.strip()

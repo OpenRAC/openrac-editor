@@ -1,8 +1,11 @@
 """openrac_editor.py: the launcher writes the Godot projects into its own data folder again and
 again, keeping every edit, and says how far along it is (progress_line, carried levels)."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import io
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
@@ -17,12 +20,14 @@ import progress_line
 
 
 def said(out: str) -> list[dict]:
+    """The progress lines in OUT."""
     return [p for p in (progress_line.parse(line) for line in out.splitlines()) if p is not None]
 
 
-def fake_godot(schema: int, split: bool = True, gameplay_source=None):
+def fake_godot(schema: int, split: bool = True, gameplay_source: str | None = None) -> Callable:
     """An exporter shaped as godot(): a project per level (or one for all) with its level.json."""
     def export(out: Path, levels: list[int]) -> None:
+        """Writes a fake project for each of LEVELS into OUT."""
         for i in levels:
             project = out / f"level_{i:02}" if split else out
             level = project / "levels" / f"level_{i:02}"
@@ -63,6 +68,7 @@ class SecondExportTests(unittest.TestCase):
         self.assertEqual(self.scene(dest, 0).read_text(encoding="utf-8"), "new 60 Hz scene with intended edits")
 
     def scene(self, dest: Path, i: int, split: bool = True) -> Path:
+        """The scene of level I in DEST."""
         project = dest / f"level_{i:02}" if split else dest
         return project / "levels" / f"level_{i:02}" / f"level_{i:02}.tscn"
 
@@ -90,7 +96,9 @@ class SecondExportTests(unittest.TestCase):
         self.assertEqual(oe.level_schema(self.scene(dest, 1).parent), oe.GODOT_SCHEMA)
         backups = list((self.data / "levels" / "pal-backups").iterdir())
         self.assertEqual(len(backups), 1)
-        self.assertIn("my edit", (backups[0] / "level_01" / "levels" / "level_01" / "level_01.tscn").read_text(encoding="utf-8"))
+        self.assertIn(
+            "my edit", (backups[0] / "level_01" / "levels" / "level_01" / "level_01.tscn").read_text(encoding="utf-8")
+        )
 
     def test_godot_one_project_for_every_level(self):
         dest = self.data / "godot"
@@ -123,6 +131,7 @@ class ToolsSayIt(unittest.TestCase):
         self.temp.cleanup()
 
     def scene(self, i: int) -> Path:
+        """The scene of level I."""
         return self.dest / f"level_{i:02}" / "levels" / f"level_{i:02}" / f"level_{i:02}.tscn"
 
     def test_again_backs_up_every_level_and_carries_each_with_a_count(self):
@@ -131,7 +140,8 @@ class ToolsSayIt(unittest.TestCase):
         self.scene(1).write_text("[gd_scene format=3]\n; moved a crate\n")
         carried = []
 
-        def carry(i, old, new, backup):
+        def carry(i: int, old: Path, new: Path, backup: Path) -> dict:
+            """Notes level I and carries nothing."""
             carried.append(i)
             return {"level": i, "carried": [], "not_carried": [], "mobys": 0, "failed": False, "backup": str(backup)}
         out = io.StringIO()
@@ -218,7 +228,8 @@ class CheckAndPlay(unittest.TestCase):
             with self.assertRaises(FormatError) as caught:
                 oe.remembered_disc(level)
             self.assertEqual(caught.exception.code, "file-missing")
-            # The launcher has no "Extract the levels" button once levels are there: name what it shows.
+            # The launcher has no "Extract the levels" button once levels are there: name what it
+            # shows.
             self.assertIn("press Pack", str(caught.exception))
             iso = Path(tmp) / "disc.iso"
             iso.write_bytes(b"x")
@@ -270,7 +281,10 @@ class CheckAndPlay(unittest.TestCase):
     def test_on_a_mac_the_game_draws_with_vulkan_like_the_launcher(self):
         with mock.patch.object(oe.sys, "platform", "darwin"), mock.patch.dict(oe.os.environ, {}, clear=True):
             self.assertEqual(oe.game_environment()["OPENRAC_GL_API"], "vulkan")
-        with mock.patch.object(oe.sys, "platform", "darwin"), mock.patch.dict(oe.os.environ, {"OPENRAC_GL_API": "desktop"}):
+        with (
+            mock.patch.object(oe.sys, "platform", "darwin"),
+            mock.patch.dict(oe.os.environ, {"OPENRAC_GL_API": "desktop"}),
+        ):
             self.assertEqual(oe.game_environment()["OPENRAC_GL_API"], "desktop")
         with mock.patch.object(oe.sys, "platform", "linux"), mock.patch.dict(oe.os.environ, {}, clear=True):
             self.assertNotIn("OPENRAC_GL_API", oe.game_environment())
@@ -299,7 +313,9 @@ class CheckAndPlay(unittest.TestCase):
                               r'transform = Transform3D\(([^)]*)\)', text)
             values = [float(v) for v in found.group(2).split(",")]
             values[0], values[3], values[6] = -values[0], -values[3], -values[6]
-            scene.write_text(text[:found.start(2)] + ", ".join(map(str, values)) + text[found.end(2):], encoding="utf-8")
+            scene.write_text(
+                text[: found.start(2)] + ", ".join(map(str, values)) + text[found.end(2) :], encoding="utf-8"
+            )
             check = subprocess.run([sys.executable, str(tool), "check", str(level)], capture_output=True, text=True)
             self.assertEqual(check.returncode, 1, check.stdout + check.stderr)
             problems = [line for line in check.stdout.splitlines() if line.startswith("openrac-problem: ")]
@@ -323,10 +339,8 @@ class CheckAndPlay(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("OPENRAC_RAC1_PAL_DISC"), "set OPENRAC_RAC1_PAL_DISC")
     def test_check_and_play_take_the_other_european_and_the_japanese_disc(self):
-        # No Europe v1.00 or Japan disc here: the Europe v2.00 one stands in, read as each of them.
-        # Their table of contents and level headers have its layout (extractor/disc.py), and the
-        # packer reads only sectors through them, so what is left to check is that every file,
-        # the pack's note and the game started are that version's.
+        # No Europe v1.00 or Japan disc here: the v2.00 one stands in (same layout), so this checks
+        # that each file, the pack's note and the game started are that version's.
         import argparse
         import re
         import subprocess
@@ -346,7 +360,9 @@ class CheckAndPlay(unittest.TestCase):
                               r'transform = Transform3D\(([^)]*)\)', text)
             values = [float(v) for v in found.group(2).split(",")]
             values[9] += 1.0
-            scene.write_text(text[:found.start(2)] + ", ".join(map(str, values)) + text[found.end(2):], encoding="utf-8")
+            scene.write_text(
+                text[: found.start(2)] + ", ".join(map(str, values)) + text[found.end(2) :], encoding="utf-8"
+            )
             stats = level / "levels" / "level_00" / "level.json"
             original = json.loads(stats.read_text(encoding="utf-8"))
             for version in (PAL1, JP):

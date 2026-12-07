@@ -1,25 +1,9 @@
 @tool
 extends RefCounted
-## A level's collision as the Collision dock edits it: the faces of Game/Collision's and
-## Game/HeroWalls' nodes with the dock's edits applied, picking, selection helpers and the edits.
-## No UI: the dock and the headless test (editor/test_collision_dock.gd) both use it.
-##
-## Points are game units in the collision layers' space (the Game node's: Z up). The tiles are
-## never changed; the edits live on Game/Collision as metadata, saved with the scene, and the
-## packer applies them (editor/collision_scene.py, layer_edits):
-##
-##   rc1_removed       ten ints per face: its corners in 1/64 game units, glTF's winding, then its type byte
-##   rc1_added         the same form, on the game's grid (1/16 across, 1/64 up)
-##   rc1_hero_removed  ten ints per face: the hero wall's number, then its corners
-##
-## A repaint or a move is the face removed and added again; an added face edited again is
-## changed in place, and one that comes back to a removed face cancels both.
-
-const Surfaces = preload("surfaces.gd")
-
-# =============================================================================
-# VARIABLES
-# =============================================================================
+## A level's collision as the Collision dock edits it: the faces of Game/Collision and
+## Game/HeroWalls with the dock's edits applied, picking, selection and the edits. No UI: the dock
+## and the headless test (test_collision_dock.gd) both use it. Points are game units, Z up.
+## The edits are metadata on Game/Collision; their form is in docs/ADDONS.md.
 
 ## The level's Game node, whose space the points are in.
 var game: Node3D
@@ -72,9 +56,8 @@ var bucket_bounds: Dictionary = {}
 ## Faces of nodes the packer cannot read either (an ArrayMesh, a scene), left out.
 var unread: PackedStringArray = PackedStringArray()
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
+## The surface types' names and colours.
+const Surfaces = preload("surfaces.gd")
 
 ## Positions are stored in 1/64 game units.
 const UNIT: int = 64
@@ -107,9 +90,6 @@ const EDIT_KEYS: Array[String] = ["rc1_removed", "rc1_added", "rc1_hero_removed"
 ## A type byte in a material name, as the export names them.
 const MATERIAL_PATTERN: String = "rc1_surface_([0-9a-fA-F]{2})"
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 ## Reads the collision of a level scene's root; false when it has no editable collision.
 func load_level(root: Node) -> bool:
@@ -334,7 +314,8 @@ static func primitive_triangles(mesh: Mesh) -> PackedVector3Array:
 			p[axes[1]] += pair[1] * plane.size.y / 2.0
 			quad.append(p)
 
-		# Counter-clockwise seen from the normal's side: FACE_X's and FACE_Y's axes turn the other way.
+		# Counter-clockwise seen from the normal's side: FACE_X's and FACE_Y's axes turn the other
+		# way.
 		if facing in [0, 1]:
 			quad.reverse()
 
@@ -974,7 +955,8 @@ static func cell_corners(array: PackedInt32Array, count: int, inside: AABB) -> D
 		var corners: Array[Vector3i] = corners_of(array, face)
 
 		# Faces far from the box do not share its cells.
-		if inside.has_point(Vector3(corners[0])) or inside.has_point(Vector3(corners[1])) or inside.has_point(Vector3(corners[2])):
+		if (inside.has_point(Vector3(corners[0])) or inside.has_point(Vector3(corners[1]))
+				or inside.has_point(Vector3(corners[2]))):
 			count_corners(cells, corners)
 
 	return cells

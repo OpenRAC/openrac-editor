@@ -1,20 +1,23 @@
 @tool
 extends EditorInspectorPlugin
 ## The Planet section in the Properties of a level (the top object in the Level list): the name the
-## ship's menu shows when the level is added as a new planet (openrac/tools/planet.py). It is kept in
-## project.godot ([openrac] planet/name), as the editor has no Project Settings window.
-## Share Map writes the level as one .openrac-map file players add in OpenRAC and play
-## (openrac/tools/shared_map.py): the maker's own bytes only, the game's come from each player's disc.
-
-const Play = preload("play.gd")
-
-const NAME_SETTING: String = "openrac/planet/name"
-const ID_SETTING: String = "openrac/planet/id"
-const AUTHOR_SETTING: String = "openrac/map/author"
+## ship's menu shows when the level is added as a new planet (openrac/tools/planet.py). It is kept
+## in project.godot ([openrac] planet/name), as the editor has no Project Settings window. Share Map
+## writes the level as one .openrac-map file players add in OpenRAC and play
+## (openrac/tools/shared_map.py): the maker's own bytes only, the game's come from each player's
+## disc.
 
 ## The export running in the background, and its result window.
 static var worker: Thread
 static var result: AcceptDialog
+
+## The Play button's script: it runs the editor's Python tools.
+const Play = preload("play.gd")
+
+## The project settings the section edits.
+const NAME_SETTING: String = "openrac/planet/name"
+const ID_SETTING: String = "openrac/planet/id"
+const AUTHOR_SETTING: String = "openrac/map/author"
 
 ## What the ship's menu shows at most (planet.py MOST_NAME).
 const MOST_NAME: int = 40
@@ -45,7 +48,8 @@ static func name_problem(name: String) -> String:
 		var c: int = name.unicode_at(i)
 
 		if c < 32 or c > 126:
-			return "The game's font has plain letters A-Z, digits, spaces and punctuation only: \"%s\" is not one." % name[i]
+			return ("The game's font has plain letters A-Z, digits, spaces and punctuation only: \"%s\" is not one."
+					% name[i])
 
 	return ""
 
@@ -78,6 +82,7 @@ static func sync_id() -> void:
 		ProjectSettings.set_setting(ID_SETTING, id)
 
 
+## The Planet section of the level's Properties.
 func section() -> Control:
 	var box := VBoxContainer.new()
 	var title := Label.new()
@@ -123,7 +128,8 @@ func section() -> Control:
 
 	var share := Button.new()
 	share.text = "Share Map"
-	share.tooltip_text = "Saves this level as one .openrac-map file. It holds your edits and your own models, no game data: players add it in OpenRAC and play it on their own disc."
+	share.tooltip_text = ("Saves this level as one .openrac-map file. It holds your edits and your own models, "
+			+ "no game data: players add it in OpenRAC and play it on their own disc.")
 	share.pressed.connect(func() -> void:
 		save_author(author.text)
 		apply.call()
@@ -132,6 +138,7 @@ func section() -> Control:
 	return box
 
 
+## Saves the map's author.
 static func save_author(text: String) -> void:
 	text = text.strip_edges()
 
@@ -198,12 +205,14 @@ static func export_to(path: String) -> void:
 		finish.call_deferred(code, lines))
 
 
+## Ends the Add as Planet run (exit CODE, printed LINES).
 static func finish(code: int, lines: PackedStringArray) -> void:
 	worker.wait_to_finish()
 	worker = null
 	show_result(code, lines)
 
 
+## Shows what Add as Planet did.
 static func show_result(code: int, lines: PackedStringArray) -> void:
 	var said := PackedStringArray()
 
@@ -219,7 +228,8 @@ static func show_result(code: int, lines: PackedStringArray) -> void:
 		EditorInterface.get_base_control().add_child(result)
 
 	if code == 0:
-		result.dialog_text = "Your map is saved. Send the file to players: they add it in OpenRAC's Mods and play.\n\n" + "\n".join(said)
+		result.dialog_text = ("Your map is saved. Send the file to players: they add it in OpenRAC's Mods and play.\n\n"
+				+ "\n".join(said))
 	else:
 		result.dialog_text = "\n".join(said) if not said.is_empty() else "Couldn't save the map. Try again."
 

@@ -1,5 +1,7 @@
 """placement: things set down on made-up ground (a flat field, a slope, a wall, water)."""
 
+from __future__ import annotations
+
 import json
 import math
 import struct
@@ -12,7 +14,7 @@ import numpy as np
 import placement
 
 
-def write_glb(path: Path, tris, animated: bool = False) -> None:
+def write_glb(path: Path, tris: list, animated: bool = False) -> None:
     """A glb of triangles (N, 3, 3): positions and indices only."""
     P = np.asarray(tris, np.float32).reshape(-1, 3)
     idx = np.arange(len(P), dtype=np.uint32)
@@ -35,21 +37,34 @@ def write_glb(path: Path, tris, animated: bool = False) -> None:
                      + struct.pack("<I", len(text)) + b"JSON" + text + struct.pack("<I", len(blob)) + b"BIN\0" + blob)
 
 
-def box(lo, hi):
+def box(lo: tuple, hi: tuple) -> list:
     """A closed box's triangles."""
     x0, y0, z0 = lo
     x1, y1, z1 = hi
     c = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
-    faces = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6),
-             (3, 0, 4), (3, 4, 7)]
+    faces = [
+        (0, 2, 1),
+        (0, 3, 2),
+        (4, 5, 6),
+        (4, 6, 7),
+        (0, 1, 5),
+        (0, 5, 4),
+        (1, 2, 6),
+        (1, 6, 5),
+        (2, 3, 7),
+        (2, 7, 6),
+        (3, 0, 4),
+        (3, 4, 7),
+    ]
     return [[c[a], c[b], c[d]] for a, b, d in faces]
 
 
-def quad(p0, p1, p2, p3):
+def quad(p0: tuple, p1: tuple, p2: tuple, p3: tuple) -> list:
+    """The two triangles of the quad P0 P1 P2 P3."""
     return [[p0, p1, p2], [p0, p2, p3]]
 
 
-def ground():
+def ground() -> list:
     """Flat at z 0 for x < 10; a 45 degree slope up from x 10 to 14; flat again at z 4 beyond; a
     wall (a block 2 wide, 1.5 tall) at x 20..22."""
     tris = quad((-20, -20, 0), (10, -20, 0), (10, 20, 0), (-20, 20, 0))
@@ -59,7 +74,8 @@ def ground():
     return tris
 
 
-def transform(x, y, z, yaw=0.0, basis=None):
+def transform(x: float, y: float, z: float, yaw: float = 0.0, basis: np.ndarray | None = None) -> str:
+    """A Transform3D text at (X, Y, Z), turned by YAW degrees or BASIS."""
     if basis is None:
         c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         basis = [c, -s, 0, s, c, 0, 0, 0, 1]
@@ -77,8 +93,10 @@ class Placement(unittest.TestCase):
         write_glb(level / "mobys" / "moby_1246.glb", box((-12, -12, 0), (12, 12, 24)), animated=True)  # an enemy
         for c in (500, 13, 1246):
             (level / "mobys" / f"moby_{c}.tscn").write_text(
-                f'[gd_scene format=3]\n\n[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_{c}.glb" id="model"]\n\n'
-                f'[node name="Moby_{c}" type="Node3D"]\n\n[node name="Model" parent="." instance=ExtResource("model")]\n'
+                f'[gd_scene format=3]\n\n'
+                f'[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_{c}.glb" id="model"]\n\n'
+                f'[node name="Moby_{c}" type="Node3D"]\n\n'
+                '[node name="Model" parent="." instance=ExtResource("model")]\n'
                 "transform = Transform3D(0.041666668, 0, 0, 0, 0.041666668, 0, 0, 0, 0.041666668, 0, 0, 0)\n")
         write_glb(level / "shrubs" / "shrub_1.glb", box((-0.5, -0.5, 0), (0.5, 0.5, 0.8)))      # a bush
         write_glb(level / "shrubs" / "shrub_2.glb", box((-1, -1, 0), (1, 1, 0.05)))            # rings in the sand
@@ -87,7 +105,7 @@ class Placement(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def write(self, things, saved: bool = False):
+    def write(self, things: list, saved: bool = False) -> None:
         """THINGS: (name, kind, class, transform text). SAVED writes the heads as the editor saves
         them: uid=, unique_id= and groups= added."""
         files = [("terrain", "levels/level_00/terrain.glb")]
@@ -96,23 +114,32 @@ class Placement(unittest.TestCase):
         uid = (lambda n: f' uid="uid://b{n}x"') if saved else (lambda n: "")
         extra = (lambda n: f" unique_id={1000 + n}") if saved else (lambda n: "")
         lines = ['[gd_scene format=3]', '']
-        lines += [f'[ext_resource type="PackedScene"{uid(i)} path="res://{path}" id="{rid}"]' for i, (rid, path) in enumerate(files)]
+        lines += [
+            f'[ext_resource type="PackedScene"{uid(i)} path="res://{path}" id="{rid}"]'
+            for i, (rid, path) in enumerate(files)
+        ]
         lines += ['', f'[node name="Level" type="Node3D"{extra(0)}]', '',
                   f'[node name="Game" type="Node3D" parent="."{extra(1)}]', '',
                   f'[node name="Terrain" parent="Game"{extra(2)} instance=ExtResource("terrain")]', '']
         for i, (name, kind, cls, xform) in enumerate(things):
             parent = {"moby": "Game/Mobys", "shrub": "Game/Shrubs"}[kind]
             groups = ' groups=["openrac"]' if saved else ""
-            lines += [f'[node name="{name}" parent="{parent}"{extra(10 + i)}{groups} instance=ExtResource("{kind}_{cls}")]',
-                      f"transform = {xform}", "metadata/rc1_index = 0", ""]
+            lines += [
+                f'[node name="{name}" parent="{parent}"{extra(10 + i)}{groups} instance=ExtResource("{kind}_{cls}")]',
+                f"transform = {xform}",
+                "metadata/rc1_index = 0",
+                "",
+            ]
         self.scene.write_text("\n".join(lines), encoding="utf-8")
 
-    def placed(self, **kw):
+    def placed(self, **kw) -> dict:
+        """The things set down in the scene file, which is rewritten; their reports by name."""
         text, report = placement.place_scene(self.project, self.scene.read_text(), **kw)
         self.scene.write_text(text, encoding="utf-8")
         return {r["node"]: r for r in report}
 
-    def origin(self, name):
+    def origin(self, name: str) -> np.ndarray:
+        """The origin of thing NAME in the scene file."""
         text = self.scene.read_text()
         start = text.index(f'name="{name}"')
         line = text[start:].split("transform = Transform3D(", 1)[1].split(")", 1)[0]
@@ -128,15 +155,20 @@ class Placement(unittest.TestCase):
         # The editor's save adds uid=, unique_id= and groups=: the things must still be seen.
         level = self.project / "levels" / "level_00"
         moby = level / "mobys" / "moby_500.tscn"
-        moby.write_text(moby.read_text().replace('type="PackedScene" path=', 'type="PackedScene" uid="uid://cmodel" path=')
-                        .replace('[node name="Model" parent="."', '[node name="Model" parent="." unique_id=7'))
+        moby.write_text(
+            moby.read_text()
+            .replace('type="PackedScene" path=', 'type="PackedScene" uid="uid://cmodel" path=')
+            .replace('[node name="Model" parent="."', '[node name="Model" parent="." unique_id=7')
+        )
         self.write([("Crate", "moby", 500, transform(0, 0, 0.5)), ("Up", "shrub", 1, transform(3, 0, 0.6))], saved=True)
         self.assertEqual(placement.main(self.project, check=True), 1)
         report = self.placed()
         self.assertIn("lowered", report["Crate"]["done"])
         self.assertAlmostEqual(self.origin("Crate")[2], 0.0, delta=0.02)
         self.assertAlmostEqual(self.origin("Up")[2], 0.0, delta=0.02)
-        self.assertIn('[node name="Crate" parent="Game/Mobys" unique_id=1010 groups=["openrac"]', self.scene.read_text())
+        self.assertIn(
+            '[node name="Crate" parent="Game/Mobys" unique_id=1010 groups=["openrac"]', self.scene.read_text()
+        )
         import map_check
         nodes = {n[0]: n[2] for n in map_check.scene_nodes(self.scene.read_text())}
         self.assertEqual(nodes["Crate"], "levels/level_00/mobys/moby_500.tscn")

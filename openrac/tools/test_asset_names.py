@@ -1,5 +1,6 @@
 """The Assets dock's readable names (addons/openrac_library/names/<game>.tsv): one name per kind and
-class in short snake_case, each its own, never a bare number or a placeholder, and the header credits where they come from.
+class in short snake_case, each its own, never a bare number or a placeholder, and the header
+credits where they come from.
 
     python3 -m unittest test_asset_names
 """

@@ -46,8 +46,8 @@ class EditorMCPServer : public Node {
 	HashMap<String, ScriptPrompt> script_prompts;
 	Vector<String> script_prompt_order;
 
-	// OpenRAC Editor: long work (a process, or a script that finishes later), followed by job_status
-	// and job_wait.
+	// OpenRAC Editor: long work (a process, or a script that finishes later), followed by
+	// job_status and job_wait.
 	struct Job {
 		String id;
 		String title;

@@ -1,20 +1,16 @@
 @tool
 extends RefCounted
 ## A moby class's own collision in its class scene (mobys/moby_<class>.tscn): the hidden
-## Collision child of the scene's root, in the class's model units, as editor/moby_collision_scene.py
-## writes and reads it. Its children: spheres, joint spheres, upright cylinders, capsules and
-## triangle parts (Mesh_XX). Collision made from the class's model here (the box, sphere and
-## cylinder modes as nodes, the mesh mode as a glTF file) mirrors editor/moby_collision.py's
-## generate(). No UI.
+## Collision child of the scene's root, in the class's model units, as
+## editor/moby_collision_scene.py writes and reads it. Its children: spheres, joint spheres, upright
+## cylinders, capsules and triangle parts (Mesh_XX). Collision made from the class's model here
+## mirrors editor/moby_collision.py's generate(). No UI.
 ##
 ## The collision belongs to the class: an edit is every moby of that class in that level.
 
+## Scripts this uses.
 const Surfaces = preload("surfaces.gd")
 const LevelFaces = preload("level_faces.gd")
-
-# =============================================================================
-# CONSTANTS
-# =============================================================================
 
 ## Packed units per model unit: the blob's vertices are 16-bit in 1/1024.
 const PACKED: int = 1024
@@ -37,9 +33,6 @@ const UPRIGHT: Basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 
 ## The modes of make() and mesh_gltf().
 const MODES: Array[String] = ["mesh", "box", "sphere", "cylinder"]
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 ## The class collision node of a class scene's root or of a placed moby (an instance of it).
 static func class_layer(root: Node) -> Node3D:

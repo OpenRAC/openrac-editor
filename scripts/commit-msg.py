@@ -21,6 +21,7 @@ import ai_rules  # noqa: E402
 
 
 def identity(var: str) -> tuple[str, str]:
+    """The name and email git uses for VAR (GIT_AUTHOR_IDENT or GIT_COMMITTER_IDENT)."""
     ident = subprocess.run(["git", "var", var], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                            text=True).stdout
     name, _, rest = ident.partition(" <")
@@ -28,6 +29,7 @@ def identity(var: str) -> tuple[str, str]:
 
 
 def main() -> int:
+    """The commit-msg hook: refuses a message that breaks the rules."""
     if len(sys.argv) < 2:
         print("usage: commit-msg.py <message file>", file=sys.stderr)
         return 2

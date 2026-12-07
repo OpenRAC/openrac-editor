@@ -5,80 +5,28 @@ RAC1 moby behaviour is native code (the decompilation's C), but the gameplay fil
 placed object starts with. The sections read and written here (header words of the decompressed
 gameplay file; docs/engine/formats/LEVEL.md section 8):
 
-    +0x04  light sets       count, pad[3]; 0x40 records {f32 colour A[4], direction A[4],
-                            colour B[4], direction B[4]}: two directional lights each, the
-                            level's moby light bank (the loader takes 12 at most)
-    +0x80  light zones      count, pad[3]; count {f32 x, y, z, radius squared} circles, then
-                            count 0x80 records {f32 matrix[4][4] (world to the zone's unit box),
-                            u8 colour A[4], colour B[4], s32 set A, set B, flags (1: on), 0x2C
-                            bytes}: where the hero takes his light from (HeroEnvLighting)
-    +0x00  level settings   0x50 bytes: background and fog colours (three s32 each), fog near
-                            and far distance and intensity, death height, ship position and
-                            rotation about Z (f32), ship path, ship camera cuboids (s32), pad[2]
-    +0x08  cameras          count, pad[3]; 0x20 records {s32 class, f32 position[3],
-                            f32 rotation[3], s32 pvar}
-    +0x0C  sound instances  count, pad[3]; 0x90 records {s16 class, s16 m-class, u32 a run-time
-                            pointer (0 on the disc), s32 pvar, f32 range, then a shape body}
-    +0x60..+0x6C  cuboids, spheres, cylinders, pills: count, pad[3]; 0x80-byte shape bodies
-                            {f32 matrix[4][4] (rows: the local axes' images, then the centre;
-                            W 0, 0, 0, 0.01), f32 inverse[3][4] (the 3 x 3 inverse, W 0),
-                            f32 euler[3] (R = Rz * Ry * Rx), u32 0}
-    +0x70  paths            count, data offset, data size, pad; count s32 offsets into the data;
-                            data at a multiple of 16: per path {s32 count, pad[3]} and count
-                            {f32 x, y, z, w} points
-    +0x74  grind paths      the same, with count 0x20 records {f32 bounding sphere[4], s32 flag,
-                            pad[3]} before the offsets
-    +0x48  moby groups, +0x4C..+0x5C the pvars (gameplay.py)
-
-Pvars are the per-instance class variables: one block per moby, camera or sound that has one
-(pvar index), each a multiple of 16 bytes. Three lists make words of a block special: the moby
-links (+0x50, the word is a moby's place in the table, which the loader makes a run-time moby
-index), the pointer fixups (+0x5C, an offset in the block the loader makes an address) and the
-shared-data records (+0x4C, the field gets an address in the shared blob). The layouts the
-decompilation knows (games/rac1/decomp/include/pvars/moby_pvars.h, `struct update<class>`, adapted there from
-Wrench, GPL-3.0-or-later; the camera header from port/assets/world/cameras.h, after ReRAC, ISC)
-give fields names and types; the rest of a block is shown as its 32-bit words.
-
-The formats follow the port's readers (port/assets/world/gameplay.h, cameras.h and
-port/assets/disc/volumes.h, adapted from ReRAC, https://github.com/re-rac/rerac, ISC License,
-Copyright (c) 2026 ReRAC contributors) and Wrench's documentation of the RAC1 gameplay file;
-the record layouts were measured on all 19 PAL levels (editor/README.md, "Gameplay data").
-
-The scene side (godot.py calls `moby_metadata` and `write_scene`; pack.py calls `pack_level`):
-
-    Game/LevelSettings            metadata: the settings; child Ship, the ship's place
-    Game/LightSets                metadata rc1_set_<n>: each light set's 16 floats
-    Game/LightZones/LightZone_NNNN gameplay/light_zone.tscn: the zone's unit box through its
-                                  transform; its colours, sets, reach and whether it is on
-    Game/MobyGroups               metadata rc1_group_<n>: each group's members, by node name
-    Game/Cameras/Camera_NNNN      gameplay/camera.tscn: position and rotation; class, pvars
-    Game/Sounds/Sound_NNNN        gameplay/sound.tscn: the shape body's matrix; class, range, pvars
-    Game/Volumes/Cuboids/Cuboid_NNNN (Spheres, Cylinders, Pills): gameplay/<kind>.tscn, the unit
-                                  shape through the record's matrix, translucent
-    Game/Paths/Path_NNNN          Path3D: the points in its Curve3D, the fourth floats as rc1_w
-    Game/GrindPaths/GrindPath_NNNN Path3D: as paths, with rc1_bounding_sphere and rc1_flag
-
-and on each moby, camera and sound with a pvar block: rc1_pvar (the block's 32-bit words: a
-number with a decimal point or an exponent is a float, any other an integer), rc1_pv_<field>
-(a typed field of a known layout) and rc1_link_<offset> (the moby a link names, by node name).
-
-Packing compares what the scene has with what the extractor wrote, as 32-bit floats: what was
-not edited keeps its bytes, and a scene nobody edited packs to nothing. A missing node or key is
-"not edited". Standard library only.
+More in docs/TOOLS.md, gamedata.py.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import math
 import re
 import struct
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import gameplay as gp
 from formats import FormatError
 from mobys import matrix as euler_matrix, moby_class_names, moby_instances, node_name
 from pvar_layouts import SCALARS, class_layouts
 from util import f32
+
+if TYPE_CHECKING:
+    from godot import LevelWriter
 
 SETTINGS, CAMERAS, SOUNDS = 0x00, 0x08, 0x0C
 PATHS, GRIND_PATHS = 0x70, 0x74
@@ -119,9 +67,8 @@ CAMERA_HEADER = (("w00", 0x00, "f32", 0), ("sphere", 0x08, "s32", 0), ("cuboid",
                  ("cylinder", 0x10, "s32", 0), ("path", 0x14, "s32", 0), ("f18", 0x18, "f32", 0),
                  ("priority", 0x1C, "u8", 0), ("blend", 0x1D, "u8", 0), ("b1e", 0x1E, "u8", 0),
                  ("activation", 0x1F, "u8", 0))
-# Camera classes share CAMERA_HEADER; these additional pvar fields are documented in
-# port/assets/world/cameras.h. Runtime fields stay visible in the scene, but Pack refuses edits to
-# them because the level loader/game owns their values after activation.
+# Camera classes share CAMERA_HEADER; these extra pvar fields are in port/assets/world/cameras.h.
+# Pack refuses edits to runtime fields: the game owns their values once the camera is active.
 CAMERA_LAYOUTS = {
     3: (("rail_path", 0x20, "s32", 0), ("rail_grind_path", 0x24, "s32", 0),
         ("map_path", 0x28, "s32", 0), ("map_grind_path", 0x2C, "s32", 0),
@@ -149,6 +96,7 @@ CAMERA_LAYOUTS = {
 
 
 def camera_layout(class_id: int) -> tuple[tuple, ...]:
+    """The fields of a camera of class CLASS_ID: the shared header, then its own."""
     return CAMERA_HEADER + CAMERA_LAYOUTS.get(class_id, ())
 
 
@@ -171,9 +119,10 @@ def owns(key: str) -> bool:
     return key == "pvar" or key.startswith(("pv_", "link_"))
 
 
-# --- bytes -----------------------------------------------------------------------------------------------------
+# --- Bytes ---
 
 def start(g: bytes, pointer: int) -> int:
+    """Where the table at POINTER starts in the gameplay file G (0 when G is too short)."""
     return gp.offset(g, pointer) if len(g) >= 0x94 else 0
 
 
@@ -189,6 +138,7 @@ def table(g: bytes, pointer: int, size: int) -> list[bytes]:
 
 
 def write_table(g: bytes, pointer: int, records: list[bytes]) -> bytes:
+    """The table at POINTER with RECORDS in place of its own, its header kept."""
     at = start(g, pointer)
     return struct.pack("<i", len(records)) + bytes(g[at + 4:at + 0x10]) + b"".join(records)
 
@@ -249,6 +199,7 @@ def write_camera_collision_grid(cells: list[list[bytes]]) -> bytes:
 
 
 def splines(data: bytes, offsets: list[int]) -> list[list[tuple]]:
+    """The paths at OFFSETS in DATA, each a list of (x, y, z, w) points."""
     out = []
     for i, at in enumerate(offsets):
         if at < 0 or at + 0x10 > len(data):
@@ -261,6 +212,7 @@ def splines(data: bytes, offsets: list[int]) -> list[list[tuple]]:
 
 
 def write_splines(paths: list[list[tuple]]) -> tuple[list[int], bytes]:
+    """PATHS as spline data, and where each path starts in it."""
     offsets, data = [], bytearray()
     for points in paths:
         offsets.append(len(data))
@@ -279,6 +231,7 @@ def read_paths(g: bytes) -> list[list[tuple]]:
 
 
 def write_paths(g: bytes, paths: list[list[tuple]]) -> bytes:
+    """The paths section of G with PATHS in place of its own."""
     offsets, data = write_splines(paths)
     head = 0x10 + 4 * len(paths)
     head += -head % 16
@@ -301,6 +254,7 @@ def read_grind_paths(g: bytes) -> list[dict]:
 
 
 def write_grind_paths(g: bytes, paths: list[dict]) -> bytes:
+    """The grind paths section of G with PATHS in place of its own."""
     offsets, data = write_splines([p["points"] for p in paths])
     head = 0x10 + (GRIND_SIZE + 4) * len(paths)
     head += -head % 16
@@ -313,6 +267,7 @@ def write_grind_paths(g: bytes, paths: list[dict]) -> bytes:
 
 
 def read_settings(g: bytes) -> dict | None:
+    """The level's settings (sky, fog, death height, ship) as a dict, or None when G has none."""
     at = start(g, SETTINGS)
     if at <= 0 or at + SETTINGS_SIZE > len(g):
         return None
@@ -324,13 +279,14 @@ def read_settings(g: bytes) -> dict | None:
 
 
 def write_settings(s: dict) -> bytes:
+    """The settings record of S, the dict read_settings() gives."""
     return SETTINGS_RECORD.pack(*s["background"], *s["fog_colour"], s["fog_near"], s["fog_far"],
                                 s["fog_near_intensity"], s["fog_far_intensity"], s["death_height"],
                                 *s["ship_position"], s["ship_yaw"], s["ship_path"], *s["ship_camera_cuboids"],
                                 *s["pad"])
 
 
-# --- light sets and light zones --------------------------------------------------------------------------------
+# --- Light sets and light zones ---
 
 def read_light_sets(g: bytes) -> list[list[float]]:
     """The level's light sets: colour A, direction A, colour B, direction B (four floats each)."""
@@ -358,6 +314,7 @@ def read_light_zones(g: bytes) -> list[dict]:
 
 
 def write_light_zones(g: bytes, zones: list[dict]) -> bytes:
+    """The light zones section of G with ZONES in place of its own."""
     at = start(g, LIGHT_ZONES)
     head = bytes(g[at + 4:at + 0x10]) if at > 0 else bytes(12)
     out = struct.pack("<i", len(zones)) + head
@@ -391,6 +348,7 @@ def zone_reach(t: tuple) -> float:
 
 
 def zone_meta(i: int, z: dict) -> dict:
+    """The metadata the scene keeps for light zone I."""
     meta = {"index": i, "on": bool(z["flags"] & 1), "colour_a": z["colour_a"], "colour_b": z["colour_b"],
             "set_a": z["set_a"], "set_b": z["set_b"], "reach": math.sqrt(max(z["circle"][3], 0.0))}
     if z["flags"] & ~1:
@@ -398,7 +356,7 @@ def zone_meta(i: int, z: dict) -> dict:
     return meta
 
 
-# --- shapes ----------------------------------------------------------------------------------------------------
+# --- Shapes ---
 
 def shape_matrix(body: bytes) -> list[float]:
     """A shape body's matrix as a column-major 4 x 4 for the scene: the local axes' images, then
@@ -450,7 +408,7 @@ def shape_body(t: tuple, base: bytes | None) -> bytes:
     return out + struct.pack("<3f", *euler_of(cols)) + tail
 
 
-# --- pvars -----------------------------------------------------------------------------------------------------
+# --- Pvars ---
 
 class Pvars:
     """A gameplay file's pvar blocks and the lists that point into them."""
@@ -466,6 +424,7 @@ class Pvars:
         self.data_at = gp.offset(g, gp.DATA)
 
     def block(self, index: int) -> bytes | None:
+        """The bytes of pvar block INDEX, or None when it has none."""
         if not 0 <= index < len(self.table) or self.data_at <= 0:
             return None
         at, size = self.table[index]
@@ -474,14 +433,17 @@ class Pvars:
         return bytes(self.g[self.data_at + at:self.data_at + at + size])
 
     def link_offsets(self, index: int) -> list[int]:
+        """Where in block INDEX the level loader writes moby links."""
         return sorted({at for pvar, at in self.links if pvar == index})
 
     def locked(self, index: int) -> set[int]:
         """The words of block INDEX the loader rewrites (pointers and shared-data addresses)."""
-        return {at for pvar, at in self.pointers if pvar == index} | {at for pvar, at, _ in self.shared if pvar == index}
+        return {at for pvar, at in self.pointers if pvar == index} | {
+            at for pvar, at, _ in self.shared if pvar == index
+        }
 
 
-def word_value(word: bytes):
+def word_value(word: bytes) -> int | float:
     """A 32-bit word as the scene shows it: a float when it reads as an ordinary one, else an
     integer (signed)."""
     i, = struct.unpack("<i", word)
@@ -492,7 +454,8 @@ def word_value(word: bytes):
     return i
 
 
-def read_field(block: bytes, at: int, kind: str, count: int):
+def read_field(block: bytes, at: int, kind: str, count: int) -> int | float | list:
+    """The field of KIND at AT in BLOCK: one value, or a list when COUNT is set."""
     fmt = SCALARS[kind]
     size = struct.calcsize(fmt)
     values = [struct.unpack_from("<" + fmt, block, at + k * size)[0] for k in range(max(count, 1))]
@@ -500,10 +463,11 @@ def read_field(block: bytes, at: int, kind: str, count: int):
 
 
 def field_size(kind: str, count: int) -> int:
+    """How many bytes a field of KIND and COUNT takes."""
     return struct.calcsize(SCALARS[kind]) * max(count, 1)
 
 
-def pvar_meta(pvars: Pvars, index: int, layout, names: list[str]) -> dict:
+def pvar_meta(pvars: Pvars, index: int, layout: tuple, names: list[str]) -> dict:
     """The metadata (keys without rc1_) of pvar block INDEX: its words, the LAYOUT's fields that
     no fixup touches, and its moby links by node name (NAMES: the mobys' node names)."""
     block = pvars.block(index)
@@ -527,7 +491,7 @@ def pvar_meta(pvars: Pvars, index: int, layout, names: list[str]) -> dict:
     return meta
 
 
-def same_value(a, b) -> bool:
+def same_value(a: object, b: object) -> bool:
     """Equal as the scene's text stands for them: floats as 32-bit floats, lists item by item, an
     int and a float never."""
     from pack import near
@@ -542,18 +506,24 @@ def same_value(a, b) -> bool:
     return a == b
 
 
-def same_typed(a, b, kind: str) -> bool:
+def same_typed(a: object, b: object, kind: str) -> bool:
     """Equal as values of a field of KIND: a float field compares as 32-bit floats whatever the
     scene's text, an integer field as integers."""
     from pack import near
     if isinstance(a, list) or isinstance(b, list):
-        return isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and all(same_typed(x, y, kind) for x, y in zip(a, b))
+        return (
+            isinstance(a, list)
+            and isinstance(b, list)
+            and len(a) == len(b)
+            and all(same_typed(x, y, kind) for x, y in zip(a, b))
+        )
     if not isinstance(a, (int, float)) or isinstance(a, bool):
         return False
     return near(float(a), float(b)) if kind == "f32" else a == b
 
 
-def pack_word(value) -> bytes:
+def pack_word(value: int | float) -> bytes:
+    """VALUE as one 32-bit word: an int as its low 32 bits, a float as a float."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise FormatError(f"{value!r} is not a number")
     if isinstance(value, float):
@@ -565,7 +535,8 @@ def pack_word(value) -> bytes:
     return struct.pack("<I", value & 0xFFFFFFFF)
 
 
-def pack_field(value, kind: str, count: int) -> bytes:
+def pack_field(value: int | float | list, kind: str, count: int) -> bytes:
+    """VALUE as a field of KIND (a list of COUNT values when COUNT is set)."""
     values = value if count else [value]
     if not isinstance(values, list) or len(values) != max(count, 1):
         raise FormatError(f"needs {max(count, 1)} values")
@@ -587,7 +558,7 @@ def pack_field(value, kind: str, count: int) -> bytes:
     return out
 
 
-def edit_block(name: str, block: bytearray, base: dict, meta: dict, layout, links: list[int], locked: set[int],
+def edit_block(name: str, block: bytearray, base: dict, meta: dict, layout: tuple, links: list[int], locked: set[int],
                numbering: dict[str, int], problems: list[str], readonly_offsets: set[int] | None = None) -> bool:
     """Writes into BLOCK what META (a node's keys) changed from BASE (what the extractor wrote for
     it); True when something was written. Words first, then typed fields, then links."""
@@ -602,8 +573,11 @@ def edit_block(name: str, block: bytearray, base: dict, meta: dict, layout, link
                 if same_value(now, was):
                     continue
                 if 4 * k in special:
-                    problems.append(f"{name}: rc1_pvar word {k} (+{4 * k:#x}) is one the level loader rewrites "
-                                    f"({'a moby link: edit rc1_link_' + format(4 * k, 'x') if 4 * k in links else 'a pointer'}); not packed")
+                    problems.append(
+                        f"{name}: rc1_pvar word {k} (+{4 * k:#x}) is one the level loader rewrites "
+                        f"({'a moby link: edit rc1_link_' + format(4 * k, 'x') if 4 * k in links else 'a pointer'}); "
+                        "not packed"
+                    )
                     continue
                 if any(4 * k <= at < 4 * k + 4 for at in readonly_offsets):
                     problems.append(f"{name}: rc1_pvar word {k} (+{4 * k:#x}) contains a runtime-owned camera field; "
@@ -651,9 +625,9 @@ def edit_block(name: str, block: bytearray, base: dict, meta: dict, layout, link
     return edited
 
 
-# --- the scene: writing ----------------------------------------------------------------------------------------
+# --- The scene: writing ---
 
-def text(v) -> str:
+def text(v: object) -> str:
     """A value in Godot's text syntax; a float always reads back as a float."""
     from godot import number
     if isinstance(v, bool):
@@ -675,6 +649,7 @@ def raw(meta: dict) -> dict:
 
 
 def moby_names(g: bytes) -> list[str]:
+    """The node name of every moby in the gameplay file G, in its order."""
     names = moby_class_names()
     return [node_name(m["class_id"], m["index"], names) for m in moby_instances(g)]
 
@@ -695,8 +670,14 @@ def write_class_scene(path: Path, kind: str) -> None:
     from godot import Raw, Scene, number
     scene = Scene()
     r, g, b = COLOURS[kind]
-    material = scene.subresource("StandardMaterial3D", "material", transparency=1, shading_mode=0, cull_mode=2,
-                                 albedo_color=Raw(f"Color({number(r)}, {number(g)}, {number(b)}, {number(VOLUME_ALPHA)})"))
+    material = scene.subresource(
+        "StandardMaterial3D",
+        "material",
+        transparency=1,
+        shading_mode=0,
+        cull_mode=2,
+        albedo_color=Raw(f"Color({number(r)}, {number(g)}, {number(b)}, {number(VOLUME_ALPHA)})"),
+    )
     # The game's unit shapes: |x|, |y|, |z| <= 1; |l| < 1; the cylinder and the pill along local z.
     along_z = Raw("Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)")
     meshes = {"cuboid": ("BoxMesh", {"size": Raw("Vector3(2, 2, 2)")}, None),
@@ -715,7 +696,7 @@ def write_class_scene(path: Path, kind: str) -> None:
     path.write_text(scene.text(), encoding="utf-8", newline="\n")
 
 
-def curve(scene, rid: str, points: list[tuple]):
+def curve(scene: LevelWriter, rid: str, points: list[tuple]) -> str:
     """A Curve3D of POINTS (no handles: the game's paths are polylines)."""
     from godot import Raw, number
     flat = ", ".join(f"0, 0, 0, 0, 0, 0, {number(x)}, {number(y)}, {number(z)}" for x, y, z, _ in points)
@@ -725,7 +706,7 @@ def curve(scene, rid: str, points: list[tuple]):
                              point_count=len(points))
 
 
-def write_scene(scene, directory: Path, res: str, g: bytes) -> dict:
+def write_scene(scene: LevelWriter, directory: Path, res: str, g: bytes) -> dict:
     """The gameplay nodes of a level scene (under Game, after the mobys) and their class scenes in
     DIRECTORY/gameplay; returns what was written, for level.json."""
     from godot import transform
@@ -755,8 +736,18 @@ def write_scene(scene, directory: Path, res: str, g: bytes) -> dict:
     stats["light_zones"] = len(zones)
 
     groups = gp.groups(g) if start(g, gp.GROUPS) > 0 else []
-    scene.node("MobyGroups", "Game", "Node", **raw({f"group_{i}": [names[m] if m < len(names) else str(m) for m in members]
-                                                     for i, members in enumerate(groups) if members}))
+    scene.node(
+        "MobyGroups",
+        "Game",
+        "Node",
+        **raw(
+            {
+                f"group_{i}": [names[m] if m < len(names) else str(m) for m in members]
+                for i, members in enumerate(groups)
+                if members
+            }
+        ),
+    )
     stats["groups"] = len(groups)
 
     scene.node("Cameras", "Game", "Node3D")
@@ -805,11 +796,20 @@ def write_scene(scene, directory: Path, res: str, g: bytes) -> dict:
     scene.node("GrindPaths", "Game", "Node3D")
     grinds = read_grind_paths(g)
     for i, path in enumerate(grinds):
-        meta = {"index": i, "w": [float(p[3]) for p in path["points"]], "bounding_sphere": [float(v) for v in path["sphere"]],
-                "flag": path["words"][0]}
+        meta = {
+            "index": i,
+            "w": [float(p[3]) for p in path["points"]],
+            "bounding_sphere": [float(v) for v in path["sphere"]],
+            "flag": path["words"][0],
+        }
         meta.update({"pad": list(path["words"][1:])} if any(path["words"][1:]) else {})
-        scene.node(f"GrindPath_{i:04}", "Game/GrindPaths", "Path3D", curve=curve(scene, f"grind_{i:04}", path["points"]),
-                   **raw(meta))
+        scene.node(
+            f"GrindPath_{i:04}",
+            "Game/GrindPaths",
+            "Path3D",
+            curve=curve(scene, f"grind_{i:04}", path["points"]),
+            **raw(meta),
+        )
     stats["grind_paths"] = len(grinds)
     layouts = class_layouts()
     stats["pvars"] = len(pvars.table)
@@ -817,7 +817,7 @@ def write_scene(scene, directory: Path, res: str, g: bytes) -> dict:
     return stats
 
 
-# --- the scene: reading ----------------------------------------------------------------------------------------
+# --- The scene: reading ---
 
 class Call:
     """A constructor in a scene's text: Transform3D(...), SubResource("id"), PackedVector3Array(...)."""
@@ -834,7 +834,7 @@ VALUE_TOKEN = re.compile(r"""\s*(?:(?P<str>&?"(?:\\.|[^"\\])*")
     |(?P<id>[A-Za-z_]\w*)|(?P<p>[\[\]{}(),:]))""", re.X)
 
 
-def parse_value(source: str):
+def parse_value(source: str) -> object:
     """A value in Godot's text syntax: numbers (int or float by their text), strings, bools,
     null, arrays, dictionaries and constructors (Call)."""
     tokens, at = [], 0
@@ -848,17 +848,20 @@ def parse_value(source: str):
         at = m.end()
     pos = 0
 
-    def take():
+    def take() -> tuple:
+        """The next token."""
         nonlocal pos
         pos += 1
         return tokens[pos - 1]
 
-    def expect(p):
+    def expect(p: str) -> None:
+        """Takes the next token, which must be P."""
         kind, t = take()
         if t != p:
             raise FormatError(f"expected {p!r} in {source[:60]!r}")
 
-    def items(close):
+    def items(close: str) -> list:
+        """Values up to the bracket CLOSE."""
         out = []
         while tokens[pos][1] != close:
             out.append(value())
@@ -867,7 +870,8 @@ def parse_value(source: str):
         take()
         return out
 
-    def value():
+    def value() -> object:
+        """The next whole value."""
         kind, t = take()
         if kind == "str":
             return json.loads(t.lstrip("&"))
@@ -946,8 +950,14 @@ def parse_scene(source: str) -> tuple[dict, dict]:
                 name = json.loads(head.get("name", '""'))
                 parent = json.loads(head["parent"]) if "parent" in head else None
                 path = "." if parent is None else (name if parent == "." else f"{parent}/{name}")
-                current = {"name": name, "parent": parent, "path": path, "props": {},
-                           "type": json.loads(head["type"]) if "type" in head else None, "instance": head.get("instance")}
+                current = {
+                    "name": name,
+                    "parent": parent,
+                    "path": path,
+                    "props": {},
+                    "type": json.loads(head["type"]) if "type" in head else None,
+                    "instance": head.get("instance"),
+                }
                 nodes[path] = current
             elif kind == "sub_resource":
                 current = {"type": json.loads(head.get("type", '""')), "props": {}}
@@ -1009,11 +1019,13 @@ def compose(a: tuple, b: tuple) -> tuple:
     return tuple(basis + origin)
 
 
-def point_in(t: tuple, p) -> tuple:
+def point_in(t: tuple, p: tuple) -> tuple:
+    """Point P moved by the 3x4 transform T (rotation rows, then the origin)."""
     return tuple(t[3 * r] * p[0] + t[3 * r + 1] * p[1] + t[3 * r + 2] * p[2] + t[9 + r] for r in range(3))
 
 
 def children(nodes: dict, parent: str) -> list[dict]:
+    """The nodes whose parent is PARENT."""
     return [n for n in nodes.values() if n["parent"] == parent]
 
 
@@ -1054,7 +1066,7 @@ def curve_points(nodes: dict, node: dict, subresources: dict) -> list[tuple] | N
     return [point_in(t, flat[k + 6:k + 9]) for k in range(0, len(flat), 9)]
 
 
-# --- the scene: packing ----------------------------------------------------------------------------------------
+# --- The scene: packing ---
 
 def pack_level(original: bytes, edited: bytes, source: str, numbering: dict[str, int],
                changes: list[str], problems: list[str]) -> tuple[bytes, list[str], list[str]]:
@@ -1069,8 +1081,9 @@ def pack_level(original: bytes, edited: bytes, source: str, numbering: dict[str,
     layouts = class_layouts()
     sections: dict[int, bytes] = {}
 
-    def pvar_edits(node: dict, meta: dict, base_index: int, target_index: int, layout,
+    def pvar_edits(node: dict, meta: dict, base_index: int, target_index: int, layout: tuple,
                    readonly_offsets: set[int] | None = None) -> bool:
+        """Writes NODE's pvar edits (META) into block TARGET_INDEX; True when something changed."""
         if not any(owns(k) for k in meta):
             return False
         base = pvar_meta(before, base_index, layout, names)
@@ -1130,8 +1143,11 @@ def pack_light_sets(original: bytes, nodes: dict, sections: dict, changes: list[
         return
     for i in range(len(meta)):
         value = meta[f"set_{i}"]
-        if (not isinstance(value, list) or len(value) != 16
-                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value)):
+        if (
+            not isinstance(value, list)
+            or len(value) != 16
+            or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in value)
+        ):
             problems.append(f"LightSets: rc1_set_{i} needs 16 numbers (colour A, direction A, colour B, direction B); "
                             "not packed")
             return
@@ -1221,6 +1237,12 @@ def pack_light_zones(original: bytes, nodes: dict, sections: dict, changes: list
                 and all(abs(a - b) < 1e-4 for a, b in zip(base["circle"][:2], t[9:11])):
             r2 = base["circle"][3]
         z["circle"] = [t[9], t[10], t[11], r2]
+        # Keep a zone's own floats when it did not move, or every level repacks on each Play.
+        if base is not None:
+            from pack import near
+            z["circle"] = [b if near(a, b) else a for a, b in zip(z["circle"], base["circle"])]
+            if all(near(a, b) for a, b in zip(z["matrix"], base["matrix"])):
+                z["matrix"] = list(base["matrix"])
         zones.append(z)
     if failed:
         return      # one zone left out would move the others' places: none is packed
@@ -1392,8 +1414,9 @@ def camera_volume_references_valid(original: bytes, block: bytes | None, class_i
     return True
 
 
-def pack_cameras(original: bytes, out: bytearray, nodes: dict, pvar_edits, camera_pvars: dict,
+def pack_cameras(original: bytes, out: bytearray, nodes: dict, pvar_edits: Callable, camera_pvars: dict,
                  sections: dict, changes: list[str], problems: list[str]) -> None:
+    """Packs Game/Cameras into OUT: moved, edited, added and removed cameras."""
     from pack import placement, same, scene_transform
     found = children(nodes, "Game/Cameras")
     if "Game/Cameras" not in nodes:
@@ -1401,7 +1424,10 @@ def pack_cameras(original: bytes, out: bytearray, nodes: dict, pvar_edits, camer
     cameras = table(bytes(out), CAMERAS, CAMERA_SIZE)
     owner, extra = owners(found, len(cameras), "Camera")
     for i in sorted(set(range(len(cameras))) - set(owner)):
-        problems.append(f"Camera_{i:04}: deleting cameras is not supported (other data names them by place); undo the delete (Ctrl+Z)")
+        problems.append(
+            f"Camera_{i:04}: deleting cameras is not supported (other data names them by place); "
+            "undo the delete (Ctrl+Z)"
+        )
     at = start(bytes(out), CAMERAS) + 0x10
     count = len(Pvars(original).table)
     additions = []
@@ -1499,7 +1525,10 @@ def pack_cameras(original: bytes, out: bytearray, nodes: dict, pvar_edits, camer
             b"".join(packed_cameras) + b"".join(additions)
 
 
-def pack_sounds(original: bytes, out: bytearray, nodes: dict, pvar_edits, changes: list[str], problems: list[str]) -> None:
+def pack_sounds(
+    original: bytes, out: bytearray, nodes: dict, pvar_edits: Callable, changes: list[str], problems: list[str]
+) -> None:
+    """Packs Game/Sounds into OUT: moved, edited, added and removed sound spots."""
     from pack import same, scene_transform
     if "Game/Sounds" not in nodes:
         return
@@ -1521,8 +1550,13 @@ def pack_sounds(original: bytes, out: bytearray, nodes: dict, pvar_edits, change
                 edits.append("moved")
         except FormatError as e:
             problems.append(f"{node['name']}: {e}; not packed")
-        for slot, key, low, high in ((0, "class", -0x8000, 0x8000), (1, "m_class", -0x8000, 0x8000),
-                                     (2, "function", 0, 1 << 32), (3, "pvar_index", -1, count), (4, "range", None, None)):
+        for slot, key, low, high in (
+            (0, "class", -0x8000, 0x8000),
+            (1, "m_class", -0x8000, 0x8000),
+            (2, "function", 0, 1 << 32),
+            (3, "pvar_index", -1, count),
+            (4, "range", None, None),
+        ):
             if key not in meta:
                 continue
             new, old = meta[key], head[slot]
@@ -1632,6 +1666,7 @@ def pack_camera_grid(original: bytes, nodes: dict, sections: dict, changes: list
 
 
 def camera_grid_state(name: str, meta: dict, defaults: tuple, problems: list[str]) -> tuple:
+    """A camera's collision grid values (on, flags, int, float) from META, DEFAULTS where unset."""
     enabled = meta.get("camera_collision_enabled", defaults[0])
     flags = meta.get("camera_collision_flags", defaults[1])
     i_value = meta.get("camera_collision_i_value", defaults[2])
@@ -1758,7 +1793,9 @@ def bounding_sphere(points: list[tuple], sphere: tuple | None = None) -> tuple:
     return (*centre, f32(radius) * (1 + 2 ** -20))
 
 
-def pack_paths(original: bytes, nodes: dict, subresources: dict, sections: dict, changes: list[str], problems: list[str]) -> None:
+def pack_paths(
+    original: bytes, nodes: dict, subresources: dict, sections: dict, changes: list[str], problems: list[str]
+) -> None:
     """Paths and grind paths: edited in place or appended, never deleted (cameras, pvars and the
     level settings name paths by their place)."""
     from pack import near
@@ -1766,7 +1803,10 @@ def pack_paths(original: bytes, nodes: dict, subresources: dict, sections: dict,
         paths = read_paths(original)
         owner, extra = owners(children(nodes, "Game/Paths"), len(paths), "Path")
         for i in sorted(set(range(len(paths))) - set(owner)):
-            problems.append(f"Path_{i:04}: deleting paths is not supported (other data names them by place); undo the delete (Ctrl+Z)")
+            problems.append(
+                f"Path_{i:04}: deleting paths is not supported (other data names them by place); "
+                "undo the delete (Ctrl+Z)"
+            )
         result, edited = list(paths), False
         for i, node in sorted(owner.items()):
             points = path_edits(nodes, node, meta_of(node), subresources, paths[i], problems)
@@ -1786,11 +1826,16 @@ def pack_paths(original: bytes, nodes: dict, subresources: dict, sections: dict,
         grinds = read_grind_paths(original)
         owner, extra = owners(children(nodes, "Game/GrindPaths"), len(grinds), "GrindPath")
         for i in sorted(set(range(len(grinds))) - set(owner)):
-            problems.append(f"GrindPath_{i:04}: deleting grind paths is not supported (other data names them by place); undo the delete (Ctrl+Z)")
+            problems.append(
+                f"GrindPath_{i:04}: deleting grind paths is not supported (other data names them by place); "
+                "undo the delete (Ctrl+Z)"
+            )
         result, edited = [dict(g) for g in grinds], False
         for node, i in [(n, i) for i, n in sorted(owner.items())] + [(n, None) for n in extra]:
             meta = meta_of(node)
-            base = grinds[i] if i is not None else {"sphere": (0.0, 0.0, 0.0, 0.0), "words": (0, 0, 0, 0), "points": None}
+            base = (
+                grinds[i] if i is not None else {"sphere": (0.0, 0.0, 0.0, 0.0), "words": (0, 0, 0, 0), "points": None}
+            )
             points = rail_lengths(path_edits(nodes, node, meta, subresources, base["points"], problems))
             if points is not None and base["points"] is not None and len(points) == len(base["points"]) and all(
                     near(a, b) for p, q in zip(points, base["points"]) for a, b in zip(p, q)):
@@ -1811,11 +1856,18 @@ def pack_paths(original: bytes, nodes: dict, subresources: dict, sections: dict,
                 value = meta.get(key, words[0] if slot == 0 else words[1:])
                 if slot == 1 and value == list(words[1:]):
                     continue
-                if slot == 0 and isinstance(value, int) and not isinstance(value, bool) and -(1 << 31) <= value < (1 << 31):
+                if (
+                    slot == 0
+                    and isinstance(value, int)
+                    and not isinstance(value, bool)
+                    and -(1 << 31) <= value < (1 << 31)
+                ):
                     if value != words[0]:
                         words[0] = value
                         edits.append("flag")
-                elif slot == 1 and isinstance(value, list) and len(value) == 3 and all(isinstance(v, int) for v in value):
+                elif slot == 1 and isinstance(value, list) and len(value) == 3 and all(
+                    isinstance(v, int) for v in value
+                ):
                     words[1:] = value
                     edits.append("pad")
                 else:
@@ -1837,6 +1889,7 @@ def pack_paths(original: bytes, nodes: dict, subresources: dict, sections: dict,
 
 
 def pack_settings(original: bytes, out: bytearray, nodes: dict, changes: list[str], problems: list[str]) -> None:
+    """Packs Game/LevelSettings into OUT: sky, fog, death height and the ship."""
     from pack import near, same, scene_transform
     node = nodes.get("Game/LevelSettings")
     settings = read_settings(original)
@@ -1858,8 +1911,11 @@ def pack_settings(original: bytes, out: bytearray, nodes: dict, changes: list[st
         if value == old:
             continue
         values = value if isinstance(value, list) else [value]
-        if (not isinstance(value, type(old)) or len(values) != len(old if isinstance(old, list) else [old])
-                or not all(isinstance(v, int) and not isinstance(v, bool) and -(1 << 31) <= v < (1 << 31) for v in values)):
+        if (
+            not isinstance(value, type(old))
+            or len(values) != len(old if isinstance(old, list) else [old])
+            or not all(isinstance(v, int) and not isinstance(v, bool) and -(1 << 31) <= v < (1 << 31) for v in values)
+        ):
             problems.append(f"LevelSettings: rc1_{key} = {value!r} cannot be packed")
             continue
         if key in COLOUR_SETTINGS and not all(0 <= v <= 255 for v in values):
@@ -1879,7 +1935,9 @@ def pack_settings(original: bytes, out: bytearray, nodes: dict, changes: list[st
     if ship is not None:
         try:
             t = placed(nodes, ship)
-            if not same(t, scene_transform(euler_matrix(settings["ship_position"], (0.0, 0.0, settings["ship_yaw"]), 1.0))):
+            if not same(
+                t, scene_transform(euler_matrix(settings["ship_position"], (0.0, 0.0, settings["ship_yaw"]), 1.0))
+            ):
                 if not all(math.isfinite(v) for v in t):
                     raise FormatError("a transform that is not a number")
                 new["ship_position"] = list(t[9:12])

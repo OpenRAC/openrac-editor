@@ -5,10 +5,6 @@ extends EditorScenePostImport
 ## it at level load, a moby's its own colours. Godot's glTF import keeps the colours but leaves
 ## its materials unaware of them. Display only: nothing here runs in the game.
 
-# =============================================================================
-# METHODS
-# =============================================================================
-
 ## The shader that lights a tie or shrub as the game does (one colour per light slot).
 const LIT_OBJECT: Shader = preload("res://rc1/lit_object.gdshader")
 
@@ -65,7 +61,7 @@ func light_bank(path: String) -> PackedVector4Array:
 
 ## The glow colour (/ 128) of the class of the moby model at source (moby_<class>.glb), from the
 ## level's moby_glow.json, or null for a class without one.
-func class_glow(source: String):
+func class_glow(source: String) -> Variant:
 	var path: String = source.get_base_dir().get_base_dir().path_join("moby_glow.json")
 
 	# A level written before the glow colours has none.
@@ -86,7 +82,7 @@ func class_glow(source: String):
 ## Gives each textured surface of a moby mesh the lit moby shader (one shader material per
 ## imported material, in made), and for a class with a glow colour the glow pass after it; the
 ## metal (chrome, glass) surfaces get the metal pass's shader.
-func light_moby(mesh: Mesh, bank: PackedVector4Array, glow, made: Dictionary) -> void:
+func light_moby(mesh: Mesh, bank: PackedVector4Array, glow: Variant, made: Dictionary) -> void:
 	# A mesh instance without a mesh has nothing to light.
 	if mesh == null:
 		return

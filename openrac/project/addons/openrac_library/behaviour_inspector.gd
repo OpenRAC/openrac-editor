@@ -5,6 +5,9 @@ extends EditorInspectorPlugin
 ## and moving, kept as rc1_behaviour metadata, which
 ## editor/behaviours.py packs and the game's map player plays. Undoable.
 
+## Records each change as an undo step.
+var undo_redo: EditorUndoRedoManager
+
 ## Each preset's numbers, their defaults and steps (editor/behaviours.py PRESETS), and a hint.
 const PRESETS: Dictionary = {
 	"spin": {"speed": [90.0, -3600.0, 3600.0, "degrees a second"]},
@@ -18,13 +21,13 @@ const PRESETS: Dictionary = {
 		"pause": [2.0, 0.0, 600.0, "seconds"]},
 }
 
+## The behaviours' names in the menu.
 const LABELS: Dictionary = {"spin": "Spin", "bob": "Bob", "patrol": "Patrol", "orbit": "Orbit",
 	"face_hero": "Face Ratchet", "follow": "Follow Ratchet", "wander": "Wander"}
 
 ## The animation metadata: the one it plays standing, and the one while it moves.
-const ANIMATIONS: Array = [["sequence", "Standing animation", "Its own"], ["walk_sequence", "Moving animation", "Same as standing"]]
-
-var undo_redo: EditorUndoRedoManager
+const ANIMATIONS: Array = [["sequence", "Standing animation", "Its own"],
+		["walk_sequence", "Moving animation", "Same as standing"]]
 
 
 func _can_handle(object: Object) -> bool:
@@ -90,7 +93,9 @@ func section(node: Node3D) -> Control:
 	return box
 
 
-func number_row(node: Node3D, key: String, label: String, value: float, low: float, high: float, step: float) -> Control:
+## A row with a slider for behaviour value KEY of NODE.
+func number_row(node: Node3D, key: String, label: String, value: float, low: float, high: float,
+		step: float) -> Control:
 	var row := HBoxContainer.new()
 	var name := Label.new()
 	name.text = label
@@ -173,6 +178,7 @@ func set_preset(node: Node3D, preset: String) -> void:
 	commit(node, "Set the behaviour of %s" % node.name, before, after, true)
 
 
+## Sets behaviour value KEY of NODE to VALUE, as an undo step.
 func set_number(node: Node3D, key: String, value: float) -> void:
 	var before: Dictionary = behaviour_meta(node)
 	var after: Dictionary = before.duplicate()
@@ -209,6 +215,7 @@ func commit(node: Node3D, action: String, before: Dictionary, after: Dictionary,
 	undo_redo.commit_action()
 
 
+## Puts META in place of NODE's behaviour metadata.
 static func replace_meta(node: Node, meta: Dictionary) -> void:
 	for key: String in behaviour_meta(node):
 		node.remove_meta(key)

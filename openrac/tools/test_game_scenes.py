@@ -1,5 +1,7 @@
 """game_scenes.py: the game's scenes as .cutscene files, from made-up chunks (no disc needed)."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import math
@@ -12,7 +14,9 @@ import moby_anim
 import game_scenes as gs
 
 
-def chunk(index: int, end_tick: int, actors: list[tuple[int, list]], subtitles=(), cut_at=None) -> bytes:
+def chunk(
+    index: int, end_tick: int, actors: list[tuple[int, list]], subtitles: tuple = (), cut_at: int | None = None
+) -> bytes:
     """A decompressed NTSC chunk as parse_chunk reads it."""
     records = min(end_tick - index * gs.NTSC_TICKS_PER_CHUNK, gs.NTSC_TICKS_PER_CHUNK) + 1
     head = 0x14 + 4 * len(actors)
@@ -55,7 +59,9 @@ def chunk(index: int, end_tick: int, actors: list[tuple[int, list]], subtitles=(
 
 class GameScenes(unittest.TestCase):
     def test_letters(self):
-        self.assertEqual(gs.game_text(b"\x88coutez, c'\x8ctait \x85 vous ! \xae\xa9o\xaf  "), "Écoutez, c'était à vous ! ¡ño¿")
+        self.assertEqual(
+            gs.game_text(b"\x88coutez, c'\x8ctait \x85 vous ! \xae\xa9o\xaf  "), "Écoutez, c'était à vous ! ¡ño¿"
+        )
         self.assertEqual(gs.game_text(b"a\xffb"), "a?b")
 
     def test_camera_rotation(self):
@@ -67,7 +73,11 @@ class GameScenes(unittest.TestCase):
         _, pitch, yaw = gs.camera_rotation((1.2, 0.0, -math.pi / 2))
         self.assertAlmostEqual(pitch, math.pi / 2 - 1.2, places=4)
         self.assertAlmostEqual(yaw, 0.0, places=4)
-        self.assertAlmostEqual(gs.vertical_fov(math.tan(math.radians(32)) ), 2 * math.degrees(math.atan(math.tan(math.radians(32)) * 3 / 4)), places=4)
+        self.assertAlmostEqual(
+            gs.vertical_fov(math.tan(math.radians(32))),
+            2 * math.degrees(math.atan(math.tan(math.radians(32)) * 3 / 4)),
+            places=4,
+        )
 
     def test_a_scene(self):
         end = 150
@@ -110,7 +120,8 @@ class GameScenes(unittest.TestCase):
     def test_poses(self):
         # Two chunks of a two-joint actor: a key every 30 Hz frame, the last of the first chunk the
         # second's first, and a loop key past the end that is no frame.
-        def keys(sequence, base, joints, rest):
+        def keys(sequence: tuple, base: int, joints: int, rest: object) -> tuple:
+            """The sampled keys of SEQUENCE: times, values and no rest."""
             chunk_index = sequence[0]
             times = [float(t) for t in range(0, 97, 2)] + [97.0]
             values = []
@@ -129,7 +140,8 @@ class GameScenes(unittest.TestCase):
             data = gs.actor_poses(chunks, 0, 2, [])
         record = gs.POSE_RECORD.size
         self.assertEqual(len(data), (150 // 2 + 1) * 2 * record)
-        def field(frame, joint):
+        def field(frame: int, joint: int) -> tuple:
+            """The pose record of JOINT at FRAME."""
             return gs.POSE_RECORD.unpack_from(data, (frame * 2 + joint) * record)
         self.assertEqual(field(0, 0)[:7], (0, 0, 0, 32767, 512, 0, -1024))
         self.assertEqual(field(0, 0)[7:], (8192, 4096, 4096))   # scale times post_scale

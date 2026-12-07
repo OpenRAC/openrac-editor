@@ -5,33 +5,10 @@ edit, check and write back byte for byte, and collision made from a mesh for a c
     moby_collision.py generate MODEL.glb (--out BLOB.bin | --scene CLASS.tscn) [--mode mesh|box|sphere|cylinder]
                       [--surface 0x1f] [--scale S] [--axes gltf|game]
 
-The blob is what the game's own query kernels read (the segment, sphere and capsule queries and
-coll_sphere_mobys, docs/engine/systems/COLLISION_QUERIES.md); the layout is the one the port's
-port/game/rac1/host/collision.c reads from the game's memory (adapted from ReRAC, ISC License,
-Copyright (c) 2026 ReRAC contributors), measured here on every class blob of the PAL and NTSC-U
-discs (docs/engine/formats/MOBY.md, section 8):
-
-    0x00  u16  joints posed for the queries with flag 0x4 (primitive mask bit 0)
-    0x02  u16  joints posed for the other queries (mask bit 1)
-    0x04  s32  primitive bytes (0x20 each; bit 31 marks OpenRAC's 16-bit-index form)
-    0x08  s32  face bytes (4 each, or 8 each in that marked form)
-    0x0C  s32  vertex bytes (8 each)
-    0x10       the primitives, then the vertices, then the faces
-
-A primitive (0x20 bytes): s8 kind, u8 4 (on every one of both discs; not read by the kernels),
-u16 mask (bit 0 the flag-0x4 queries, bit 1 the others, bit 15 on the last primitive), then by
-kind: 1 a sphere (centre at +0x10, radius at +0x1C); 2 a sphere on a joint (s32 joint at +4,
-radius at +0xC, offset from the joint at +0x10); 3 an upright cylinder (height at +4, centre of
-its base at +0x10, radius at +0x1C); 4 a capsule between two joints (s16 joints at +4 and +6,
-radius at +0xC). A vertex is s16 x, y, z and a zero; retail faces have three u8 vertex indices
-and a type byte. OpenRAC's marked form uses three u16 indices, a type byte and one pad byte.
-Everything is in the class's packed units: the
-game takes a point p of the blob to the world at the moby's position + its rotation of
-p x the moby's scale / 1024, the moby's scale being the class scale times the instance's, so
-the blob shares the units of the class's mesh (model units x 1024).
-
-Standard library only.
+More in docs/TOOLS.md, moby_collision.py.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import argparse
@@ -79,6 +56,7 @@ class Primitive:
 
     @property
     def name(self) -> str:
+        """The primitive's kind as a word."""
         return KIND_NAMES.get(self.kind, f"kind_{self.kind}")
 
 
@@ -95,10 +73,12 @@ class Blob:
 
 
 def unused(kind: int) -> tuple:
+    """The bytes of KIND's record that the game does not read."""
     return UNUSED.get(kind, UNKNOWN_UNUSED)
 
 
 def parse_primitive(record: bytes) -> Primitive:
+    """One primitive of a blob from its RECORD."""
     kind, tag, mask = struct.unpack_from("<bBH", record)
     p = Primitive(kind, queries=mask & 0x7fff, end=bool(mask & END), tag=tag,
                   spare=b"".join(record[a:b] for a, b in unused(kind)))
@@ -115,6 +95,7 @@ def parse_primitive(record: bytes) -> Primitive:
 
 
 def encode_primitive(p: Primitive) -> bytes:
+    """Primitive P as a blob record."""
     out = bytearray(PRIMITIVE)
     struct.pack_into("<bBH", out, 0, p.kind, p.tag, (p.queries & 0x7fff) | (END if p.end else 0))
     if p.kind == SPHERE:
@@ -193,7 +174,7 @@ def write(blob: Blob) -> bytes:
     return bytes(out)
 
 
-# --- checks ----------------------------------------------------------------------------------------
+# --- Checks ---
 
 def joints_used(blob: Blob, queries: int) -> int:
     """How many joints the primitives in a query set (QUERIES: a mask bit) need posed: the highest
@@ -220,6 +201,7 @@ def finish(blob: Blob) -> Blob:
 
 
 def finite(*values: float) -> bool:
+    """Whether every one of VALUES is a finite number."""
     return all(math.isfinite(v) for v in values)
 
 
@@ -263,9 +245,10 @@ def validate(blob: Blob, joint_count: int | None = None) -> None:
                "repeats one, or has no type byte")
 
 
-# --- triangles -------------------------------------------------------------------------------------
+# --- Triangles ---
 
 def canonical(t: tuple) -> tuple:
+    """Triangle T turned so its smallest index is first (the same triangle compares equal)."""
     turn = min(range(3), key=t.__getitem__)
     return t[turn:] + t[:turn]
 
@@ -295,13 +278,15 @@ def with_triangles(blob: Blob, tris: list[tuple[tuple, int]]) -> Blob:
     return blob
 
 
-# --- generation from a mesh ------------------------------------------------------------------------
+# --- Generation from a mesh ---
 
 def bounds(points: list[tuple]) -> tuple[tuple, tuple]:
+    """The lowest and highest corner of POINTS."""
     return tuple(min(p[k] for p in points) for k in range(3)), tuple(max(p[k] for p in points) for k in range(3))
 
 
-def packed(p, scale: float = 1.0) -> tuple[int, int, int]:
+def packed(p: tuple, scale: float = 1.0) -> tuple[int, int, int]:
+    """Point P in the blob's packed units; raises when it does not fit."""
     q = tuple(round(c * PACKED / scale) for c in p)
     check(all(S16[0] <= c <= S16[1] for c in q),
            "moby collision: the mesh reaches past 32 model units from the class's origin, which the "
@@ -314,7 +299,8 @@ def cluster(tris: list[tuple], limit: int = MAX_INDEXED) -> list[tuple]:
     the coarsest step is reached by doubling, and triangles that collapse are dropped."""
     step = 1
     while True:
-        def snap(p):
+        def snap(p: tuple) -> tuple:
+            """P on the grid of STEP."""
             return tuple(round(c / step) * step for c in p)
         out, seen, points = [], set(), set()
         for t in tris:
@@ -331,11 +317,9 @@ def cluster(tris: list[tuple], limit: int = MAX_INDEXED) -> list[tuple]:
 
 def generate(tris: list[tuple], mode: str = MESH, surface: int = NO_SURFACE, scale: float = 1.0,
              queries: int = POSED_QUERIES | OTHER_QUERIES) -> Blob:
-    """Collision for a mesh. TRIS: triangles (three points, glTF winding) in the class's model units
-    times SCALE (an override model is at the drawn size: SCALE is the class scale), game axes.
-    MODE: "mesh" the triangles themselves, their vertices merged until at most 65,536 are left;
-    "box" the box around them as triangles; "sphere" one sphere around them; "cylinder" one
-    upright cylinder around them. SURFACE: the type byte of the faces. The result passes validate()."""
+    """Collision for TRIS (triangles in model units times SCALE, glTF winding, game axes). MODE: "mesh"
+    (vertices merged to at most 65,536), "box", "sphere" or "cylinder" (one upright cylinder) around
+    them. SURFACE is the faces' type byte. The result passes validate()."""
     points = [p for t in tris for p in t]
     check(bool(points), "moby collision: the mesh has no triangles")
     check(finite(*(c for p in points for c in p)), "moby collision: the mesh has a point that is not a number")
@@ -346,7 +330,11 @@ def generate(tris: list[tuple], mode: str = MESH, surface: int = NO_SURFACE, sca
             lo, hi = bounds(points)
             corner = [tuple((lo, hi)[(i >> k) & 1][k] for k in range(3)) for i in range(8)]
             quads = ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5))
-            tris = [t for a, b, c, d in quads for t in ((corner[a], corner[b], corner[c]), (corner[a], corner[c], corner[d]))]
+            tris = [
+                t
+                for a, b, c, d in quads
+                for t in ((corner[a], corner[b], corner[c]), (corner[a], corner[c], corner[d]))
+            ]
         merged = cluster([tuple(packed(p, scale) for p in t) for t in tris])
         check(bool(merged), "moby collision: the mesh is too thin to keep any triangle")
         with_triangles(blob, [(t, surface) for t in merged])
@@ -379,12 +367,13 @@ def gltf_points(path: Path) -> list[tuple]:
     return [t for t, _kind in collision_scene.gltf_triangles(path)]
 
 
-def gltf_to_game(p) -> tuple:
+def gltf_to_game(p: tuple) -> tuple:
     """glTF's axes (Y up) to the game's (Z up), as the asset export turns them."""
     return (p[0], -p[2], p[1])
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The moby collision command line (show, check, make)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     gen = commands.add_parser("generate", help="class collision from a mesh (a custom model)")

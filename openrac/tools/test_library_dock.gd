@@ -2,6 +2,7 @@ extends SceneTree
 ## test_library_dock.py's Godot half: runs addons/openrac_library/library.gd in the project it
 ## made and writes what it found to the file named after --.
 
+## Scripts under test.
 const Library = preload("res://addons/openrac_library/library.gd")
 const Dock = preload("res://addons/openrac_library/dock.gd")
 const Plugin = preload("res://addons/openrac_library/plugin.gd")
@@ -39,7 +40,8 @@ func _initialize() -> void:
 	var look: Node3D = Library.scene_of(skin)
 	var result: Dictionary = {"skin_path": skin, "skin_animations": Library.animation_names(skin),
 		"skin_look": look.get_child(0).get_class() if look != null and look.get_child_count() > 0 else "",
-		"class_label": Library.class_label("res://levels/level_05/mobys/moby_10.tscn", 10),"place": {"game": place["game"], "disc": place["disc"]}, "levels": levels,
+		"class_label": Library.class_label("res://levels/level_05/mobys/moby_10.tscn",
+				10),"place": {"game": place["game"], "disc": place["disc"]}, "levels": levels,
 		"status": status, "names": names, "full_path": Library.prepare(full_asset, here, errors),
 		"look_path": Library.prepare(look_asset, here, errors), "errors": errors,
 		"turns": turns(),

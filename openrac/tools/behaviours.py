@@ -6,25 +6,10 @@ the preset says, from where it is placed. Pack writes them beside the level's pl
 
     <out>/level_NN/behaviours.json   {"format": 1, "mobys": [{"spawn_id", "preset", <numbers>}]}
 
-A moby of another level's class that has a move is not placed: the mod makes it, so its entry has
-"class", "position", "rotation" (radians) and "scale" in place of "spawn_id", and the class comes
-for its look and animations only (its code never runs). One with no move stands still.
-
-The presets and their numbers (metadata rc1_behaviour_<name>; a missing one takes its default):
-
-    spin       speed (degrees a second; below 0 the other way)
-    bob        height (units), period (seconds for one up and down)
-    patrol     distance (units out along the way it faces, then back), speed (units a second)
-    orbit      radius (units), speed (degrees a second; above 0 to its left, below to its right)
-    face_hero  speed (degrees a second it turns)
-    follow     speed (units a second), distance (how near the hero it stops), range (how near the
-               hero must be; 0: always)
-    wander     radius (units round where it stands), speed (units a second), pause (seconds it
-               stands at each place)
-
-and for each, sequence: the class's animation it plays standing (-1: its own), and
-walk_sequence: the one it plays while it moves (-1: the standing one). The mod clamps each number.
+More in docs/TOOLS.md, behaviours.py.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
@@ -47,7 +32,8 @@ PRESETS: dict[str, dict[str, float]] = {
 STAND = {"preset": "spin", "speed": 0.0, "sequence": -1}
 
 
-def text(value) -> str:
+def text(value: object) -> str:
+    """VALUE as plain text, quotes taken off."""
     return str(value).strip().strip('"')
 
 
@@ -110,12 +96,15 @@ def write_behaviours(text_of_scene: str, out: Path, spawn_ids: dict[str, int],
             continue
         changes.append(f"{name}: behaviour {entries[-1]['preset']}" + sharing(name, spawn_id, spawn_ids, "behaviour"))
     for name in sorted(made.keys() - {node["name"] for node in given(text_of_scene)}):
-        # No simple move: it stands where it is placed, playing its own animation (its code never runs).
+        # No simple move: it stands where it is placed, playing its own animation (its code never
+        # runs).
         entries.append({**made[name], **STAND})
         changes.append(f"{name}: made by the mod, standing (give it a simple move to make it move)")
     if entries:
         out.mkdir(parents=True, exist_ok=True)
-        (out / "behaviours.json").write_text(json.dumps({"format": 1, "mobys": entries}, indent=1) + "\n", encoding="utf-8", newline="\n")
+        (out / "behaviours.json").write_text(
+            json.dumps({"format": 1, "mobys": entries}, indent=1) + "\n", encoding="utf-8", newline="\n"
+        )
     elif (out / "behaviours.json").exists():
         (out / "behaviours.json").unlink()
     return changes, problems

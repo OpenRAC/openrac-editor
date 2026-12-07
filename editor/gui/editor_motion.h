@@ -11,9 +11,8 @@ class ImageTexture;
 class TabContainer;
 class Window;
 
-// OpenRAC Editor: the intro when the editor opens: the OpenRAC Editor logo (the README's) comes up
-// out of the dark over a gold line, then all of it fades away into the editor. Any key, click or
-// pad button skips it.
+// OpenRAC Editor: the intro: the logo comes up out of the dark over a gold line, then fades into
+// the editor. Any key, click or pad button skips it.
 class EditorIntro : public Control {
 	GDCLASS(EditorIntro, Control);
 
@@ -42,8 +41,8 @@ public:
 	EditorIntro();
 };
 
-// OpenRAC Editor: while a gamepad is used, a gold frame glides from one focused control to the next,
-// so the eye follows where the focus went.
+// OpenRAC Editor: while a gamepad is used, a gold frame glides from one focused control to the
+// next, so the eye follows where the focus went.
 class EditorFocusGlide : public Control {
 	GDCLASS(EditorFocusGlide, Control);
 

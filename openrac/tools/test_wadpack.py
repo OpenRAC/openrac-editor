@@ -1,6 +1,9 @@
 """wadpack.compress against formats.wad, on made-up data."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Iterator
 import random
 import unittest
 
@@ -8,7 +11,7 @@ from formats import FormatError, wad
 from wadpack import BLOCK, HEADER, ROOM, compress
 
 
-def packets(stream: bytes):
+def packets(stream: bytes) -> Iterator[tuple]:
     """(start, end, is_skip) of each packet after the header: the walk formats.wad does."""
     end = int.from_bytes(stream[3:7], "little")
     pos = HEADER
@@ -46,7 +49,8 @@ def packets(stream: bytes):
 
 
 class Compress(unittest.TestCase):
-    def samples(self):
+    def samples(self) -> Iterator[bytes]:
+        """Byte strings to pack: empty, short, long runs, random and level-like."""
         rng = random.Random(1)
         words = [bytes(rng.randrange(256) for _ in range(rng.randrange(1, 40))) for _ in range(60)]
         yield b""

@@ -5,21 +5,22 @@ placements.json and one model per class), not from the game's memory, so an edit
 packed as those files are: `<out>/level_NN/placements.json` with the lists that changed, which
 the port's `--mods` reads in place of the level's own (port/scene/level.cpp).
 
-Packed: ties and shrubs that were moved, turned, scaled (each axis its own), given another class
-of the level or other values, added (a copy, or a class of the level dropped under Game/Ties or
-Game/Shrubs) or deleted. Each is lit again where it stands, as the game lights it at level load
-(lighting.py). Not packed: what the game itself knows of them. The gameplay file's tie and shrub
-tables and the level's collision stay the disc's, so a tie that was moved is drawn in its new
-place and is still walked on in its old one, and a new one is walked through.
+More in docs/TOOLS.md, scenery.py.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from typing import TYPE_CHECKING
 from formats import FormatError
 from lighting import light_bank, light_shrub_instance, light_tie_instance
 from pack import read_scene_nodes, same, same_value, scene_transform
 from port import FORMAT, placement
 from shrubs import shrub_class_normals, shrub_classes, shrub_instances
 from ties import tie_classes, tie_instances, tie_slot_normals
+
+if TYPE_CHECKING:
+    from level import Level
 
 # A family's list in placements.json, its nodes' parent in the scene, and what a node may set.
 FAMILIES = (("ties", "Ties", ("draw_distance", "occlusion_index", "directional_lights", "uid")),
@@ -32,12 +33,15 @@ def matrix_of(t: tuple) -> list[float]:
     return [v for column in columns for v in column] + [t[9], t[10], t[11], 1.0]
 
 
-def pack_family(nodes: list[dict], originals: list[dict], classes, values: tuple) -> tuple[list[dict] | None, list[str], list[str]]:
+def pack_family(
+    nodes: list[dict], originals: list[dict], classes: dict, values: tuple
+) -> tuple[list[dict] | None, list[str], list[str]]:
     """The family's instances as the scene has them (None when it has them as the disc does),
     what changed, and what could not be packed."""
     changes, problems = [], []
 
     def index_of(node: dict) -> int | None:
+        """NODE's place in the disc's table, or None when it has none."""
         index = node["meta"].get("index")
         return index if isinstance(index, int) and 0 <= index < len(originals) else None
 
@@ -67,7 +71,9 @@ def pack_family(nodes: list[dict], originals: list[dict], classes, values: tuple
             edits.append("moved")
         if node["class_id"] is not None and node["class_id"] != p["class_id"]:
             if node["class_id"] not in classes:
-                problems.append(f"{node['name']}: class {node['class_id']} is not one of the level's; its class is kept")
+                problems.append(
+                    f"{node['name']}: class {node['class_id']} is not one of the level's; its class is kept"
+                )
             else:
                 edits.append(f"class {p['class_id']} -> {node['class_id']}")
                 p["class_id"] = node["class_id"]
@@ -104,7 +110,7 @@ def edited(gameplay: bytes, scene: str) -> bool:
     return False
 
 
-def pack_scenery(level, scene: str) -> tuple[dict | None, list[str], list[str]]:
+def pack_scenery(level: Level, scene: str) -> tuple[dict | None, list[str], list[str]]:
     """What goes into the level's placements.json for the port (None: nothing changed), what
     changed, and what could not be packed."""
     bank = light_bank(level.gameplay)

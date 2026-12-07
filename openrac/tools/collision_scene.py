@@ -7,45 +7,15 @@ square of the level, and the hero-only walls as one glTF each:
     levels/level_NN/collision/hero_NNN.glb      hero group NNN (walls only the player meets)
     levels/level_NN/collision/collision.json    what was written: each file's name, SHA-1, triangles
 
-    Game/Collision            hidden; metadata rc1_collision = 1 (this layout)
-      Tile_XX_YY              an instance of tile_XX_YY.glb
-    Game/HeroWalls            hidden
-      HeroWall_NNN            an instance of hero_NNN.glb
-
-A tile has one primitive per type byte, with a material named `rc1_surface_XX` (the byte in hex:
-bits 0-4 the surface id, 5-6 the footstep sound class, bit 7 the query exclusion; COLLISION.md),
-coloured as the surface. In Blender the material is the face's type: assign another
-`rc1_surface_XX` material to change it. Positions are game units and axes, exactly the grid the
-game stores (1/16 unit across, 1/64 up), so an untouched tile reads back as the same triangles.
-
-What a modder can do, and what the packer makes of it:
-
-- delete a tile or a hero wall: its triangles are removed;
-- move, turn or scale a tile: its triangles move;
-- edit a tile's or hero wall's glTF (Blender), keeping its name: the triangles differ;
-- add a node under Game/Collision: an instance of any .glb/.gltf, or a MeshInstance3D with a
-  BoxMesh, PlaneMesh or QuadMesh, with `rc1_surface` metadata for its type byte (0x1f, "no special
-  surface", without one; a material named rc1_surface_XX in a glTF wins); under Game/HeroWalls, a
-  new hero group the same way;
-- set `rc1_surface` on a tile node: every face of it takes that type byte;
-- edit faces with the editor plugin (addons/openrac_collision, the Collision dock): it leaves the
-  tiles as they are and keeps its edits as metadata of Game/Collision, saved with the scene:
-
-    rc1_removed       PackedInt32Array, ten per face: its corners x0 y0 z0 x1 y1 z1 x2 y2 z2 in
-                      1/64 game units (the tiles' positions times 64, glTF's winding), its type byte
-    rc1_added         the same form: faces added (a repaint or a move is the face removed and added
-                      again), on the game's grid
-    rc1_hero_removed  ten per face: the hero wall's number (HeroWall_NNN), then the corners
-
-  scene_collision applies them on top of what the nodes hold.
-
-The packer compares the scene's triangles with the disc's (collision.Block): what is gone is
-removed from every cell holding it, what is new goes into every cell it touches, and every other
-cell keeps its bytes (collision.edit). Standard library only.
+More in docs/TOOLS.md, collision_scene.py.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import hashlib
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 import json
 import re
 import struct
@@ -56,6 +26,9 @@ from collision import SCALE, FormatError
 from gltf import Gltf
 import gltf_read
 
+if TYPE_CHECKING:
+    from levelwrite import Scene
+
 FORMAT = 1                        # the layout above (Game/Collision's rc1_collision)
 TILE = 64 * SCALE                 # a tile's side in model units (64 game units)
 ALPHA = 0.55
@@ -65,9 +38,10 @@ PARENTS = ("Game/Collision", "Game/HeroWalls")
 EDITS = ("rc1_removed", "rc1_added", "rc1_hero_removed")  # the plugin's metadata on Game/Collision
 
 
-# --- export --------------------------------------------------------------------------------------
+# --- Export ---
 
 def tile_of(p: tuple) -> tuple[int, int]:
+    """The collision tile a face P (its three corners) falls in."""
     return (sum(q[0] for q in p) // 3 // TILE, sum(q[1] for q in p) // 3 // TILE)
 
 
@@ -120,7 +94,7 @@ def export(level_dir: Path, block: bytes) -> dict:
     return manifest
 
 
-def add_collision_nodes(scene, res: str, manifest: dict) -> None:
+def add_collision_nodes(scene: Scene, res: str, manifest: dict) -> None:
     """Adds the level's collision to SCENE (a godot.Scene) as nodes, in the layout above
     (moby_collision_scene.add_class_collision_nodes does it for a class's collision, and
     pack.read_scene_nodes reads a level scene's placements back)."""
@@ -141,7 +115,7 @@ def add_collision_nodes(scene, res: str, manifest: dict) -> None:
                        instance=scene.resource("PackedScene", f"{res}/{entry['file']}", name.lower()))
 
 
-# --- reading the scene ---------------------------------------------------------------------------
+# --- Reading the scene ---
 
 HEAD = re.compile(r'^\[(\w+)((?:\s+\w+=(?:"[^"]*"|\w+\([^)]*\)|[\w.-]+))*)\s*\]$')
 ATTR = re.compile(r'(\w+)=("([^"]*)"|\w+\("([^"]*)"\)|[\w.-]+)')
@@ -176,6 +150,7 @@ def read_scene(text: str) -> tuple[dict, dict, list[dict]]:
 
 
 def numbers(value: str) -> list[float]:
+    """The numbers inside the brackets of a scene value like Vector3(1, 2, 3)."""
     inner = re.search(r"\((.*)\)", value)
     return [float(v) for v in inner.group(1).split(",")] if inner and inner.group(1).strip() else []
 
@@ -193,7 +168,7 @@ def transform_of(node: dict) -> tuple:
     return tuple(floats)
 
 
-def apply(t: tuple, p) -> tuple[float, float, float]:
+def apply(t: tuple, p: tuple) -> tuple[float, float, float]:
     """A scene transform (basis rows, then the origin) on a point."""
     return tuple(t[r * 3] * p[0] + t[r * 3 + 1] * p[1] + t[r * 3 + 2] * p[2] + t[9 + r] for r in range(3))
 
@@ -231,6 +206,7 @@ def layer_nodes(nodes: list[dict], roots: tuple[str, ...] = PARENTS) -> list[dic
 
 
 def surface_of(node: dict) -> int | None:
+    """NODE's surface type, or None when it has none."""
     value = node["properties"].get("metadata/rc1_surface")
     if value is None:
         return None
@@ -241,6 +217,7 @@ def surface_of(node: dict) -> int | None:
 
 
 def resolve(project: Path, path: str) -> Path:
+    """The file of the project that res:// PATH names."""
     if not path.startswith("res://"):
         raise FormatError(f"{path}: not a res:// path of the project")
     return project / path[len("res://"):]
@@ -334,7 +311,11 @@ def unchanged(project: Path, level_dir: Path, nodes: list[dict], manifest: dict)
     seen = set()
     for node in nodes:
         entry = written.get(node["name"])
-        if entry is None or node["parent"] not in PARENTS or node["instance"] != f"res://{level_dir.relative_to(project).as_posix()}/{entry['file']}":
+        if (
+            entry is None
+            or node["parent"] not in PARENTS
+            or node["instance"] != f"res://{level_dir.relative_to(project).as_posix()}/{entry['file']}"
+        ):
             return False
         if transform_of(node) != IDENTITY or surface_of(node) is not None:
             return False
@@ -358,6 +339,7 @@ def layer_edits(layer: dict) -> dict[str, list[tuple[int, ...]]]:
 
 
 def corners(record: tuple[int, ...]) -> tuple:
+    """A face record's three corners."""
     return (record[0:3], record[3:6], record[6:9])
 
 
@@ -455,7 +437,7 @@ def scene_collision(project: Path, level_dir: Path, text: str) -> dict | None:
     return result
 
 
-# --- packing -------------------------------------------------------------------------------------
+# --- Packing ---
 
 def pack_block(block: bytes, scene: dict) -> tuple[bytes | None, list[str], list[str]]:
     """The collision block with the scene's edits (None when they change nothing), what changed,
@@ -524,19 +506,17 @@ def requires_expanded_collision(block: bytes) -> bool:
 
 
 def tile_name(key: tuple) -> str:
+    """The node name of the tile KEY falls in."""
     x, y = tile_of(key)
     return f"Tile_{x:02}_{y:02}"
 
 
-# --- the level data: core and index with the new block -------------------------------------------
+# --- The level data: core and index with the new block ---
 
 def core_with(core: bytes, index: bytes, at: int, room: int, block: bytes) -> tuple[bytes, bytes, list[str]]:
-    """The core data and core index with BLOCK as the level's collision. It is written where the
-    disc's was when it fits (the rest of that room zeroed); a larger one goes to the end of the core
-    data (0x40-aligned), its old place zeroed, and the index's collision offset (+0x14) and core size
-    (+0x8C) follow. The
-    loader places what comes after the core from its decompressed size, so a larger core moves that
-    up by as much."""
+    """The core data and index with BLOCK as the level's collision: in the disc's place when it fits,
+    else at the end of the core data (0x40-aligned), with the index's collision offset (+0x14) and core
+    size (+0x8C) updated. The loader places what follows the core from its size, so it moves up too."""
     if len(block) <= room:
         out = bytearray(core)
         out[at:at + room] = block + bytes(room - len(block))
@@ -556,7 +536,9 @@ def core_with(core: bytes, index: bytes, at: int, room: int, block: bytes) -> tu
         f"(the level's memory after the core moves up {len(out) - len(core)} bytes)"]
 
 
-def level_data_patches(data: bytes, core: bytes, index: bytes, original_index: bytes, compress) -> list[tuple[int, bytes]]:
+def level_data_patches(
+    data: bytes, core: bytes, index: bytes, original_index: bytes, compress: Callable
+) -> list[tuple[int, bytes]]:
     """The level data's changed byte runs, (offset in the data, bytes) whole sectors, for a new core
     (compressed into the room of the disc's core stream, padded with zeros) and index. DATA is the
     level data as on the disc (its sectors)."""
@@ -580,15 +562,11 @@ def level_data_patches(data: bytes, core: bytes, index: bytes, original_index: b
     return out
 
 
-def expanded_level_data(data: bytes, core: bytes, index: bytes, original_index: bytes, compress,
+def expanded_level_data(data: bytes, core: bytes, index: bytes, original_index: bytes, compress: Callable,
                         force: bool = False) -> bytes | None:
     """Build a virtual level-data container when the compressed core outgrows its slot or force is set.
-
-    Existing sections keep their offsets. A stream that fits the disc's slot stays there (force
-    only mounts the level in virtual sectors, for the expanded RAM): the game reads the whole
-    container into the top of its 32 MiB, so a container that grew by a second core ran into the
-    game's own code (a crash while the HUD loads). One that does not fit is appended on a 0x40
-    boundary and the container's core range is redirected to it. None means the original slot fits.
+    A stream that fits keeps its slot; a larger one goes to the end (0x40-aligned) and the core range
+    points at it. None means the original slot fits. Why: docs/TOOLS.md, collision_scene.py.
     """
     index_at, index_size = struct.unpack_from("<ii", data, 2 * 8)
     core_at, core_size = struct.unpack_from("<ii", data, 10 * 8)

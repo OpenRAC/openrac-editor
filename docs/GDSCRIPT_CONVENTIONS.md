@@ -14,10 +14,6 @@ extends Node3D
 ## What the script is for, in a sentence or two.
 ## More lines are consecutive `##` lines.
 
-# =============================================================================
-# VARIABLES
-# =============================================================================
-
 ## What the member holds.
 var speed: float = 30.0
 ```
@@ -26,23 +22,22 @@ var speed: float = 30.0
 class doc comment. Scripts that nothing refers to by name need no
 `class_name`.
 
-### Sections
+### Member order
 
-Group members under a header, in this order:
+Top-level members come in this order, with no header lines between the groups:
 
-1. `NODE REFERENCES`: `@onready var` nodes and any other `@onready` value
-2. `VARIABLES`: `var` and `static var`
-3. `CONSTANTS`: `const` and `enum`
-4. `SIGNALS`: `signal`
-5. `METHODS`: functions
+1. `@onready var` nodes and any other `@onready` value
+2. `var` and `static var`
+3. `const` and `enum`
+4. `signal`
+5. functions
+6. inner classes
 
-Inner classes go last under `INNER CLASSES`. A section a file does not need is
-left out and the rest keep their order. A file under about 30 lines can skip
-the headers, but its members keep the order.
+CI checks the order and refuses `# ====` banner lines.
 
 ### Method order
 
-Inside `METHODS`, lifecycle callbacks sit at the two ends and custom functions
+Among the functions, lifecycle callbacks sit at the two ends and custom functions
 between them:
 
 1. `_init`, `_enter_tree`, `_ready` (and `_initialize` for a `SceneTree`
@@ -54,8 +49,8 @@ between them:
 
 ### Sub-groups
 
-Inside a section, `# --- Name ---` captions group related members. Members
-without a caption come first in their section. Once the custom functions carry
+A `# --- Name ---` caption may group related members inside one of the groups
+above. Members without a caption come first in their group. Once the custom functions carry
 captions, the engine callbacks at the end go under `# --- Engine Callbacks ---`.
 
 ```gdscript
@@ -73,6 +68,10 @@ var camera: Camera3D
 a body. Every `var`, `const`, `signal` and `func` gets one; a one-line
 summary is enough. Several lines are consecutive `##` lines. `@param` and
 `@return` are optional, for parameters the name does not explain.
+
+A run of `var` or `const` lines with no blank line between them may share one
+`##` above the run, when they belong together (a tab's controls, the paths a
+dock is given).
 
 ```gdscript
 ## The size of the environment's sky panorama, or zero without one.

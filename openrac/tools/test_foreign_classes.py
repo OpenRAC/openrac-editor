@@ -13,10 +13,12 @@ from mobys import FIELDS, RECORD, moby_instances
 from pack import pack_level
 from test_pack import gameplay, scene
 
-FOREIGN = ('[ext_resource type="PackedScene" path="res://library/rac1/ntsc/level_03/mobys/moby_909.glb" id="big_al"]\n\n'
-           '[node name="BigAl_rac1_ntsc_L03" parent="Game/Mobys" instance=ExtResource("big_al")]\n'
-           'transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6)\n'
-           'metadata/rc1_foreign_level = 3\n')
+FOREIGN = (
+    '[ext_resource type="PackedScene" path="res://library/rac1/ntsc/level_03/mobys/moby_909.glb" id="big_al"]\n\n'
+    '[node name="BigAl_rac1_ntsc_L03" parent="Game/Mobys" instance=ExtResource("big_al")]\n'
+    'transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 5, 6)\n'
+    'metadata/rc1_foreign_level = 3\n'
+)
 
 
 class ForeignClasses(unittest.TestCase):
@@ -87,7 +89,9 @@ class ForeignClasses(unittest.TestCase):
 
     def test_the_moby_takes_after_its_levels_moby_with_its_own_pvars(self):
         data = gameplay([{"x": 1.0}, {"x": 2.0}])
-        record = dict(zip(FIELDS, RECORD.unpack(gameplay([{"class_id": 909, "group": 4, "spawn_id": 77}])[0x110:0x110 + 0x78])))
+        record = dict(
+            zip(FIELDS, RECORD.unpack(gameplay([{"class_id": 909, "group": 4, "spawn_id": 77}])[0x110 : 0x110 + 0x78]))
+        )
         donor = Donor(3, 909, record, bytes(range(16)) + b"\x05\x00\x00\x00", [], [16], [(4, b"shared!")])
         out, changes, problems = pack_level(5, data, scene(data) + "\n" + FOREIGN, None, None, None, {909: [donor]})
         self.assertEqual(problems, [])
@@ -120,14 +124,23 @@ class ForeignClasses(unittest.TestCase):
         record = dict(zip(FIELDS, RECORD.unpack(gameplay([{"class_id": 909}])[0x110:0x110 + 0x78])))
         node = FOREIGN.replace("Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1,", "Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5,")
         node += "metadata/rc1_foreign_class_scale = 0.25\n"
-        out, _, problems = pack_level(5, data, scene(data) + "\n" + node, None, None, None, {909: [Donor(3, 909, record)]})
+        out, _, problems = pack_level(
+            5, data, scene(data) + "\n" + node, None, None, None, {909: [Donor(3, 909, record)]}
+        )
         self.assertEqual(problems, [])
         self.assertAlmostEqual(moby_instances(out)[-1]["scale"], 2.0, places=5)
 
     def test_the_mobys_its_links_name_come_with_it_moved(self):
         data = gameplay([{"x": 1.0}])
-        record = dict(zip(FIELDS, RECORD.unpack(gameplay([{"class_id": 909, "x": 10.0, "y": 20.0}])[0x110:0x110 + 0x78])))
-        lift = dict(zip(FIELDS, RECORD.unpack(gameplay([{"class_id": 685, "x": 12.0, "y": 20.0, "z": 1.0}])[0x110:0x110 + 0x78])))
+        record = dict(
+            zip(FIELDS, RECORD.unpack(gameplay([{"class_id": 909, "x": 10.0, "y": 20.0}])[0x110 : 0x110 + 0x78]))
+        )
+        lift = dict(
+            zip(
+                FIELDS,
+                RECORD.unpack(gameplay([{"class_id": 685, "x": 12.0, "y": 20.0, "z": 1.0}])[0x110 : 0x110 + 0x78]),
+            )
+        )
         # Its block links the lift (moby 7 there) at +4.
         qwark = Donor(3, 909, record, bytes(4) + b"\xff" * 4 + bytes(8), [], [4], [], index=2, linked=[(4, 7)])
         group = [qwark, Donor(3, 685, lift, bytes(16), index=7)]

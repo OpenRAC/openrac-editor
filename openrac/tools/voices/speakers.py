@@ -8,9 +8,7 @@ voice is then Clank's. A name also reaches the other languages: the same line in
 French copy of an English line (same group, name and place in its clip), so a French voice most of
 whose lines are copies of Clank's is Clank's too.
 
-The grouping is plain Python: a pass that starts a new voice when a line is far from every voice
-so far (longest lines first, as they are the surest), then rounds that move each line to its
-nearest voice, then voices merged when their centres are close.
+More in docs/TOOLS.md, voices/speakers.py.
 """
 
 from __future__ import annotations
@@ -23,21 +21,25 @@ from collections import Counter, defaultdict
 SAME_VOICE = 0.5
 # Voices whose centres are this close are merged (rac1: Qwark's two recording sessions are 0.58).
 MERGE = 0.6
-# Lines shorter than this make an unreliable print: they join the nearest voice, but never start one.
+# Lines shorter than this make an unreliable print: they join the nearest voice, but never start
+# one.
 SURE_SECONDS = 1.2
 ROUNDS = 4
 
 
 def dot(a: list[float], b: list[float]) -> float:
+    """The dot product of A and B."""
     return sum(x * y for x, y in zip(a, b))
 
 
 def normalised(v: list[float]) -> list[float]:
+    """V at length 1."""
     n = math.sqrt(dot(v, v)) or 1.0
     return [x / n for x in v]
 
 
 def centre(vectors: list[list[float]]) -> list[float]:
+    """The mean of VECTORS, at length 1."""
     total = [0.0] * len(vectors[0])
     for v in vectors:
         for i, x in enumerate(v):
@@ -71,7 +73,9 @@ def group(items: list[tuple[str, list[float], float]], same: float = SAME_VOICE,
     for _ in range(ROUNDS):
         if not centres:
             break
-        assignment = {ident: max(range(len(centres)), key=lambda k: dot(prints[ident], centres[k])) for ident in sure_ids}
+        assignment = {
+            ident: max(range(len(centres)), key=lambda k: dot(prints[ident], centres[k])) for ident in sure_ids
+        }
         members = [[i for i in sure_ids if assignment[i] == k] for k in range(len(centres))]
         kept = [k for k in range(len(centres)) if members[k]]
         centres = [centre([prints[m] for m in members[k]]) for k in kept]

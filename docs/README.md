@@ -6,6 +6,8 @@
 - [Cutscene format](CUTSCENE_FORMAT.md): the `.cutscene` files and what the cutscene player built into OpenRAC plays.
 - [AI voices](VOICES.md): the Voices dock, the models for each graphics card, and what changes in the game.
 - [Behaviour format](BEHAVIOUR_FORMAT.md): `behaviours.json`, which the map player built into OpenRAC plays.
+- [Editor tools](TOOLS.md): longer notes for the Python tools in `openrac/tools`.
+- [Editor add-ons](ADDONS.md): notes for the scripts and plugins in `openrac/project`.
 - [Contributing](../CONTRIBUTING.md): how changes are made, and the rules on AI tools.
 
 How to edit levels is in OpenRAC's [level editor guide](https://github.com/OpenRAC/OpenRAC/blob/develop/editor/README.md).

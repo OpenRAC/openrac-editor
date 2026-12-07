@@ -1,18 +1,11 @@
-"""The moby classes a class's update can make (rac1_spawns.tsv): an imported class brings those its
-new level lacks (pack.py, foreign_classes.py), as a turret brings its shots.
+"""The moby classes a class's update can make (rac1_spawns.tsv). An imported class brings those
+its new level lacks (pack.py, foreign_classes.py), as a turret brings its shots.
 
     spawns.py write GEN LIBRARIES [DECOMP]
-                                       the table again, from the port's generated C of a build
-                                       (port/build/<preset>/games/rac1-ntsc/gen) and the version's
-                                       libraries.tsv (its "The update of class N" hooks); with
-                                       rac1-decomp's checkout (OpenRAC's games/rac1/decomp) also
-                                       the updates no hook names (config/overlays/names.tsv)
 
-The table is read from the game's code, so it is the same for every disc: each class's update
-and every function it calls, and theirs, and each CreateMoby call there with a class number
-written in the code (and each class whose sound it plays, or that it turns a moby into, which must be in the level
-too). A class an update takes from its data (a spawner's pvars) is not found.
-Standard library only.
+Writes the table again from a build's generated C (port/build/<preset>/games/rac1-ntsc/gen) and
+the version's libraries.tsv. With DECOMP (OpenRAC's games/rac1/decomp) it also reads updates no
+hook names. More in docs/TOOLS.md.
 """
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
@@ -217,7 +210,9 @@ def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = 
         made = set().union(*(makes.get(f, set()) for f in closure(found, function))) - {class_id}
         if made:   # level -1: the update every level shares (level 0's code)
             rows.setdefault((class_id, level), set()).update(made)
-    lines = ["# class\tlevel (-1: every level's)\tthe classes its update can make (editor/spawns.py, from the game's code)"]
+    lines = [
+        "# class\tlevel (-1: every level's)\tthe classes its update can make (editor/spawns.py, from the game's code)"
+    ]
     lines += [f"{c}\t{lv}\t{','.join(str(m) for m in sorted(made))}" for (c, lv), made in sorted(rows.items())]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     return len(rows)
@@ -226,4 +221,6 @@ def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = 
 if __name__ == "__main__":
     if len(sys.argv) not in (4, 5) or sys.argv[1] != "write":
         sys.exit(__doc__)
-    print(f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows")
+    print(
+        f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows"
+    )

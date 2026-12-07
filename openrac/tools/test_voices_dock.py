@@ -29,7 +29,9 @@ class Dock(unittest.TestCase):
             project = Path(temp) / "level"
             project.mkdir()
             (project / "project.godot").write_text('[application]\nconfig/name="t"\n')
-            shutil.copytree(HERE.parent / "project" / "addons" / "openrac_library", project / "addons" / "openrac_library")
+            shutil.copytree(
+                HERE.parent / "project" / "addons" / "openrac_library", project / "addons" / "openrac_library"
+            )
             shutil.copy(HERE / "test_voices_dock.gd", project / "t.gd")
             data = Path(temp) / "data"
             space = Workspace.of(data / "voices", "rac1", "ntsc")
@@ -56,10 +58,14 @@ class Dock(unittest.TestCase):
         answer, refusal, progress, words, broken = steps["parse"]
         self.assertEqual(answer, {"kind": "answer", "id": 3, "ok": True, "result": {"a": 1}, "error": ""})
         self.assertEqual((refusal["id"], refusal["ok"], refusal["error"]), (-1, False, "not a JSON command"))
-        self.assertEqual((progress["kind"], progress["stage"], progress["done"], progress["total"]), ("progress", "speak", 1, 3))
+        self.assertEqual(
+            (progress["kind"], progress["stage"], progress["done"], progress["total"]), ("progress", "speak", 1, 3)
+        )
         self.assertEqual(words["kind"], "line")
         self.assertEqual(broken["kind"], "line")
-        self.assertEqual(steps["arguments"][0][-7:], ["--overrides", "/o", "--game", "rac2", "--version", "pal", "serve"])
+        self.assertEqual(
+            steps["arguments"][0][-7:], ["--overrides", "/o", "--game", "rac2", "--version", "pal", "serve"]
+        )
         self.assertEqual(steps["arguments"][1][-1], "serve")
         self.assertNotIn("--game", steps["arguments"][1])
         self.assertIn("launcher", steps["no_python"])
@@ -82,7 +88,9 @@ class Dock(unittest.TestCase):
         self.assertIn("Big Al", steps["named_status"])
         self.assertEqual(len(named), 2)
         cut = steps["cutscene"]
-        self.assertEqual((cut["class"], cut["same"], cut["name"], cut["kind"]), ("CutsceneSound", True, "Line1Voice", 0))
+        self.assertEqual(
+            (cut["class"], cut["same"], cut["name"], cut["kind"]), ("CutsceneSound", True, "Line1Voice", 0)
+        )
         self.assertAlmostEqual(cut["start"], 2.5)
         self.assertEqual(cut["files"], {"en": "voices/intro_line1_en.wav", "fr": "voices/intro_line1_fr.wav"})
         self.assertTrue(cut["source_is_speaker"])

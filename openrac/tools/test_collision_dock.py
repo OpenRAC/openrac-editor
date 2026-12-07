@@ -9,6 +9,8 @@ The project is a level exported with `extract.py godot --split` and imported onc
 (`godot --headless --editor --quit --path PROJECT`); it is copied, never changed. Unset, the test
 is skipped (the unit tests in test_collision_edit.py cover the edit format without a disc)."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -32,6 +34,7 @@ HERE = Path(__file__).parent
 
 
 def key(record: list[int]) -> tuple:
+    """A face RECORD as a key that does not depend on its first corner."""
     return (col.canonical((tuple(record[0:3]), tuple(record[3:6]), tuple(record[6:9]))), record[9])
 
 
@@ -92,8 +95,11 @@ class DockOnALevel(unittest.TestCase):
             # The project as exported (with the dock installed) packs nothing.
             pristine = Path(PROJECT)
             level_dir = pristine / "levels" / f"level_{self.number:02}"
-            self.assertIsNone(cs.scene_collision(pristine, level_dir,
-                                                 (level_dir / f"level_{self.number:02}.tscn").read_text(encoding="utf-8")))
+            self.assertIsNone(
+                cs.scene_collision(
+                    pristine, level_dir, (level_dir / f"level_{self.number:02}.tscn").read_text(encoding="utf-8")
+                )
+            )
             self.assertEqual(mcs.pack_classes(level, pristine, level_dir)[0], {})
 
 

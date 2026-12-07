@@ -21,6 +21,7 @@ GAME_LANGUAGES = ("en", "fr", "de", "es", "it", "ja")
 
 
 def load(path: Path = CATALOGUE) -> dict:
+    """The voice model catalogue, checked."""
     data = json.loads(path.read_text(encoding="utf-8"))
     check(data)
     return data
@@ -46,6 +47,7 @@ def check(data: dict) -> None:
 
 
 def model(data: dict, ident: str) -> dict:
+    """The model IDENT of the catalogue; raises when there is none."""
     for item in data["models"]:
         if item["id"] == ident:
             return item
@@ -96,6 +98,7 @@ def device_for(item: dict, hw: dict) -> str:
 
 
 def missing_languages(item: dict, languages: list[str] | tuple[str, ...]) -> list[str]:
+    """Which of LANGUAGES the model ITEM does not speak."""
     return [lang for lang in languages if lang not in item["languages"]]
 
 

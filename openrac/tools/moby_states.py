@@ -8,10 +8,10 @@ on each level of the Godot project PROJECT (one project, or a folder of per-leve
 loads the level, runs the mobys' updates for a few ticks and writes each placed moby's state. The
 result goes to levels/level_NN/moby_states.json beside level.json, where rc1/moby.gd reads it.
 
-Packing a level (openrac_editor.py pack --states FILE --data DIR --levels DIR) works its mobys out again
-from the packed level (after_pack): the packed table's order differs from the disc's once mobys
-are added or deleted, so each entry also names its moby's node.
+More in docs/TOOLS.md, moby_states.py.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import argparse
@@ -81,12 +81,15 @@ def after_pack(program: Path, data: Path, levels: Path, packed: Path, project: P
             key = moby["key"]
             moby["name"] = names[key] if 0 <= key < len(names) else None
         result["packed"], result["names"] = True, names
-        (folder / "moby_states.json").write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+        (folder / "moby_states.json").write_text(
+            json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        )
         lines.append(f"level {number:02}: moby start states updated")
     return lines
 
 
 def main() -> None:
+    """The moby states command line: writes each packed moby's start state."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("project", type=Path)
     parser.add_argument("--data", type=Path, required=True, help="the port's game data")
@@ -110,7 +113,9 @@ def main() -> None:
             result = states(program, args.data, args.levels, number, args.ticks)
         except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError) as error:
             sys.exit(f"level {number}: moby start states failed ({error})")
-        (folder / "moby_states.json").write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+        (folder / "moby_states.json").write_text(
+            json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        )
         print(f"level {number}: {len(result['mobys'])} mobys")
 
 

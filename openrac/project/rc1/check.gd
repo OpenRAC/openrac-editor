@@ -1,31 +1,15 @@
 extends SceneTree
-## Check an imported project against the extractor's level.json files:
+## Checks an imported project against the extractor's level.json files:
 ##
 ##   godot --headless --path PROJECT --import
 ##   godot --headless --path PROJECT --script res://rc1/check.gd
 ##
-## Every placed mesh must be textured; the counts, triangles and world
-## bounds of each level scene, its sky panorama and its placed mobys must
-## match what was extracted. Moby meshes are counted on their own, not as
-## level geometry: every class scene's model must be textured, and the
-## models, triangles, textures, skeletons, bones and animations of the
-## class scenes, and the meshes the placed mobys show, must match
-## level.json. The collision layer (Game/Collision, hidden) is not one of
-## the textured meshes either; its triangles are compared with level.json
-## separately, as are the class scenes' own collision (each one's hidden
-## Collision node: its primitives and triangles).
-
-# =============================================================================
-# CONSTANTS
-# =============================================================================
+## What it compares: docs/ADDONS.md, Project check.
 
 ## The nodes under Game that hold the gameplay data (editor/gamedata.py's GROUPS).
 const GAMEPLAY: Array[String] = ["LevelSettings", "LightSets", "LightZones", "MobyGroups", "Cameras", "Sounds",
 	"Volumes", "Paths", "GrindPaths"]
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _initialize() -> void:
 	var failed: int = 0
@@ -79,10 +63,8 @@ func _initialize() -> void:
 	quit(1 if failed else 0)
 
 
-## Adds the level geometry under node to totals: instances, triangles,
-## distinct meshes, untextured surfaces and the world bounds. parent is the
-## world transform of node's parent. Mobys and the collision layer are
-## skipped; they are counted elsewhere.
+## Adds the level geometry under NODE to TOTALS: instances, triangles, meshes, untextured
+## surfaces and bounds. PARENT is the parent's world transform. Mobys and collision are skipped.
 func walk(node: Node, parent: Transform3D, totals: Dictionary) -> void:
 	# Placed mobys are not level geometry, nor are the gameplay data's markers and volumes.
 	if node.name == &"Mobys" or (node.get_parent() != null and node.get_parent().name == &"Game"
@@ -160,7 +142,8 @@ func moby_count(root: Node) -> int:
 	return count
 
 
-## The triangles of a collision layer (Game/Collision, Game/HeroWalls), which must be hidden by default.
+## The triangles of a collision layer (Game/Collision, Game/HeroWalls), which must be hidden by
+## default.
 func collision_triangles(root: Node, path: String) -> int:
 	var layer := root.get_node_or_null(path) as Node3D
 
@@ -244,7 +227,9 @@ func check_moby_meshes(level: String, root: Node, info: Dictionary) -> bool:
 		and placed.meshes == int(expected.get("mesh_instances", 0))
 		and placed.triangles == int(expected.get("triangles", 0)))
 
-	print("%s: %d moby classes, %d with models (%d triangles, %d textures), %d animated (%d bones, %d animations); %d placed meshes, %d triangles; class collision %d classes, %d primitives, %d triangles: %s" % [
+	print(("%s: %d moby classes, %d with models (%d triangles, %d textures), %d animated (%d bones, "
+			+ "%d animations); %d placed meshes, %d triangles; class collision %d classes, %d primitives, "
+			+ "%d triangles: %s") % [
 		level, classes.scenes, classes.models, classes.triangles, classes.textures.size(), classes.skeletons,
 		classes.bones, classes.animations, placed.meshes, placed.triangles, collision.classes,
 		collision.primitives, collision.triangles, "ok" if ok else "MISMATCH"])

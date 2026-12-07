@@ -1,7 +1,10 @@
 """map_check, crack_fix and collision_fix on made-up ground: cracks found and closed, collision
 laid out from a height field, a pack's report read."""
 
+from __future__ import annotations
+
 import tempfile
+from collections.abc import Callable
 import unittest
 from pathlib import Path
 
@@ -13,7 +16,7 @@ import map_check as mc
 from test_placement import write_glb
 
 
-def grid(x0, y0, size, n, height=lambda x, y: 0.0):
+def grid(x0: float, y0: float, size: float, n: int, height: Callable = lambda x, y: 0.0) -> list:
     """A square of N x N cells as triangles (two per cell)."""
     out = []
     s = size / n
@@ -28,7 +31,8 @@ def grid(x0, y0, size, n, height=lambda x, y: 0.0):
     return np.array(out, np.float64)
 
 
-def cracks(tris):
+def cracks(tris: list) -> tuple:
+    """How many T-junctions and gaps the triangles TRIS have."""
     verts, edges, _faces = mc.open_edges(np.asarray(tris, np.float64))
     _ids, dist = mc.crack_points(verts, edges)
     return int((dist < mc.T_JUNCTION).sum()), int(((dist >= mc.T_JUNCTION) & (dist < mc.GAP)).sum())
@@ -76,7 +80,8 @@ class Cracks(unittest.TestCase):
         # A wall on the coarse edge makes it a seam (three faces): a vertex on it still counts.
         wall = np.array([[[4, 0, 0], [4, 4, 0], [4, 2, 3]], [[4, 4, 0], [4, 0, 0], [4, 2, -3]]], np.float64)
 
-        def on_seam(tris):
+        def on_seam(tris: np.ndarray) -> int:
+            """How many T-junctions TRIS have, seam edges counted."""
             verts, edges, faces = mc.open_edges(tris)
             _ids, dist = mc.crack_points(verts, edges, targets=np.concatenate([edges, mc.seam_edges(faces)]))
             return int((dist < mc.T_JUNCTION).sum())

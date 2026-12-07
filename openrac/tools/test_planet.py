@@ -2,7 +2,10 @@
 hand-built projects with the packer stood in for (no disc), and on the PAL disc when
 OPENRAC_RAC1_PAL_DISC names it."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Callable
 import json
 import os
 import re
@@ -83,9 +86,10 @@ def level_project(root: Path, level: int = 2, heroes: int = 1, ship: bool = True
     return project
 
 
-def fake_pack(refuse: str = ""):
+def fake_pack(refuse: str = "") -> Callable:
     """pack.pack's stand-in: one level's gameplay file and the report pack.py writes."""
-    def pack(_disc, _survey, project, out, _names):
+    def pack(_disc: object, _survey: dict, project: Path, out: Path, _names: dict) -> tuple:
+        """Writes the level's gameplay file and report into OUT."""
         level = planet.level_of(project)
         prefix = f"level_{level:02}"
         (out / prefix).mkdir()
@@ -140,7 +144,9 @@ class Settings(unittest.TestCase):
             self.assertLess(text.index("planet/name=\"Mine\""), text.index("[rendering]"))
             self.assertIn('planet/name="no"', text)
             planet.set_setting(project, planet.NAME, "Again")
-            self.assertEqual(text.count("planet/"), (project / "project.godot").read_text(encoding="utf-8").count("planet/"))
+            self.assertEqual(
+                text.count("planet/"), (project / "project.godot").read_text(encoding="utf-8").count("planet/")
+            )
 
     def test_carried_to_a_level_exported_again(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -205,7 +211,8 @@ class Names(unittest.TestCase):
 
 
 class AddPlanet(unittest.TestCase):
-    def add(self, project: Path, into: Path, refuse: str = "", disc=PAL) -> dict:
+    def add(self, project: Path, into: Path, refuse: str = "", disc: str = PAL) -> dict:
+        """PROJECT's planet added into INTO, with packing faked."""
         with patch("pack.pack", fake_pack(refuse)):
             return planet.add_planet(disc, {}, project, into)
 
@@ -263,7 +270,9 @@ class AddPlanet(unittest.TestCase):
                         planet.set_setting(project, planet.NAME, "World")
                     into = root / f"overrides-{code}-{case}"
                     with self.assertRaises(overrides.PackError) as caught:
-                        self.add(project, into, refuse="  not packed: a camera moved\n" if case == "refused edit" else "")
+                        self.add(
+                            project, into, refuse="  not packed: a camera moved\n" if case == "refused edit" else ""
+                        )
                     self.assertEqual(planet.code_of(caught.exception), code)
                     self.assertIn(words, str(caught.exception))
                     self.assertFalse((into / "packs").exists() and any((into / "packs").iterdir()),
@@ -284,7 +293,9 @@ class AddPlanet(unittest.TestCase):
             fake_pack()(None, None, project, packed, {})
             for n, given in enumerate([project, root / "projects", project / "levels" / "level_02"]):
                 with self.subTest(given=given):
-                    manifest = map_mod.export_map(packed, given, root / f"out{n}", "W", 2, destination=True, map_id="w.1")
+                    manifest = map_mod.export_map(
+                        packed, given, root / f"out{n}", "W", 2, destination=True, map_id="w.1"
+                    )
                     self.assertEqual(manifest["map"]["spawn"], [210.5, 170.25, 25.0])
 
 
@@ -303,7 +314,9 @@ class Launcher(unittest.TestCase):
     def test_the_action_adds_to_the_launchers_packs_folder(self):
         actions = json.loads((HERE.parent / "editor.json").read_text(encoding="utf-8"))["versions"]
         found = [(key, a) for key, listed in actions.items() for a in listed if a["id"] == "editor-new-planet"]
-        self.assertEqual([key for key, _ in found], ["rac1/pal", "rac1/ntsc", "rac1/pal1", "rac1/jp"], "every Ratchet & Clank disc")
+        self.assertEqual(
+            [key for key, _ in found], ["rac1/pal", "rac1/ntsc", "rac1/pal1", "rac1/jp"], "every Ratchet & Clank disc"
+        )
         args = found[0][1]["args"]
         self.assertEqual(args[1:5], ["planet", "{disc}", "{projects}/level_{level}", "{data}/overrides"])
 

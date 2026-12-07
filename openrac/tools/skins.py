@@ -5,17 +5,10 @@ runs as its own (its logic), with rc1_skin metadata naming the model to draw ins
 .glb under res://library, as the extractor wrote it). Pack writes them beside the level's
 placements, as the port reads them (port/game/common/frontend/skins.cpp):
 
-    <out>/level_NN/skins.json      {"format": 1, "skins": [{"spawn_id", "model", "scale",
-                                     "animations"}]}
-    <out>/level_NN/skins/<id>/model.glb, textures/   each model once, by its content
-
-"spawn_id" is the moby's spawn id (+0xB2 in the game's moby), "scale" what the moby's own scale is
-multiplied by, "animations" the skin's animation for each of the class's sequences (-1: the same
-number when the skin has it, else its first).
-
-The node's metadata: rc1_skin (res:// path of the model), rc1_skin_scale, rc1_skin_animations (a
-list of animation numbers) and rc1_skin_asset (game/disc/level_NN/mobys/class, where it came from).
+More in docs/TOOLS.md, skins.py.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
@@ -27,7 +20,7 @@ import static_assets
 from pack import scene_mobys, sharing
 
 
-def res_path(project: Path, value) -> Path:
+def res_path(project: Path, value: object) -> Path:
     """The file of a res:// path in PROJECT."""
     text = str(value).strip().strip('"')
     if not text.startswith("res://"):
@@ -38,7 +31,7 @@ def res_path(project: Path, value) -> Path:
     return path
 
 
-def numbers(value) -> list[int]:
+def numbers(value: object) -> list[int]:
     """rc1_skin_animations as a list of ints (Godot writes [1, 2] or PackedInt32Array(1, 2))."""
     if value is None:
         return []
@@ -98,7 +91,9 @@ def write_skins(project: Path, text: str, out: Path, spawn_ids: dict[str, int]) 
             problems.append(f"{name}: skin not used: {error}")
     if entries:
         out.mkdir(parents=True, exist_ok=True)
-        (out / "skins.json").write_text(json.dumps({"format": 1, "skins": entries}, indent=1) + "\n", encoding="utf-8", newline="\n")
+        (out / "skins.json").write_text(
+            json.dumps({"format": 1, "skins": entries}, indent=1) + "\n", encoding="utf-8", newline="\n"
+        )
     elif (out / "skins.json").exists():
         (out / "skins.json").unlink()
     return changes, problems

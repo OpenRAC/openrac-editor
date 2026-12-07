@@ -357,20 +357,26 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 				p_config.popup_panel_style->set_border_color(p_config.extra_border_color_2);
 			}
 
+			// OpenRAC Editor: in one-window mode a dialog is a rounded card with a soft shadow.
 			p_config.window_style = p_config.base_style->duplicate();
+			p_config.window_style->set_bg_color(p_config.base_color);
 			p_config.window_style->set_content_margin_all(p_config.popup_margin);
-			p_config.window_style->set_shadow_color(p_config.shadow_color);
-			p_config.window_style->set_shadow_size(4 * EDSCALE);
+			p_config.window_style->set_shadow_color(Color(0, 0, 0, 0.45));
+			p_config.window_style->set_shadow_size(24 * EDSCALE);
+			p_config.window_style->set_shadow_offset(Vector2(0, 6 * EDSCALE));
 			p_config.window_style->set_border_color(p_config.base_color);
-			p_config.window_style->set_border_width(SIDE_TOP, 24 * EDSCALE);
-			p_config.window_style->set_expand_margin(SIDE_TOP, 24 * EDSCALE);
-			p_config.window_style->set_corner_radius_all(0);
+			p_config.window_style->set_border_width(SIDE_TOP, 32 * EDSCALE);
+			p_config.window_style->set_expand_margin(SIDE_TOP, 32 * EDSCALE);
+			p_config.window_style->set_corner_radius_all(12 * EDSCALE);
+			p_config.window_style->set_anti_aliased(true);
 
 			p_config.window_complex_style = p_config.window_style->duplicate();
 			p_config.window_complex_style->set_bg_color(p_config.surface_lowest_color);
 
+			// OpenRAC Editor: dialogs look like the build panel, with even 24 px margins.
 			p_config.dialog_style = p_config.base_style->duplicate();
-			p_config.dialog_style->set_content_margin_all(p_config.popup_margin);
+			p_config.dialog_style->set_bg_color(p_config.base_color);
+			p_config.dialog_style->set_content_margin_all(24 * EDSCALE);
 			p_config.dialog_style->set_corner_radius_all(0);
 		}
 
@@ -1024,10 +1030,43 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 
 		// AcceptDialog.
 		p_theme->set_stylebox(SceneStringName(panel), "AcceptDialog", p_config.dialog_style);
-		p_theme->set_constant("buttons_separation", "AcceptDialog", 8 * EDSCALE);
+		p_theme->set_constant("buttons_separation", "AcceptDialog", 16 * EDSCALE); // OpenRAC Editor: room above the buttons.
 		// Make buttons with short texts such as "OK" easier to click/tap.
 		p_theme->set_constant("buttons_min_width", "AcceptDialog", p_config.dialogs_buttons_min_size.x * EDSCALE);
 		p_theme->set_constant("buttons_min_height", "AcceptDialog", p_config.dialogs_buttons_min_size.y * EDSCALE);
+
+		// OpenRAC Editor: dialog buttons look like the build panel's. The main one is gold.
+		{
+			const Color face = p_config.button_normal_color;
+			const Color main_font = Color(0.114, 0.086, 0.031);
+			Ref<StyleBoxFlat> focus = EditorThemeManager::make_flat_stylebox(Color(), 16, 6, 16, 6, 6);
+			focus->set_draw_center(false);
+			focus->set_border_width_all(MAX(1, Math::round(2 * EDSCALE)));
+			focus->set_border_color(p_config.font_color * Color(1, 1, 1, 0.55));
+			focus->set_expand_margin_all(2 * EDSCALE);
+
+			struct Look {
+				const char *type;
+				Color normal, hover, pressed, font;
+			};
+			const Look looks[] = {
+				{ "DialogButton", face, p_config.button_hover_color, p_config.button_pressed_color, p_config.font_color },
+				{ "DialogButtonMain", p_config.accent_color, p_config.accent_color.lightened(0.18), p_config.accent_color.darkened(0.15), main_font },
+			};
+			for (const Look &look : looks) {
+				p_theme->set_type_variation(look.type, "Button");
+				p_theme->set_stylebox(CoreStringName(normal), look.type, EditorThemeManager::make_flat_stylebox(look.normal, 16, 6, 16, 6, 6));
+				p_theme->set_stylebox(SceneStringName(hover), look.type, EditorThemeManager::make_flat_stylebox(look.hover, 16, 6, 16, 6, 6));
+				p_theme->set_stylebox(SceneStringName(pressed), look.type, EditorThemeManager::make_flat_stylebox(look.pressed, 16, 6, 16, 6, 6));
+				p_theme->set_stylebox("hover_pressed", look.type, EditorThemeManager::make_flat_stylebox(look.pressed, 16, 6, 16, 6, 6));
+				p_theme->set_stylebox("disabled", look.type, EditorThemeManager::make_flat_stylebox(look.normal * Color(1, 1, 1, 0.5), 16, 6, 16, 6, 6));
+				p_theme->set_stylebox("focus", look.type, focus);
+				for (const char *state : { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" }) {
+					p_theme->set_color(state, look.type, look.font);
+				}
+				p_theme->set_color("font_disabled_color", look.type, look.font * Color(1, 1, 1, 0.5));
+			}
+		}
 
 		// FileDialog.
 		p_theme->set_icon("folder", "FileDialog", p_theme->get_icon("Folder", EditorStringName(EditorIcons)));

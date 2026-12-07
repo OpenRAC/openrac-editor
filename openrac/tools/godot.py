@@ -2,27 +2,14 @@
 
 Each level is a scene, levels/level_NN/level_NN.tscn:
 
-    Level_NN              rc1/level.gd: fly camera when the scene is run
-      WorldEnvironment    the sky, baked into sky.png, and flat ambient light
-      Sun                 a directional light for the editor and the fly camera
-      Game                game axes (Z up) rotated into Godot's (Y up)
-        Terrain           terrain.glb, one node per fragment (editable children)
-        Collision         collision.glb, hidden: the baked collision mesh by surface type
-        Ties/Tie_NNNN     instances of ties/tie_<class>.glb
-        Shrubs/Shrub_NNNN instances of shrubs/shrub_<class>.glb
-        Mobys/<Class>_NNNN   instances of mobys/moby_<class>.tscn: the class's
-                          mesh (or a box) and a label naming the class
-
-Placements are node transforms in game units; fields the game stores
-per instance are node metadata (rc1_*), so a packer can write them back.
-
-Going Commando's, Up Your Arsenal's and Deadlocked's levels (wads.py) are written the same way,
-with the same rc1_* metadata names, plus rc1_game on the level node. Their scenes are for looking
-and making texture and model packs: the level packer reads Ratchet & Clank's and Going Commando's
-mobys (pack_later.py) only, which the level node says (rc1_packable, and its description in the Scene dock).
+More in docs/TOOLS.md, godot.py.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 import colorsys
 import hashlib
 import json
@@ -47,6 +34,9 @@ from sky import level_sky
 from terrain import terrain
 from ties import tie_classes, tie_instances, tie_slot_normals
 
+if TYPE_CHECKING:
+    from levelwrite import Scene
+
 # What every level project gets from the editor: its scripts and shaders, its docks, its format.
 PROJECT_FILES = Path(__file__).resolve().parents[1] / "project"
 SCRIPTS = PROJECT_FILES / "rc1"
@@ -57,10 +47,8 @@ ADDON_CFG = "res://addons/openrac_collision/plugin.cfg"
 LIBRARY_ADDON = PROJECT_FILES / "addons" / "openrac_library"
 LIBRARY_ADDON_CFG = "res://addons/openrac_library/plugin.cfg"
 ADDONS = ((ADDON, ADDON_CFG), (LIBRARY_ADDON, LIBRARY_ADDON_CFG))
-# level.json's schema: what a Godot level of this extractor holds. Raised when the scene changes in
-# a way the packer or a newer extractor tells apart (3: the editable collision); extract.py writes a
-# level of an older schema again, after backing it up with its edits (and carry.py carries them
-# over). It is in project_format.json, which the launcher reads too, to say a project is outdated.
+# level.json's schema, raised when the packer must tell levels apart (3: editable collision).
+# extract.py rewrites an older level after a backup; the launcher reads it to say a project is old.
 PROJECT_FORMAT_FILE = PROJECT_FILES / "project_format.json"
 PROJECT_FORMAT = json.loads(PROJECT_FORMAT_FILE.read_text(encoding="utf-8"))
 SCHEMA = PROJECT_FORMAT["schema"]
@@ -122,6 +110,7 @@ class LevelWriter(levelwrite.LevelWriter):
     godot_scales = True
 
     def write(self, lod: int) -> dict:
+        """Writes the level's Godot project at level of detail LOD; returns what it wrote."""
         level, fmt = self.level, self.fmt
         self.dir.mkdir(parents=True)
         script = self.scene.resource("Script", "res://rc1/level.gd", "level")
@@ -143,8 +132,8 @@ class LevelWriter(levelwrite.LevelWriter):
         problems = level.problems if fmt.lenient else None
         self.write_environment(level_sky(level, fmt))
         self.scene.node("Game", ".", "Node3D", transform=transform(GAME_TO_GODOT))
-        # The terrain lit as the game lights it at level load: Ratchet & Clank's (lighting) and Going
-        # Commando's (world_lighting), as the port's writer does; the other games' go out unlit.
+        # The terrain lit as the game lights it at level load (Ratchet & Clank and Going Commando,
+        # as the port's writer does); the other games' go out unlit.
         lit = self.normals is not None and (fmt.lighting or fmt.world_lighting)
         lights = (light_bank(level.gameplay), self.normals) if lit else None
         self.write_terrain(terrain(level.block(unpack("<I", level.index, 0x08)[0]), lod, lights, problems)
@@ -185,9 +174,11 @@ class LevelWriter(levelwrite.LevelWriter):
         if tables is None:
             return
         spark = effects.spark_texture(self.level)
-        pictures = {"ball": (f"fx_{effects.BALL_TEXTURE}.png", effects.effect_texture(self.level, effects.BALL_TEXTURE)),
-                    "ring": (f"fx_{effects.RING_TEXTURE}.png", effects.effect_texture(self.level, effects.RING_TEXTURE)),
-                    "spark": (f"part_{spark}.png", None if spark is None else effects.particle_texture(self.level, spark))}
+        pictures = {
+            "ball": (f"fx_{effects.BALL_TEXTURE}.png", effects.effect_texture(self.level, effects.BALL_TEXTURE)),
+            "ring": (f"fx_{effects.RING_TEXTURE}.png", effects.effect_texture(self.level, effects.RING_TEXTURE)),
+            "spark": (f"part_{spark}.png", None if spark is None else effects.particle_texture(self.level, spark)),
+        }
         if any(texture is None for _, texture in pictures.values()):
             return
         out = self.dir / "effects"
@@ -211,20 +202,12 @@ class LevelWriter(levelwrite.LevelWriter):
         (out / "electric_gate.json").write_text(json.dumps(gate) + "\n", encoding="utf-8", newline="\n")
 
     def write_mobys(self, placements: list[dict], classes: dict[int, MobyClass | None]) -> None:
-        """A scene per moby class the level loads, mobys/moby_<class>.tscn,
-        and an instance of it per placed moby.
-
-        A class scene shows the class's high-LOD mesh (mobys/moby_<class>.glb,
-        with its skeleton and animations) at the class scale, or a box for a
-        class without one, and a label.
-        Moby meshes are counted on their own, not in the level geometry
-        totals and bounds.
-
-        rotation_order XYZ makes the Inspector show the game's own Euler
-        angles (R = Rz * Ry * Rx); the transform itself is exact either way.
+        """A scene per moby class the level loads (mobys/moby_<class>.tscn) and an instance per placed
+        moby. Moby meshes are not counted in the level geometry totals. rotation_order XYZ makes
+        Properties show the game's own angles (R = Rz * Ry * Rx); the transform is exact either way.
         """
-        # The class names and update functions are Ratchet & Clank's (moby_classes.tsv, games/rac1/decomp):
-        # another game's class numbers mean other classes.
+        # The class names and update functions are Ratchet & Clank's (moby_classes.tsv,
+        # games/rac1/decomp): another game's class numbers mean other classes.
         names = moby_class_names() if self.fmt.class_names else {}
         readable = readable_names() if self.fmt.class_names else {}
         logic = moby_logic(self.level.id) if self.fmt.class_names else {}
@@ -269,23 +252,28 @@ class LevelWriter(levelwrite.LevelWriter):
                             rotation_order=0, transform=transform(p["matrix"]), **fields)
         # A class's metal packets are a mesh of their own in its model, and Godot shows both.
         def meshes(m: MobyClass) -> list[Mesh]:
+            """The meshes of class M (its metal one too)."""
             return [m.mesh] + ([m.metal] if m.metal is not None else [])
         shown = [mesh for p in placements if p["class_id"] in models for mesh in meshes(models[p["class_id"]])]
         animated = [m.skeleton for m in models.values() if m.skeleton is not None]
-        self.stats["mobys"] = {"classes": len(set(classes) | placed),
-                               "named_classes": sum(c in names for c in set(classes) | placed),
-                               "instances": len(placements), "model_classes": len(models),
-                               "class_triangles": sum(mesh.triangles for m in models.values() for mesh in meshes(m)),
-                               "textures": len({key for m in models.values() for mesh in meshes(m) for key in mesh.faces}),
-                               "mesh_instances": len(shown), "triangles": sum(m.triangles for m in shown),
-                               "animated_classes": len(animated),
-                               "bones": sum(len(s.joints) + sum(j.post_scale for j in s.joints) for s in animated),
-                               "animations": sum(len(s.animations) for s in animated)}
+        self.stats["mobys"] = {
+            "classes": len(set(classes) | placed),
+            "named_classes": sum(c in names for c in set(classes) | placed),
+            "instances": len(placements),
+            "model_classes": len(models),
+            "class_triangles": sum(mesh.triangles for m in models.values() for mesh in meshes(m)),
+            "textures": len({key for m in models.values() for mesh in meshes(m) for key in mesh.faces}),
+            "mesh_instances": len(shown),
+            "triangles": sum(m.triangles for m in shown),
+            "animated_classes": len(animated),
+            "bones": sum(len(s.joints) + sum(j.post_scale for j in s.joints) for s in animated),
+            "animations": sum(len(s.animations) for s in animated),
+        }
         if self.editable_collision:
             self.stats["mobys"]["collision"] = collision
             moby_collision_scene.write_manifest(self.dir, written, files)
 
-    def class_collision(self, start: int, class_id: int, totals: dict, files: dict):
+    def class_collision(self, start: int, class_id: int, totals: dict, files: dict) -> Callable | None:
         """What adds a class's Collision node to its class scene (write_marker's COLLISION), or None
         for a class without data in the core."""
         if start <= 0:
@@ -299,8 +287,11 @@ class LevelWriter(levelwrite.LevelWriter):
             return None
         scale, = unpack("<f", core, start + 0x24)
 
-        def add(scene) -> None:
-            stats = moby_collision_scene.add_class_collision_nodes(scene, blob, joints, scale, class_id, self.dir, self.res)
+        def add(scene: Scene) -> None:
+            """Adds the class's collision nodes to SCENE."""
+            stats = moby_collision_scene.add_class_collision_nodes(
+                scene, blob, joints, scale, class_id, self.dir, self.res
+            )
             totals["classes"] += 1 if blob is not None else 0
             totals["primitives"] += stats["primitives"]
             totals["triangles"] += stats["triangles"]
@@ -315,13 +306,10 @@ class LevelWriter(levelwrite.LevelWriter):
 
 
 def write_marker(path: Path, class_id: int, label: str, model: tuple[str, float, float] | None = None,
-                 name: str | None = None, logic: dict | None = None, collision=None) -> None:
-    """A moby class's scene: its model, or else a box coloured by class
-    number, and a label that faces the camera and fades out beyond 60 units.
-
-    model is (GLB res:// path, class scale, top of the scaled mesh). The
-    GLB is in model units, so the Model node carries the class scale.
-    COLLISION, when given, adds the class's hidden Collision node (moby_collision_scene.py).
+                 name: str | None = None, logic: dict | None = None, collision: Callable | None = None) -> None:
+    """A moby class's scene: its model (or a box coloured by class number) and a label that fades
+    beyond 60 units. MODEL is (GLB res:// path, class scale, top of the scaled mesh); the Model node
+    carries the class scale. COLLISION adds the hidden Collision node (moby_collision_scene.py).
     """
     scene = Scene()
     # What the class is and what runs it, where the Inspector and a hover in the scene tree show
@@ -399,11 +387,16 @@ def write_project(project: Path, levels: list[int], region: str = "PAL", game: s
                 else f"Ratchet & Clank levels ({region})")
     else:
         fmt = games.FORMATS[game]
-        # Going Commando plays and its moby edits are packed back. The other later games are early access.
+        # Going Commando plays and its moby edits are packed back. The other later games are early
+        # access.
         tag = "" if game == "rac2" else ", early access"
         name = (f"{fmt.title}: {fmt.level_name(levels[0])} ({region}{tag})" if len(levels) == 1
                 else f"{fmt.title} levels ({region}{tag})")
-    (project / "project.godot").write_text(PROJECT.format(main=main, name=name, addons=", ".join(f'"{cfg}"' for _, cfg in ADDONS)), encoding="utf-8", newline="\n")
+    (project / "project.godot").write_text(
+        PROJECT.format(main=main, name=name, addons=", ".join(f'"{cfg}"' for _, cfg in ADDONS)),
+        encoding="utf-8",
+        newline="\n",
+    )
     refresh_editor_files(project)
 
 

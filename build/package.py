@@ -9,6 +9,8 @@ PROGRAM is the build's (bin/godot.<platform>.editor.<arch>[.exe]); on macOS it g
 application bundle misc/dist/macos_tools.app.
 """
 
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
@@ -20,8 +22,8 @@ import zipfile
 REPO = Path(__file__).resolve().parents[1]
 MANIFEST = REPO / "openrac" / "editor.json"
 
-# numpy for the terrain tools (terrain_tools.py), for the Python the launcher brings (3.12), so
-# nothing has to be installed: unpacked into openrac/tools/vendor, which terrain_tools.py reads first.
+# numpy for the terrain tools, for the launcher's Python (3.12), unpacked into openrac/tools/vendor
+# (terrain_tools.py reads it first), so nothing has to be installed.
 NUMPY = "numpy==2.2.6"
 PYTHON = "3.12"
 PLATFORMS = {
@@ -39,6 +41,7 @@ def wanted(rel: Path) -> bool:
 
 
 def put(archive: zipfile.ZipFile, name: str, data: bytes, executable: bool = False) -> None:
+    """Adds NAME with DATA to ARCHIVE, with a fixed date (and the executable bit when asked)."""
     info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
     info.compress_type = zipfile.ZIP_DEFLATED
     info.external_attr = (0o100755 if executable else 0o100644) << 16
@@ -69,6 +72,7 @@ def vendored(system: str) -> list[tuple[str, bytes]]:
 
 
 def package(program: Path, system: str, version: str, out: Path) -> None:
+    """Writes the release zip of PROGRAM for SYSTEM into OUT."""
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest["version"] = version
     at = manifest["program"][system]
@@ -100,6 +104,7 @@ def package(program: Path, system: str, version: str, out: Path) -> None:
 
 
 def main() -> int:
+    """package.py PROGRAM SYSTEM VERSION OUT: writes one release zip."""
     if len(sys.argv) != 5 or sys.argv[2] not in ("linux", "windows", "macos"):
         print(__doc__, file=sys.stderr)
         return 2

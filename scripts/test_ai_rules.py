@@ -27,7 +27,9 @@ class Subject(unittest.TestCase):
 
 class Text(unittest.TestCase):
     def test_trailers(self):
-        self.assertTrue(ai_rules.text_problems("x\n\nCo-Authored-By: Claude <noreply@anthropic.com>"))  # ai-rules: allow
+        self.assertTrue(
+            ai_rules.text_problems("x\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
+        )  # ai-rules: allow
         self.assertTrue(ai_rules.text_problems("Claude-Session: https://example.com/x"))  # ai-rules: allow
 
     def test_person_credit_kept(self):

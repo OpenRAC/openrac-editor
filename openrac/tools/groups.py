@@ -1,20 +1,14 @@
-"""The pvar words that hold a moby group's number, by class (rac1_group_fields.tsv): an imported
-moby gets a group of its own for each, of the copies of that group's mobys (pack.py), as a
-fleet turret's zone or a trooper's alert groups.
+"""The pvar words that hold a moby group's number, by class (rac1_group_fields.tsv). An imported
+moby gets its own group for each, made of the copied mobys (pack.py), such as a turret's zone.
 
     groups.py write GEN LIBRARIES [DECOMP]
-                                       the table again, from the port's generated C of a build
-                                       (port/build/<preset>/games/rac1-ntsc/gen) and the version's
-                                       libraries.tsv (its "The update of class N" hooks); with
-                                       rac1-decomp's checkout (OpenRAC's games/rac1/decomp) also
-                                       the updates no hook names (spawns.roles)
 
-The game keeps no list of them, so they are read from its code: each place that takes a group
-from the group table (its members walked as moby indices) is followed back, through locals and
-through the parameters its callers pass, to a word of a moby's pvars. Each such word's place in
-the pvars is worked out by the C compiler (clang), from the code's own types. A class gets the
-words read anywhere in its update and the functions it calls. Standard library and clang.
+Writes the table again from a build's generated C (port/build/<preset>/games/rac1-ntsc/gen) and
+the version's libraries.tsv. With DECOMP (OpenRAC's games/rac1/decomp) it also reads updates no
+hook names. More in docs/TOOLS.md.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import re
@@ -72,6 +66,7 @@ def strip(text: str) -> str:
 
 
 def balanced(text: str) -> bool:
+    """Whether TEXT's brackets close."""
     depth = 0
     for c in text:
         depth += c == "("
@@ -102,6 +97,7 @@ def is_base(found: dict, callers: dict, function: str, name: str, memo: dict, de
     f = found[function]
 
     def holds(where: str, text: str) -> bool:
+        """Whether TEXT at WHERE holds a moby group."""
         core = strip(text)
         if PVARS.fullmatch(core):
             return True
@@ -146,6 +142,7 @@ def assigned(body: str, name: str) -> list[str]:
 
 
 def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = None) -> int:
+    """Writes the groups table from the decomp's generated code GEN; returns its row count."""
     found = spawns.functions(gen)
     sinks: list[tuple[str, str]] = []
     # The group tables (one a level): a table whose entry, read into a local, is walked as a
@@ -302,4 +299,6 @@ if __name__ == "__main__":
     sys.argv = [a for a in sys.argv if a != "--debug"]
     if len(sys.argv) not in (4, 5) or sys.argv[1] != "write":
         sys.exit(__doc__)
-    print(f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows")
+    print(
+        f"{write(Path(sys.argv[2]), Path(sys.argv[3]), decomp=Path(sys.argv[4]) if len(sys.argv) == 5 else None)} rows"
+    )

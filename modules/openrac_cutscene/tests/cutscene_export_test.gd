@@ -1,30 +1,33 @@
-# The cutscene nodes' export (docs/CUTSCENE_FORMAT.md), run by run_tests.sh in the editor without a
-# window: a level with the game's frame, a cutscene with a timeline, a camera, actors, lines,
-# sounds and events, and what each becomes in the file.
+# The cutscene nodes' export (docs/CUTSCENE_FORMAT.md), run headless by run_tests.sh: each node of
+# a sample cutscene and what it becomes in the file.
 extends SceneTree
 
+## How many checks failed.
 var failures := 0
-# The full cutscene's export and file, for the round trip.
+## The full cutscene's export, for the round trip.
 var full_export: Dictionary
 var full_path: String
 
 
+## Prints WHAT and counts a failure when OK is false.
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
 		printerr("FAILED: ", what)
 
 
+## Whether A and B are within EPS.
 func near(a: float, b: float, eps := 0.001) -> bool:
 	return absf(a - b) <= eps
 
 
+## Whether the array A is the vector B, within EPS.
 func near3(a: Array, b: Vector3, eps := 0.001) -> bool:
 	return a.size() == 3 and near(a[0], b.x, eps) and near(a[1], b.y, eps) and near(a[2], b.z, eps)
 
 
-# Whether two exports are the same, numbers to `eps` (a file read back has floats for ints).
-func same(a, b, eps := 0.002) -> bool:
+## Whether A and B hold the same values, numbers within EPS.
+func same(a: Variant, b: Variant, eps := 0.002) -> bool:
 	if (a is int or a is float) and (b is int or b is float):
 		return absf(float(a) - float(b)) <= eps
 	if a is Dictionary and b is Dictionary:
@@ -44,6 +47,7 @@ func same(a, b, eps := 0.002) -> bool:
 	return a == b
 
 
+## Writes TEXT to PATH, making its folder.
 func write(path: String, text: String) -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -51,7 +55,7 @@ func write(path: String, text: String) -> void:
 	f.close()
 
 
-# A level as the extractor writes it: the Game node turns the game's axes (z up) into Godot's.
+## A level scene with a Game node and level.json, in DIR.
 func make_level(dir: String, level_json: Dictionary) -> Node3D:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir.path_join("level.json"), FileAccess.WRITE)
@@ -69,12 +73,14 @@ func make_level(dir: String, level_json: Dictionary) -> Node3D:
 	return root
 
 
+## Adds NODE under PARENT, owned by OWNER.
 func add(parent: Node, node: Node, owner: Node) -> Node:
 	parent.add_child(node)
 	node.owner = owner
 	return node
 
 
+## A timeline of LENGTH seconds for CUTSCENE.
 func timeline(cutscene: Node, length: float) -> Animation:
 	var player := AnimationPlayer.new()
 	player.name = "Timeline"
@@ -104,8 +110,10 @@ func test_full_cutscene() -> void:
 	anim.position_track_insert_key(t, 2.0, Vector3(6, 0, 10))
 	var r := anim.add_track(Animation.TYPE_ROTATION_3D)
 	anim.track_set_path(r, "Camera")
-	anim.rotation_track_insert_key(r, 0.0, Basis.looking_at(Vector3(1, 0, 0), Vector3(0, 0, 1)).get_rotation_quaternion())
-	anim.rotation_track_insert_key(r, 2.0, Basis.looking_at(Vector3(0, 1, 0), Vector3(0, 0, 1)).get_rotation_quaternion())
+	anim.rotation_track_insert_key(r, 0.0,
+			Basis.looking_at(Vector3(1, 0, 0), Vector3(0, 0, 1)).get_rotation_quaternion())
+	anim.rotation_track_insert_key(r, 2.0,
+			Basis.looking_at(Vector3(0, 1, 0), Vector3(0, 0, 1)).get_rotation_quaternion())
 
 	# An actor of the level, turning, with two animations and hidden for a while.
 	var vendor = add(cs, CutsceneActor.new(), root)
@@ -196,7 +204,8 @@ func test_full_cutscene() -> void:
 		check(k["ease"] == "linear", "sampled keys are linear")
 		check(k.has("cut") == (k["t"] == 60), "only the cut's key cuts (t %d)" % k["t"])
 	check(near3(keys[0]["eye"], Vector3(0, 0, 10)), "first eye in game space: %s" % [keys[0]["eye"]])
-	check(near3(keys[0]["rotation"], Vector3(0, 0, 0)), "looking along +x: no roll, pitch or yaw: %s" % [keys[0]["rotation"]])
+	check(near3(keys[0]["rotation"], Vector3(0, 0, 0)),
+			"looking along +x: no roll, pitch or yaw: %s" % [keys[0]["rotation"]])
 	check(near3(keys[-1]["eye"], Vector3(6, 0, 10)), "last eye")
 	check(near(keys[-1]["rotation"][2], PI / 2), "looking along +y: yaw 90 degrees: %s" % [keys[-1]["rotation"]])
 	check(d["camera"]["end"] == "ease", "the camera eases back by default")
@@ -204,11 +213,14 @@ func test_full_cutscene() -> void:
 	var actors: Array = d["actors"]
 	check(actors.size() == 2, "the twin with the same id is left out: %d" % actors.size())
 	var a: Dictionary = actors[0]
-	check(a["id"] == "vendor" and a["source"] == {"spawn_id": 149, "class": 11}, "level moby source: %s" % [a["source"]])
+	check(a["id"] == "vendor" and a["source"] == {"spawn_id": 149, "class": 11},
+			"level moby source: %s" % [a["source"]])
 	check(a["missing"] == "spawn" and a["end"] == "restore", "missing and end")
-	check(a["track"].size() == 1 and near3(a["track"][0]["position"], Vector3(260, 147, 50)), "an actor not moved has one key at its place")
+	check(a["track"].size() == 1 and near3(a["track"][0]["position"], Vector3(260, 147, 50)),
+			"an actor not moved has one key at its place")
 	check(near(a["track"][0]["scale"], 1.0), "scale 1 is its own size")
-	check(a["anims"].size() == 2 and a["anims"][0]["t"] == 0 and a["anims"][0]["seq"] == 3 and a["anims"][1]["t"] == 60 and a["anims"][1]["seq"] == 5, "anims from the sequence keys: %s" % [a["anims"]])
+	check(a["anims"].size() == 2 and a["anims"][0]["t"] == 0 and a["anims"][0]["seq"] == 3 and a["anims"][1]["t"] == 60
+			and a["anims"][1]["seq"] == 5, "anims from the sequence keys: %s" % [a["anims"]])
 	check(near(a["anims"][1]["speed"], 0.5), "speed at the key's time")
 	check(a["visible"] == [{"t": 30, "on": false}, {"t": 90, "on": true}], "visible keys: %s" % [a["visible"]])
 	var fig: Dictionary = actors[1]
@@ -220,19 +232,23 @@ func test_full_cutscene() -> void:
 	var subs: Array = d["subtitles"]
 	check(subs.size() == 1, "an empty line is left out")
 	check(subs[0]["t"] == 30 and subs[0]["end"] == 90, "line times")
-	check(subs[0]["text"] == {"en": "Need a weapon?", "de": "Brauchst du eine Waffe?"}, "empty languages dropped, spaces trimmed: %s" % [subs[0]["text"]])
+	check(subs[0]["text"] == {"en": "Need a weapon?", "de": "Brauchst du eine Waffe?"},
+			"empty languages dropped, spaces trimmed: %s" % [subs[0]["text"]])
 	check(subs[0]["actor"] == "vendor", "the speaker's id")
 
 	var sounds: Array = d["sounds"]
 	check(sounds.size() == 2, "a sound with no file is left out")
 	check(sounds[0]["game_sound"] == 26 and sounds[0]["kind"] == "sfx" and sounds[0]["t"] == 15, "game sound")
-	check(sounds[1]["file"] == "audio/theme.ogg" and sounds[1]["fade_in"] == 60 and sounds[1]["end"] == 120, "music: %s" % [sounds[1]])
+	check(sounds[1]["file"] == "audio/theme.ogg" and sounds[1]["fade_in"] == 60 and sounds[1]["end"] == 120,
+			"music: %s" % [sounds[1]])
 
 	var events: Array = d["events"]
-	check(events[0] == {"t": 60, "do": "mission_flag", "level": 7, "byte": 4, "value": 1, "persistent": true}, "a flag of this level: %s" % [events[0]])
+	check(events[0] == {"t": 60, "do": "mission_flag", "level": 7, "byte": 4, "value": 1, "persistent": true},
+			"a flag of this level: %s" % [events[0]])
 	check(events[1] == {"t": 0, "do": "moby_hide", "spawn_id": 210, "on": false}, "show a moby: %s" % [events[1]])
 
-	check(near3(d["hero"]["end"]["position"], Vector3(1, 2, 3)) and near(d["hero"]["end"]["yaw"], PI / 2), "the hero's end: %s" % [d["hero"]])
+	check(near3(d["hero"]["end"]["position"], Vector3(1, 2, 3)) and near(d["hero"]["end"]["yaw"], PI / 2),
+			"the hero's end: %s" % [d["hero"]])
 
 	# Written beside the level, read back the same.
 	var path: String = cs.export_cutscene()
@@ -262,10 +278,13 @@ func test_triggers_and_defaults() -> void:
 	held.hero_sequence = 0
 	held.from_cutscene(cs.to_cutscene().merged({"hero": {"mode": "held", "seq": 3}}, true))
 	check(held.hero_sequence == 3, "the held hero's sequence comes back")
-	check(d["trigger"]["kind"] == "volume" and near3(d["trigger"]["sphere"]["position"], Vector3(10, 20, 30)) and near(d["trigger"]["sphere"]["radius"], 2.5), "area as a sphere at the cutscene: %s" % [d["trigger"]])
+	check(d["trigger"]["kind"] == "volume" and near3(d["trigger"]["sphere"]["position"], Vector3(10, 20, 30))
+			and near(d["trigger"]["sphere"]["radius"], 2.5), "area as a sphere at the cutscene: %s" % [d["trigger"]])
 	cs.trigger_box = Vector3(4, 2, -6)
 	d = cs.to_cutscene()
-	check(near3(d["trigger"]["box"]["min"], Vector3(8, 19, 27)) and near3(d["trigger"]["box"]["max"], Vector3(12, 21, 33)), "area as a box (sizes made positive): %s" % [d["trigger"]])
+	check(near3(d["trigger"]["box"]["min"], Vector3(8, 19, 27))
+			and near3(d["trigger"]["box"]["max"], Vector3(12, 21, 33)),
+			"area as a box (sizes made positive): %s" % [d["trigger"]])
 	cs.trigger_kind = Cutscene.TRIGGER_TALK
 	cs.trigger_spawn_id = 149
 	d = cs.to_cutscene()
@@ -283,17 +302,21 @@ func test_triggers_and_defaults() -> void:
 	cs.title = "A title"
 	cs.file_name = " my/scene "
 	d = cs.to_cutscene()
-	check(Array(d["languages"]) == ["ja"] and d["length"] == 90 and d["name"] == "A title", "set languages, length and title")
+	check(Array(d["languages"]) == ["ja"] and d["length"] == 90 and d["name"] == "A title",
+			"set languages, length and title")
 	check(not cs.get_cutscene_id().contains("/"), "the file name is made safe: %s" % cs.get_cutscene_id())
 	check(d["camera"] == {}, "no camera: the game's stays")
-	check(d["options"] == {"skippable": true, "letterbox": true, "hide_hud": true, "world": "run", "music": "duck"}, "default options")
+	check(d["options"] == {"skippable": true, "letterbox": true, "hide_hud": true, "world": "run", "music": "duck"},
+			"default options")
 	# Set Up: a timeline as long as the cutscene and a camera behind it, a little above, level.
 	cs.get_set_up_action().call()
-	check(cs.get_timeline() != null and near(cs.get_timeline_animation().length, 1.5), "a timeline of the cutscene's length")
+	check(cs.get_timeline() != null and near(cs.get_timeline_animation().length, 1.5),
+			"a timeline of the cutscene's length")
 	d = cs.to_cutscene()
 	var key: Dictionary = d["camera"]["keys"][0]
 	check(near3(key["eye"], Vector3(4, 20, 32)), "the camera 6 behind and 2 above: %s" % [key["eye"]])
-	check(near3(key["rotation"], Vector3(0, atan2(2, 6), 0)), "looking at the cutscene, no roll: %s" % [key["rotation"]])
+	check(near3(key["rotation"], Vector3(0, atan2(2, 6), 0)),
+			"looking at the cutscene, no roll: %s" % [key["rotation"]])
 	cs.get_set_up_action().call()
 	check(cs.get_child_count() == 2, "set up twice adds nothing: %d" % cs.get_child_count())
 	root.queue_free()
@@ -307,7 +330,8 @@ func test_no_game_node() -> void:
 	var cs = add(root, Cutscene.new(), root)
 	cs.position = Vector3(1, 2, 3)
 	var d: Dictionary = cs.to_cutscene()
-	check(near3(d["trigger"]["sphere"]["position"], Vector3(1, -3, 2)), "Godot (1, 2, 3) is game (1, -3, 2): %s" % [d["trigger"]])
+	check(near3(d["trigger"]["sphere"]["position"], Vector3(1, -3, 2)),
+			"Godot (1, 2, 3) is game (1, -3, 2): %s" % [d["trigger"]])
 	check(d["level"] == -1, "no level known")
 	root.queue_free()
 
@@ -321,7 +345,8 @@ func test_round_trip() -> void:
 	check(cs.get_cutscene_id() == "meet_vendor", "the file's name is kept: %s" % cs.get_cutscene_id())
 	var d: Dictionary = cs.to_cutscene()
 	for part in full_export:
-		check(same(d[part], full_export[part]), "the round trip keeps %s:\n  %s\n  %s" % [part, d[part], full_export[part]])
+		check(same(d[part], full_export[part]),
+				"the round trip keeps %s:\n  %s\n  %s" % [part, d[part], full_export[part]])
 	check(cs.import_cutscene(full_path) == ERR_ALREADY_IN_USE, "no import into a cutscene with nodes")
 	root.queue_free()
 
@@ -333,16 +358,19 @@ func test_import_by_hand() -> void:
 	cs.name = "Hand"
 	var problems: PackedStringArray = cs.from_cutscene({
 		"format": "openrac-cutscene", "version": 1, "level": 5, "name": "By hand", "length": 300,
-		"trigger": {"kind": "volume", "once": false, "box": {"min": [14, 10, 0], "max": [10, 12, 2]}, "flag": {"level": 5, "byte": 1, "is": 2}},
+		"trigger": {"kind": "volume", "once": false, "box": {"min": [14, 10, 0], "max": [10, 12, 2]},
+				"flag": {"level": 5, "byte": 1, "is": 2}},
 		"options": {"skippable": false, "world": "hold", "music": "stop"},
 		"camera": {"end": "cut", "shake": [{"t": 0}], "keys": [
 			{"t": 0, "eye": [0, 0, 5], "look_at": [10, 0, 5], "ease": "linear"},
 			{"t": 100, "eye": [0, 0, 5], "look_at": {"actor": "hero"}, "ease": "linear"},
 			{"t": 200, "eye": [5, 5, 5], "rotation": [0, 0, 1.5707963], "cut": true, "fov": 40}]},
-		"actors": [{"id": "crate", "source": {"prop": "meshes/crate.glb"}, "end": "remove", "path": {"points": []}}, "not an actor"],
+		"actors": [{"id": "crate", "source": {"prop": "meshes/crate.glb"}, "end": "remove", "path": {"points": []}},
+				"not an actor"],
 		"subtitles": [{"t": 10, "text": "Plain text", "actor": "crate"}],
 		"sounds": [{"t": 3, "file": {"en": "en.ogg", "fr": "fr.ogg"}, "actor": "nobody"}],
-		"events": [{"t": 0, "do": "fade", "to": [1, 1, 1, 0.5], "length": 20}, {"t": 5, "do": "dance"}, {"t": 9, "do": "travel", "level": 5}],
+		"events": [{"t": 0, "do": "fade", "to": [1, 1, 1, 0.5], "length": 20}, {"t": 5, "do": "dance"},
+				{"t": 9, "do": "travel", "level": 5}],
 		"hero": {"mode": "hidden"},
 		"variants": [{"if": {"byte": 3}, "play": "other"}, 7],
 	})
@@ -350,30 +378,40 @@ func test_import_by_hand() -> void:
 	for what in ["fewer than two points", "looking at an actor", "\"dance\""]:
 		check(said.contains(what), "says %s is not kept: %s" % [what, said])
 	check(cs.position.is_equal_approx(Vector3(12, 11, 1)), "placed at the box's centre: %s" % cs.position)
-	check(cs.trigger_box.is_equal_approx(Vector3(4, 2, 2)) and not cs.trigger_once, "the box, min and max either way: %s" % cs.trigger_box)
-	check(cs.trigger_flag == Vector3i(-1, 1, 2) and cs.trigger_flag_enabled, "the flag of this level: %s" % cs.trigger_flag)
-	check(cs.title == "By hand" and near(cs.length, 5.0) and cs.hero_mode == Cutscene.HERO_HIDDEN, "title, length, hero")
+	check(cs.trigger_box.is_equal_approx(Vector3(4, 2, 2)) and not cs.trigger_once,
+			"the box, min and max either way: %s" % cs.trigger_box)
+	check(cs.trigger_flag == Vector3i(-1, 1, 2) and cs.trigger_flag_enabled,
+			"the flag of this level: %s" % cs.trigger_flag)
+	check(cs.title == "By hand" and near(cs.length, 5.0) and cs.hero_mode == Cutscene.HERO_HIDDEN,
+			"title, length, hero")
 	check(not cs.skippable and cs.world == Cutscene.WORLD_HOLD and cs.music == Cutscene.MUSIC_STOP, "options")
 	check(cs.variants.size() == 1, "a variant that is not one is dropped")
 	var cam = cs.get_node("Camera")
-	check(cam.cuts.size() == 1 and near(cam.cuts[0], 200 / 60.0) and cam.export_fov and not cam.ease_back, "cuts, fov, no way back")
+	check(cam.cuts.size() == 1 and near(cam.cuts[0], 200 / 60.0) and cam.export_fov and not cam.ease_back,
+			"cuts, fov, no way back")
 
 	var d: Dictionary = cs.to_cutscene()
-	check(d["trigger"]["kind"] == "volume" and near3(d["trigger"]["box"]["min"], Vector3(10, 10, 0)), "the box again: %s" % [d["trigger"]])
+	check(d["trigger"]["kind"] == "volume" and near3(d["trigger"]["box"]["min"], Vector3(10, 10, 0)),
+			"the box again: %s" % [d["trigger"]])
 	var keys: Array = d["camera"]["keys"]
 	var at := {}
 	for k in keys:
 		at[int(k["t"])] = k
 	check(near3(at[0]["rotation"], Vector3(0, 0, 0)), "looking at a point along +x: %s" % [at[0]["rotation"]])
 	check(near3(at[199]["eye"], Vector3(0, 0, 5)), "the picture holds up to the cut: %s" % [at[199]])
-	check(at[200].get("cut", false) and near3(at[200]["eye"], Vector3(5, 5, 5)) and near(at[200]["rotation"][2], PI / 2), "the cut's picture: %s" % [at[200]])
+	check(at[200].get("cut", false) and near3(at[200]["eye"], Vector3(5, 5, 5))
+			and near(at[200]["rotation"][2], PI / 2), "the cut's picture: %s" % [at[200]])
 	check(near(at[200]["fov"], 40), "the fov")
-	check(d["actors"].size() == 1 and d["actors"][0]["source"] == {"prop": "meshes/crate.glb"} and d["actors"][0]["end"] == "remove", "the prop: %s" % [d["actors"]])
-	check(d["subtitles"][0]["text"] == {"en": "Plain text"} and d["subtitles"][0]["end"] == 130 and d["subtitles"][0]["actor"] == "crate", "a plain line: %s" % [d["subtitles"]])
-	check(d["sounds"][0]["file"] == {"en": "en.ogg", "fr": "fr.ogg"} and not d["sounds"][0].has("actor"), "a sound by language, its unknown actor dropped: %s" % [d["sounds"]])
+	check(d["actors"].size() == 1 and d["actors"][0]["source"] == {"prop": "meshes/crate.glb"}
+			and d["actors"][0]["end"] == "remove", "the prop: %s" % [d["actors"]])
+	check(d["subtitles"][0]["text"] == {"en": "Plain text"} and d["subtitles"][0]["end"] == 130
+			and d["subtitles"][0]["actor"] == "crate", "a plain line: %s" % [d["subtitles"]])
+	check(d["sounds"][0]["file"] == {"en": "en.ogg", "fr": "fr.ogg"} and not d["sounds"][0].has("actor"),
+			"a sound by language, its unknown actor dropped: %s" % [d["sounds"]])
 	var events: Array = d["events"]
 	check(events.size() == 2, "an unknown event is dropped")
-	check(same(events[0], {"t": 0, "do": "fade", "to": [1, 1, 1, 0.5], "length": 20}), "a fade with alpha: %s" % [events[0]])
+	check(same(events[0], {"t": 0, "do": "fade", "to": [1, 1, 1, 0.5], "length": 20}),
+			"a fade with alpha: %s" % [events[0]])
 	check(events[1] == {"t": 9, "do": "travel", "level": 5}, "a travel keeps its level: %s" % [events[1]])
 	root.queue_free()
 
@@ -411,7 +449,8 @@ func test_walk_shake_and_pictures() -> void:
 	walker.name = "Walker"
 	walker.source = CutsceneActor.SOURCE_HERO_FIGURE
 	walker.position = Vector3(5, 0, 0)
-	walker.advanced = {"look_at": [{"t": 0, "target": {"actor": "hero"}, "weight": 1}], "held": [{"t": 0, "from": "hero"}], "other": 1}
+	walker.advanced = {"look_at": [{"t": 0, "target": {"actor": "hero"}, "weight": 1}],
+			"held": [{"t": 0, "from": "hero"}], "other": 1}
 	var walk = add(walker, CutscenePath.new(), root)
 	walk.name = "Path"
 	walk.speed = 3.0
@@ -428,27 +467,34 @@ func test_walk_shake_and_pictures() -> void:
 	line.text = {"en": "Need a weapon?", "ja": "武器が必要か？いい物があるよ。"}
 
 	var d: Dictionary = cs.to_cutscene()
-	check(d["camera"].get("shake", []) == [{"t": 30, "length": 15, "strength": 0.4}], "the shake: %s" % [d["camera"].get("shake")])
+	check(d["camera"].get("shake", []) == [{"t": 30, "length": 15, "strength": 0.4}],
+			"the shake: %s" % [d["camera"].get("shake")])
 	var a: Dictionary = d["actors"][0]
 	check(a.has("path"), "the walk is written: %s" % [a])
 	if a.has("path"):
-		check(same(a["path"]["points"], [[1, 0, 0], [1, 4, 0]]), "its points in the game's space: %s" % [a["path"]["points"]])
-		check(near(a["path"]["speed"], 3) and a["path"]["t"] == 30 and a["path"]["ground"] == false, "its speed, start and ground: %s" % [a["path"]])
-	check(a.get("look_at") == walker.advanced["look_at"] and a.get("held") == walker.advanced["held"], "look_at and held as written")
+		check(same(a["path"]["points"], [[1, 0, 0], [1, 4, 0]]),
+				"its points in the game's space: %s" % [a["path"]["points"]])
+		check(near(a["path"]["speed"], 3) and a["path"]["t"] == 30 and a["path"]["ground"] == false,
+				"its speed, start and ground: %s" % [a["path"]])
+	check(a.get("look_at") == walker.advanced["look_at"] and a.get("held") == walker.advanced["held"],
+			"look_at and held as written")
 	check(not a.has("other"), "only the parts of the format")
 
 	# The Japanese line as a picture (when this computer has a font for it); the English one not.
 	var sub: Dictionary = d["subtitles"][0]
 	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", "Meiryo", "MS Gothic", "Hiragino Sans", "WenQuanYi Zen Hei", "Droid Sans Fallback"])
+	font.font_names = PackedStringArray(["Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", "Meiryo", "MS Gothic",
+			"Hiragino Sans", "WenQuanYi Zen Hei", "Droid Sans Fallback"])
 	if font.has_char(0x6B66):
-		check(sub.has("bitmap") and sub["bitmap"].has("ja") and not sub["bitmap"].has("en"), "a picture for ja only: %s" % [sub.keys()])
+		check(sub.has("bitmap") and sub["bitmap"].has("ja") and not sub["bitmap"].has("en"),
+				"a picture for ja only: %s" % [sub.keys()])
 		if sub.has("bitmap") and sub["bitmap"].has("ja"):
 			var pic: Dictionary = sub["bitmap"]["ja"]
 			var w: int = pic["width"]
 			var h: int = pic["height"]
 			var bits := Marshalls.base64_to_raw(pic["bits"])
-			check(w > 50 and w <= 882 and h >= 20 and h <= 120 and near(pic["pixel"], 0.5), "its size: %d x %d" % [w, h])
+			check(w > 50 and w <= 882 and h >= 20 and h <= 120 and near(pic["pixel"], 0.5),
+					"its size: %d x %d" % [w, h])
 			check(bits.size() == ((w + 7) / 8) * h, "whole rows of bits: %d" % bits.size())
 			var lit := 0
 			for b in bits:
@@ -462,13 +508,15 @@ func test_walk_shake_and_pictures() -> void:
 	var latin := SystemFont.new()
 	if latin.has_char(0xE9):
 		var subs: Dictionary = cs.to_cutscene()["subtitles"][0]
-		check(subs.has("bitmap") and subs["bitmap"].has("fr") and not subs["bitmap"].has("en"), "a picture for fr: %s" % [subs.get("bitmap", {}).keys()])
+		check(subs.has("bitmap") and subs["bitmap"].has("fr") and not subs["bitmap"].has("en"),
+				"a picture for fr: %s" % [subs.get("bitmap", {}).keys()])
 	# A long line breaks into rows, three at most.
 	line.text = {"ja": "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん".repeat(3)}
 	d = cs.to_cutscene()
 	if font.has_char(0x3042) and d["subtitles"][0].has("bitmap"):
 		var pic: Dictionary = d["subtitles"][0]["bitmap"]["ja"]
-		check(pic["width"] <= 882 and pic["height"] > 60 and pic["height"] < 130, "three rows at most: %d x %d" % [pic["width"], pic["height"]])
+		check(pic["width"] <= 882 and pic["height"] > 60 and pic["height"] < 130,
+				"three rows at most: %d x %d" % [pic["width"], pic["height"]])
 
 	# Imported back: the same walk, shake and advanced parts.
 	var path := "user://t/walk.cutscene"
@@ -477,10 +525,13 @@ func test_walk_shake_and_pictures() -> void:
 	copy.name = "WalkCopy"
 	var problems: PackedStringArray = copy.from_cutscene(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	var said := "\n".join(problems)
-	check(not said.contains("shake") and not said.contains("path") and not said.contains("look_at"), "nothing said lost: %s" % said)
+	check(not said.contains("shake") and not said.contains("path") and not said.contains("look_at"),
+			"nothing said lost: %s" % said)
 	var again: Dictionary = copy.to_cutscene()
-	check(same(again["camera"].get("shake"), d["camera"]["shake"]), "the shake again: %s" % [again["camera"].get("shake")])
-	check(same(again["actors"][0].get("path"), d["actors"][0]["path"]), "the walk again: %s" % [again["actors"][0].get("path")])
+	check(same(again["camera"].get("shake"), d["camera"]["shake"]),
+			"the shake again: %s" % [again["camera"].get("shake")])
+	check(same(again["actors"][0].get("path"), d["actors"][0]["path"]),
+			"the walk again: %s" % [again["actors"][0].get("path")])
 	check(same(again["actors"][0].get("held"), d["actors"][0]["held"]), "held again")
 	var copy_walk = copy.get_node_or_null("Walker/Path")
 	check(copy_walk is CutscenePath and copy_walk.curve.point_count == 2, "a CutscenePath with its points")
@@ -490,7 +541,7 @@ func test_walk_shake_and_pictures() -> void:
 	root.queue_free()
 
 
-# A WAV of 16-bit mono at 8000 Hz: `parts` of [seconds, loudness 0 to 1] one after the other.
+## Writes a WAV file of PARTS (seconds and loudness) to PATH.
 func wav(path: String, parts: Array) -> void:
 	var samples := PackedByteArray()
 	for part in parts:
@@ -584,7 +635,9 @@ func test_faces() -> void:
 	check(same(face.get("rig"), want_rig), "the rig without its gaits: %s" % [face.get("rig")])
 	check(same(a["path"].get("gaits"), rig["gaits"]), "the gaits go with the walk: %s" % [a["path"]])
 	check(face.get("blink") == false, "no blink, said")
-	check(same(face.get("moods"), [{"t": 30, "mood": "happy", "weight": 1, "blend": 15}, {"t": 60, "mood": "grumpy", "weight": 0.5, "blend": 10}]), "the moods: %s" % [face.get("moods")])
+	check(same(face.get("moods"),
+			[{"t": 30, "mood": "happy", "weight": 1, "blend": 15},
+			{"t": 60, "mood": "grumpy", "weight": 0.5, "blend": 10}]), "the moods: %s" % [face.get("moods")])
 	var talk: Array = face.get("talk", [])
 	check(talk.size() == 1, "one talk, the voice line's (music is no talk): %s" % [talk])
 	if talk.size() == 1:
@@ -644,7 +697,8 @@ func test_faces() -> void:
 	# The rigs the editor knows: none for a class it has no rig for, a project's own first.
 	check(CutsceneActor.known_rig("rac1", 99999).is_empty(), "no rig for an unknown class")
 	var ratchet := CutsceneActor.known_rig("rac1", -1)
-	check(ratchet.get("jaw", {}).get("joint") == 10 and ratchet.get("head", {}).get("joint") == 8, "Ratchet's rig: %s" % [ratchet.keys()])
+	check(ratchet.get("jaw", {}).get("joint") == 10 and ratchet.get("head", {}).get("joint") == 8,
+			"Ratchet's rig: %s" % [ratchet.keys()])
 	check(ratchet.has("moods") and ratchet["moods"].has("happy") and ratchet.has("gaits"), "with moods and gaits")
 	var figure = add(cs, CutsceneActor.new(), root)
 	figure.name = "Figure"
@@ -685,7 +739,8 @@ func test_rides() -> void:
 	check(same(r.get("ride"), [{"t": 30, "actor": "ship"}, {"t": 90}]), "the ride: %s" % [r.get("ride")])
 	var key: Dictionary = d["camera"]["keys"][0]
 	var eye = key["eye"]
-	check(eye is Dictionary and eye.get("actor") == "ship" and eye.get("turn") == true, "the eye on the ship: %s" % [eye])
+	check(eye is Dictionary and eye.get("actor") == "ship" and eye.get("turn") == true,
+			"the eye on the ship: %s" % [eye])
 	if eye is Dictionary:
 		check(near3(eye["offset"], Vector3(-2, 0, 1), 0.01), "in the ship's axes: %s" % [eye["offset"]])
 	# Imported back: the camera rides again, where it was.
@@ -696,10 +751,13 @@ func test_rides() -> void:
 	var problems: PackedStringArray = copy.from_cutscene(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	check(problems.is_empty(), "nothing lost: %s" % [problems])
 	var back_rider = copy.get_node_or_null("Rider")
-	check(back_rider != null and back_rider.ride_on == NodePath("../Ship") and near(back_rider.ride_start, 0.5) and near(back_rider.ride_end, 1.5), "the rider rides again")
+	check(back_rider != null and back_rider.ride_on == NodePath("../Ship") and near(back_rider.ride_start, 0.5)
+			and near(back_rider.ride_end, 1.5), "the rider rides again")
 	var again: Dictionary = copy.to_cutscene()
-	check(same(again["camera"]["keys"][0]["eye"], eye, 0.01), "the camera's eye again: %s" % [again["camera"]["keys"][0]["eye"]])
-	check(same(again["camera"]["keys"][0]["rotation"], key["rotation"], 0.01), "and its turn: %s vs %s" % [again["camera"]["keys"][0]["rotation"], key["rotation"]])
+	check(same(again["camera"]["keys"][0]["eye"], eye, 0.01),
+			"the camera's eye again: %s" % [again["camera"]["keys"][0]["eye"]])
+	check(same(again["camera"]["keys"][0]["rotation"], key["rotation"], 0.01),
+			"and its turn: %s vs %s" % [again["camera"]["keys"][0]["rotation"], key["rotation"]])
 	# Riding on itself, or on nothing that is an actor: said, not written.
 	rider.ride_on = NodePath(".")
 	check(not cs.to_cutscene()["actors"][1].has("ride"), "no ride on itself")
@@ -746,10 +804,13 @@ func test_air_slow_ties() -> void:
 	var by := {}
 	for e in ev:
 		by[e["do"] + str(e["t"])] = e
-	check(same(by.get("air0"), {"t": 0, "do": "air", "fog": {"colour": [1, 0.5, 0], "near": 5, "far": 40, "thickness": 0.5}, "background": [0, 0, 1], "length": 30}), "the air: %s" % [by.get("air0")])
+	check(same(by.get("air0"),
+			{"t": 0, "do": "air", "fog": {"colour": [1, 0.5, 0], "near": 5, "far": 40, "thickness": 0.5},
+			"background": [0, 0, 1], "length": 30}), "the air: %s" % [by.get("air0")])
 	check(same(by.get("air120"), {"t": 120, "do": "air", "length": 60}), "back to the game's: %s" % [by.get("air120")])
 	check(same(by.get("slow60"), {"t": 60, "do": "slow", "stretch": 8, "length": 15}), "slow: %s" % [by.get("slow60")])
-	check(same(by.get("tie_hide0"), {"t": 0, "do": "tie_hide", "tie": 42, "on": true, "persistent": true}), "tie: %s" % [by.get("tie_hide0")])
+	check(same(by.get("tie_hide0"), {"t": 0, "do": "tie_hide", "tie": 42, "on": true, "persistent": true}),
+			"tie: %s" % [by.get("tie_hide0")])
 	var copy = add(root.get_node("Game"), Cutscene.new(), root)
 	copy.name = "AirCopy"
 	var problems: PackedStringArray = copy.from_cutscene(d)
@@ -795,11 +856,14 @@ func test_layers() -> void:
 	var bytes: PackedByteArray = files.get(l["frames"], PackedByteArray())
 	check(bytes.size() == 31 * 2 * 16, "a turn per joint per tick up to the last key: %d" % bytes.size())
 	if bytes.size() == 31 * 2 * 16:
-		var last := Quaternion(bytes.decode_float(30 * 32), bytes.decode_float(30 * 32 + 4), bytes.decode_float(30 * 32 + 8), bytes.decode_float(30 * 32 + 12))
+		var last := Quaternion(bytes.decode_float(30 * 32), bytes.decode_float(30 * 32 + 4),
+				bytes.decode_float(30 * 32 + 8), bytes.decode_float(30 * 32 + 12))
 		check(last.is_equal_approx(Quaternion(Vector3(1, 0, 0), PI / 2)), "52 at the end: %s" % [last])
-		var half := Quaternion(bytes.decode_float(15 * 32), bytes.decode_float(15 * 32 + 4), bytes.decode_float(15 * 32 + 8), bytes.decode_float(15 * 32 + 12))
+		var half := Quaternion(bytes.decode_float(15 * 32), bytes.decode_float(15 * 32 + 4),
+				bytes.decode_float(15 * 32 + 8), bytes.decode_float(15 * 32 + 12))
 		check(half.is_equal_approx(Quaternion(Vector3(1, 0, 0), PI / 4)), "and halfway: %s" % [half])
-		var other := Quaternion(bytes.decode_float(16), bytes.decode_float(20), bytes.decode_float(24), bytes.decode_float(28))
+		var other := Quaternion(bytes.decode_float(16), bytes.decode_float(20), bytes.decode_float(24),
+				bytes.decode_float(28))
 		check(other.is_equal_approx(Quaternion(Vector3(0, 1, 0), deg_to_rad(10))), "53 held: %s" % [other])
 	# Written beside the .cutscene and read back as a layer with keys.
 	root.scene_file_path = "user://t/level_13/level.tscn"
@@ -865,7 +929,8 @@ func test_retarget() -> void:
 	actor.source = CutsceneActor.SOURCE_HERO_FIGURE
 	var layer = add(actor, CutsceneLayer.new(), root)
 	layer.name = "Arms"
-	# A source skeleton: an upper arm resting turned 30 degrees about z, raised 90 about x in a second.
+	# A source skeleton: an upper arm resting turned 30 degrees about z, raised 90 about x in a
+	# second.
 	var skeleton := Skeleton3D.new()
 	skeleton.add_bone("UpperArm")
 	skeleton.add_bone("Hand")
@@ -877,11 +942,14 @@ func test_retarget() -> void:
 	source.track_set_path(r, NodePath("Skeleton3D:UpperArm"))
 	source.rotation_track_insert_key(r, 0.0, rest.get_rotation_quaternion())
 	source.rotation_track_insert_key(r, 1.0, (rest * Basis(Vector3(1, 0, 0), PI / 2)).get_rotation_quaternion())
-	var problems: String = layer.retarget(source, skeleton, {"UpperArm": 52, "Hand": {"joint": 60, "axes": Basis()}, "Tail": 3}, 0.5)
-	check(problems.contains("no bone \"Tail\"") and problems.contains("does not turn bone \"Hand\""), "what it could not do: %s" % problems)
+	var problems: String = layer.retarget(source, skeleton,
+			{"UpperArm": 52, "Hand": {"joint": 60, "axes": Basis()}, "Tail": 3}, 0.5)
+	check(problems.contains("no bone \"Tail\"") and problems.contains("does not turn bone \"Hand\""),
+			"what it could not do: %s" % problems)
 	check(layer.joints == PackedInt32Array([52, 60]), "the mapped joints in the mask: %s" % [layer.joints])
 	var k := anim.find_track(NodePath(String(cs.get_path_to(layer)) + ":joint_52"), Animation.TYPE_VALUE)
-	check(k >= 0 and anim.track_get_key_count(k) == 31, "a key each 30 Hz frame: %d" % (anim.track_get_key_count(k) if k >= 0 else -1))
+	check(k >= 0 and anim.track_get_key_count(k) == 31,
+			"a key each 30 Hz frame: %d" % (anim.track_get_key_count(k) if k >= 0 else -1))
 	if k >= 0:
 		check(near(anim.track_get_key_time(k, 0), 0.5), "from the start given")
 		var last: Vector3 = anim.track_get_key_value(k, anim.track_get_key_count(k) - 1)
@@ -889,11 +957,13 @@ func test_retarget() -> void:
 	# Axes: a bone whose x is the joint's y turns the joint about y.
 	var turned = add(actor, CutsceneLayer.new(), root)
 	turned.name = "Turned"
-	turned.retarget(source, skeleton, {"UpperArm": {"joint": 70, "axes": Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1))}}, 0.0)
+	turned.retarget(source, skeleton,
+			{"UpperArm": {"joint": 70, "axes": Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1))}}, 0.0)
 	var k2 := anim.find_track(NodePath(String(cs.get_path_to(turned)) + ":joint_70"), Animation.TYPE_VALUE)
 	if k2 >= 0:
 		var end: Vector3 = anim.track_get_key_value(k2, anim.track_get_key_count(k2) - 1)
-		check(Basis.from_euler(end * PI / 180).is_equal_approx(Basis(Vector3(0, 1, 0), PI / 2)), "about the joint's own axis: %s" % [end])
+		check(Basis.from_euler(end * PI / 180).is_equal_approx(Basis(Vector3(0, 1, 0), PI / 2)),
+				"about the joint's own axis: %s" % [end])
 	else:
 		check(false, "the turned layer's track")
 	# Another actor of the same skeleton plays it too, a second later.
@@ -917,7 +987,8 @@ func test_retarget() -> void:
 	var problems2 := PackedStringArray()
 	var d: Dictionary = cs.to_cutscene()
 	var dancer: Dictionary = d["actors"][0]
-	check(same(dancer.get("feet", {}).get("legs", []), [[92, 93, 94, 1], [98, 99, 100, 1]]), "the hero's legs: %s" % [dancer.get("feet")])
+	check(same(dancer.get("feet", {}).get("legs", []), [[92, 93, 94, 1], [98, 99, 100, 1]]),
+			"the hero's legs: %s" % [dancer.get("feet")])
 	check(not d["actors"][2].has("feet"), "no legs, no feet")
 	var back = add(root.get_node("Game"), Cutscene.new(), root)
 	back.name = "MocapBack"
@@ -934,7 +1005,8 @@ func test_retarget() -> void:
 	var sr := spin.add_track(Animation.TYPE_ROTATION_3D)
 	spin.track_set_path(sr, NodePath("Skeleton3D:UpperArm"))
 	for i in 9:
-		spin.rotation_track_insert_key(sr, i / 8.0, (rest * Basis(Vector3(0, 1, 0).rotated(Vector3(1, 0, 0), 0.3), i * PI / 4)).get_rotation_quaternion())
+		spin.rotation_track_insert_key(sr, i / 8.0,
+				(rest * Basis(Vector3(0, 1, 0).rotated(Vector3(1, 0, 0), 0.3), i * PI / 4)).get_rotation_quaternion())
 	var spun = add(actor, CutsceneLayer.new(), root)
 	spun.name = "Spun"
 	spun.retarget(spin, skeleton, {"UpperArm": 80}, 0.0)
@@ -956,10 +1028,11 @@ func test_retarget() -> void:
 	root.queue_free()
 
 
-# A joint's pose record in a pose file: frame f, joint j of `joints`.
+## The pose record of joint J at frame F in BYTES.
 func pose_record(bytes: PackedByteArray, joints: int, f: int, j: int) -> Dictionary:
 	var at := (f * joints + j) * 20
-	var q := Quaternion(bytes.decode_s16(at), bytes.decode_s16(at + 2), bytes.decode_s16(at + 4), bytes.decode_s16(at + 6)).normalized()
+	var q := Quaternion(bytes.decode_s16(at), bytes.decode_s16(at + 2), bytes.decode_s16(at + 4),
+			bytes.decode_s16(at + 6)).normalized()
 	var t := Vector3(bytes.decode_s16(at + 8), bytes.decode_s16(at + 10), bytes.decode_s16(at + 12)) / 1024.0
 	var s := Vector3(bytes.decode_u16(at + 14), bytes.decode_u16(at + 16), bytes.decode_u16(at + 18)) / 4096.0
 	return {"turn": q, "place": t, "scale": s}
@@ -992,20 +1065,27 @@ func test_bake_pose() -> void:
 	anim.position_track_insert_key(p, 1.0, Vector3(2, 0, 0))
 	var problems: String = actor.bake_pose(anim, skeleton, {}, 0.5)
 	check(problems.contains("after the cutscene's 1.00 s"), "told it ends after the cutscene: %s" % problems)
-	check(actor.pose_file == "user://t/level_15/cutscenes/poses/dance_vendor.bin", "the pose file beside the level: %s" % actor.pose_file)
+	check(actor.pose_file == "user://t/level_15/cutscenes/poses/dance_vendor.bin",
+			"the pose file beside the level: %s" % actor.pose_file)
 	check(actor.pose_joints == 3, "three joints: %d" % actor.pose_joints)
 	var bytes := FileAccess.get_file_as_bytes(actor.pose_file)
 	check(bytes.size() == 46 * 3 * 20, "a frame each 30 Hz frame to 1.5 s: %d bytes" % bytes.size())
 	if bytes.size() == 46 * 3 * 20:
 		var first := pose_record(bytes, 3, 0, 1)
 		var last := pose_record(bytes, 3, 45, 1)
-		check(first["turn"].is_equal_approx(Quaternion()) and near3([first["place"].x, first["place"].y, first["place"].z], Vector3(0, 0, 1)), "before its start the first frame holds: %s" % [first])
-		check(last["turn"].angle_to(Quaternion(Vector3(1, 0, 0), PI / 2)) < 0.001, "turned 90 degrees at the end: %s" % [last["turn"]])
+		check(first["turn"].is_equal_approx(Quaternion())
+				and near3([first["place"].x, first["place"].y, first["place"].z], Vector3(0, 0, 1)),
+				"before its start the first frame holds: %s" % [first])
+		check(last["turn"].angle_to(Quaternion(Vector3(1, 0, 0), PI / 2)) < 0.001,
+				"turned 90 degrees at the end: %s" % [last["turn"]])
 		var mid := pose_record(bytes, 3, 30, 0)
-		check(near3([mid["place"].x, mid["place"].y, mid["place"].z], Vector3(1, 0, 0), 0.002), "half way there at 1.0 s: %s" % [mid["place"]])
-		check(pose_record(bytes, 3, 45, 2)["scale"].is_equal_approx(Vector3.ONE), "a joint it does not move keeps its rest")
+		check(near3([mid["place"].x, mid["place"].y, mid["place"].z], Vector3(1, 0, 0), 0.002),
+				"half way there at 1.0 s: %s" % [mid["place"]])
+		check(pose_record(bytes, 3, 45, 2)["scale"].is_equal_approx(Vector3.ONE),
+				"a joint it does not move keeps its rest")
 	var d: Dictionary = cs.to_cutscene()
-	check(same(d["actors"][0].get("pose", {}), {"frames": "poses/dance_vendor.bin", "joints": 3}), "the file names it: %s" % [d["actors"][0].get("pose")])
+	check(same(d["actors"][0].get("pose", {}), {"frames": "poses/dance_vendor.bin", "joints": 3}),
+			"the file names it: %s" % [d["actors"][0].get("pose")])
 	# Made elsewhere (Blender): the map's bone turns a joint of the actor's skeleton from its rest.
 	var model := Skeleton3D.new()
 	for n in ["joint_000", "joint_001", "joint_002"]:
@@ -1023,20 +1103,23 @@ func test_bake_pose() -> void:
 	mocap.rotation_track_insert_key(mr, 0.0, arm_rest.get_rotation_quaternion())
 	mocap.rotation_track_insert_key(mr, 1.0, (arm_rest * Basis(Vector3(1, 0, 0), PI / 2)).get_rotation_quaternion())
 	problems = actor.bake_pose(mocap, arm, {"Arm": 2, "Tail": 1, "Leg": 9}, 0.0, model)
-	check(problems.contains("no bone \"Tail\"") and problems.contains("no bone \"Leg\""), "what it could not do: %s" % problems)
+	check(problems.contains("no bone \"Tail\"") and problems.contains("no bone \"Leg\""),
+			"what it could not do: %s" % problems)
 	bytes = FileAccess.get_file_as_bytes(actor.pose_file)
 	check(bytes.size() == 31 * 3 * 20, "31 frames: %d bytes" % bytes.size())
 	if bytes.size() == 31 * 3 * 20:
 		var end := pose_record(bytes, 3, 30, 2)
 		var want := (joint_rest * Basis(Vector3(1, 0, 0), PI / 2)).get_rotation_quaternion()
 		check(end["turn"].angle_to(want) < 0.001, "the joint's rest turned by the bone's move: %s" % [end["turn"]])
-		check(near3([end["place"].x, end["place"].y, end["place"].z], Vector3(0, 1, 0)), "its place stays the joint's own")
+		check(near3([end["place"].x, end["place"].y, end["place"].z], Vector3(0, 1, 0)),
+				"its place stays the joint's own")
 		check(pose_record(bytes, 3, 30, 0)["turn"].is_equal_approx(Quaternion()), "an unmapped joint stays at rest")
 	# Nothing to bake: no file changes, and it says why.
 	var still := Animation.new()
 	still.length = 1.0
 	check(actor.bake_pose(still, skeleton).contains("nothing baked"), "an animation that moves nothing")
-	# Odd input: an empty track, a switched-off one and a NaN key make no engine error and no garbage.
+	# Odd input: an empty track, a switched-off one and a NaN key make no engine error and no
+	# garbage.
 	var odd := Animation.new()
 	odd.length = 0.5
 	var empty := odd.add_track(Animation.TYPE_ROTATION_3D)
@@ -1055,11 +1138,14 @@ func test_bake_pose() -> void:
 	if bytes.size() == 16 * 3 * 20:
 		check(pose_record(bytes, 3, 15, 0)["place"].is_equal_approx(Vector3.ZERO), "a NaN place is the rest")
 		check(pose_record(bytes, 3, 15, 2)["place"].is_equal_approx(Vector3.ZERO), "a switched-off track does nothing")
-		check(near3([pose_record(bytes, 3, 15, 1)["place"].x, pose_record(bytes, 3, 15, 1)["place"].y, pose_record(bytes, 3, 15, 1)["place"].z], Vector3(0, 0, 1)), "an empty track keeps the rest")
-	# A map with a joint given as text, a joint past the model, or axes that are no axes: left out, said.
+		check(near3([pose_record(bytes, 3, 15, 1)["place"].x, pose_record(bytes, 3, 15, 1)["place"].y,
+				pose_record(bytes, 3, 15, 1)["place"].z], Vector3(0, 0, 1)), "an empty track keeps the rest")
+	# A map with a joint given as text, a joint past the model, or axes that are no axes: left out,
+	# said.
 	problems = actor.bake_pose(mocap, arm, {"Arm": "2"}, 0.0, model)
 	check(problems.contains("is not a joint"), "a joint as text: %s" % problems)
-	problems = actor.bake_pose(mocap, arm, {"Arm": {"joint": 2, "axes": Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)}}, 0.0, model)
+	problems = actor.bake_pose(mocap, arm,
+			{"Arm": {"joint": 2, "axes": Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)}}, 0.0, model)
 	check(problems.contains("not a Basis"), "flat axes: %s" % problems)
 	problems = actor.bake_pose(mocap, arm, {"Arm": 7}, 0.0, model)
 	check(problems.contains("0 to 2"), "a joint past the model: %s" % problems)
@@ -1105,9 +1191,11 @@ func test_bake_pose() -> void:
 	actor.pose_start = 0.0
 	actor.get_bake_pose_action().call()
 	bytes = FileAccess.get_file_as_bytes(actor.pose_file)
-	check(actor.pose_joints == 2 and bytes.size() == 16 * 2 * 20, "the button baked the scene: %d joints, %d bytes" % [actor.pose_joints, bytes.size()])
+	check(actor.pose_joints == 2 and bytes.size() == 16 * 2 * 20,
+			"the button baked the scene: %d joints, %d bytes" % [actor.pose_joints, bytes.size()])
 	if bytes.size() == 16 * 2 * 20:
-		check(pose_record(bytes, 2, 0, 1)["turn"].angle_to(Quaternion(Vector3(0, 0, 1), PI / 2)) < 0.001, "the real animation, not RESET")
+		check(pose_record(bytes, 2, 0, 1)["turn"].angle_to(Quaternion(Vector3(0, 0, 1), PI / 2)) < 0.001,
+				"the real animation, not RESET")
 	# A pose file that went missing is said on export, not left out quietly.
 	actor.pose_file = "user://t/level_15/cutscenes/poses/gone.bin"
 	check("\n".join(cs.export_problems()).contains("pose file"), "a missing pose file is said")
@@ -1132,6 +1220,7 @@ func test_odd_numbers() -> void:
 	root.queue_free()
 
 
+## The names of NODE's properties.
 func names_of(node: Object) -> Array:
 	var out := []
 	for p in node.get_property_list():
@@ -1145,39 +1234,47 @@ func test_inspector_fields() -> void:
 	var root := make_level("user://t/level_13", {"level": 13, "version": "pal"})
 	var cs = add(root.get_node("Game"), Cutscene.new(), root)
 	cs.name = "Fields"
-	check(cs.text_languages() == PackedStringArray(["en", "fr", "de", "es", "it"]), "the PAL disc's languages: %s" % [cs.text_languages()])
+	check(cs.text_languages() == PackedStringArray(["en", "fr", "de", "es", "it"]),
+			"the PAL disc's languages: %s" % [cs.text_languages()])
 	var shown := names_of(cs)
 	check(not shown.has("languages") and shown.has("translations"), "languages as tick boxes")
 	var hint := ""
 	for p in cs.get_property_list():
 		if p["name"] == "translations":
 			hint = p["hint_string"]
-	check(not hint.contains("Japanese") and hint.contains("Italian:16"), "only the disc's languages to tick: %s" % [hint])
+	check(not hint.contains("Japanese") and hint.contains("Italian:16"),
+			"only the disc's languages to tick: %s" % [hint])
 	cs.translations = 1 | 2
 	check(cs.languages == PackedStringArray(["en", "fr"]) and cs.translations == 3, "ticked: %s" % [cs.languages])
 	cs.translations = 0
 	check(cs.languages.is_empty(), "none ticked: the disc's own")
 	var line = add(cs, CutsceneSubtitle.new(), root)
 	shown = names_of(line)
-	check(not shown.has("text") and shown.has("english") and shown.has("italian") and not shown.has("japanese"), "a field a language: %s" % [shown])
+	check(not shown.has("text") and shown.has("english") and shown.has("italian") and not shown.has("japanese"),
+			"a field a language: %s" % [shown])
 	line.set("french", "Salut")
 	line.set("english", "Hi")
 	line.set("english", "  ")
-	check(line.text == {"fr": "Salut"} and line.get("french") == "Salut", "a field sets its language, empty drops it: %s" % [line.text])
+	check(line.text == {"fr": "Salut"} and line.get("french") == "Salut",
+			"a field sets its language, empty drops it: %s" % [line.text])
 	var cam = add(cs, CutsceneCamera.new(), root)
 	shown = names_of(cam)
-	check(shown.has("fov") and shown.has("current") and shown.has("cuts") and not shown.has("near") and not shown.has("environment") and not shown.has("h_offset"), "the camera's own fields only")
+	check(shown.has("fov") and shown.has("current") and shown.has("cuts") and not shown.has("near")
+			and not shown.has("environment") and not shown.has("h_offset"), "the camera's own fields only")
 	var sound = add(cs, CutsceneSound.new(), root)
 	sound.file = "audio/hi.ogg"
 	shown = names_of(sound)
-	check(not shown.has("files") and not shown.has("game_sound") and shown.has("german_file"), "a voice: a file and one a language: %s" % [shown])
+	check(not shown.has("files") and not shown.has("game_sound") and shown.has("german_file"),
+			"a voice: a file and one a language: %s" % [shown])
 	sound.set("german_file", "audio/hallo.ogg")
 	var d: Dictionary = cs.to_cutscene()
-	check(d["sounds"][0]["file"] == {"de": "audio/hallo.ogg", "en": "audio/hi.ogg", "fr": "audio/hi.ogg", "es": "audio/hi.ogg", "it": "audio/hi.ogg"}, "the other languages take File: %s" % [d["sounds"][0]["file"]])
+	check(d["sounds"][0]["file"] == {"de": "audio/hallo.ogg", "en": "audio/hi.ogg", "fr": "audio/hi.ogg",
+			"es": "audio/hi.ogg", "it": "audio/hi.ogg"}, "the other languages take File: %s" % [d["sounds"][0]["file"]])
 	sound.kind = CutsceneSound.KIND_SFX
 	sound.files = {}
 	shown = names_of(sound)
-	check(shown.has("game_sound") and shown.has("file") and not shown.has("german_file"), "an effect: a file or the game's own: %s" % [shown])
+	check(shown.has("game_sound") and shown.has("file") and not shown.has("german_file"),
+			"an effect: a file or the game's own: %s" % [shown])
 	sound.game_sound = 3
 	check(not names_of(sound).has("file"), "the game's own: no file")
 	root.queue_free()

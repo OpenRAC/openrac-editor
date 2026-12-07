@@ -7,6 +7,8 @@ ships for (Python only).
     python3 -m unittest test_voices_e2e
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import array
 import base64
@@ -52,7 +54,8 @@ class Server:
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
-            def do_POST(self):  # noqa: N802
+            def do_POST(self) -> None:  # noqa: N802
+                """Answers a speech request with a short WAV."""
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 outer.bodies.append((self.path, body))
                 data = tone_wav(1.0, rate) if status == 200 else b'{"detail": "no such voice"}'
@@ -62,14 +65,16 @@ class Server:
                 self.end_headers()
                 self.wfile.write(data)
 
-            def log_message(self, *_):
+            def log_message(self, *_) -> None:
+                """Keeps the test's output quiet."""
                 pass
 
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
-    def close(self):
+    def close(self) -> None:
+        """Stops the server."""
         self.httpd.shutdown()
         self.httpd.server_close()
 
@@ -100,6 +105,9 @@ class WorkerProtocol(unittest.TestCase):
         self.assertIn("python", self.worker.request("hello", timeout=60))
 
     def speak_through(self, backend: str, path: str, **extra) -> tuple[dict, dict, Path]:
+        """A take through a fake BACKEND server at PATH: its request, the answer and the take's
+        file.
+        """
         server = Server()
         try:
             self.worker.request("load", timeout=60, backend=backend, repo="some/model", device="cpu", url=server.url)
@@ -133,7 +141,9 @@ class WorkerProtocol(unittest.TestCase):
     def test_openai_style_server(self):
         _, body, _ = self.speak_through("openai", "/v1/audio/speech")
         self.assertTrue(body["ref_audio"].startswith("data:audio/wav;base64,"))
-        self.assertEqual((body["model"], body["response_format"], body["ref_text"]), ("some/model", "wav", "Ref words."))
+        self.assertEqual(
+            (body["model"], body["response_format"], body["ref_text"]), ("some/model", "wav", "Ref words.")
+        )
 
     def test_a_server_that_refuses_or_is_not_there_says_so(self):
         server = Server(status=422)
@@ -172,15 +182,60 @@ class Lab(unittest.TestCase):
         self.voices = self.data / "voices"
         self.space = Workspace.of(self.voices, "rac2", "ntsc")
         self.key = "0f0f0f0f0f0f0f0f"
-        lines = {"format": 1, "game": "rac2", "version": "ntsc", "disc": str(self.data / "disc.iso"), "clips": [
-            {"key": self.key, "lba": 10, "rate": 22050, "seconds": 2.0, "group": "Level speech", "name": "L9_bang_e",
-             "base": "L9_bang", "levels": [9], "language": "en", "lines": [
-                 {"id": f"{self.key}:0", "start": 0.0, "end": 2.0, "text": "Watch out, Ratchet!", "text_source": "listened",
-                  "voice": "en-0", "character": None, "character_source": ""}]},
-            {"key": "1e1e1e1e1e1e1e1e", "lba": 20, "rate": 22050, "seconds": 3.0, "group": "Level speech",
-             "name": "L9_ok_e", "base": "L9_ok", "levels": [9], "language": "en", "lines": [
-                 {"id": "1e1e1e1e1e1e1e1e:0", "start": 0.0, "end": 3.0, "text": "On my way.", "text_source": "listened",
-                  "voice": "en-0", "character": None, "character_source": ""}]}]}
+        lines = {
+            "format": 1,
+            "game": "rac2",
+            "version": "ntsc",
+            "disc": str(self.data / "disc.iso"),
+            "clips": [
+                {
+                    "key": self.key,
+                    "lba": 10,
+                    "rate": 22050,
+                    "seconds": 2.0,
+                    "group": "Level speech",
+                    "name": "L9_bang_e",
+                    "base": "L9_bang",
+                    "levels": [9],
+                    "language": "en",
+                    "lines": [
+                        {
+                            "id": f"{self.key}:0",
+                            "start": 0.0,
+                            "end": 2.0,
+                            "text": "Watch out, Ratchet!",
+                            "text_source": "listened",
+                            "voice": "en-0",
+                            "character": None,
+                            "character_source": "",
+                        }
+                    ],
+                },
+                {
+                    "key": "1e1e1e1e1e1e1e1e",
+                    "lba": 20,
+                    "rate": 22050,
+                    "seconds": 3.0,
+                    "group": "Level speech",
+                    "name": "L9_ok_e",
+                    "base": "L9_ok",
+                    "levels": [9],
+                    "language": "en",
+                    "lines": [
+                        {
+                            "id": "1e1e1e1e1e1e1e1e:0",
+                            "start": 0.0,
+                            "end": 3.0,
+                            "text": "On my way.",
+                            "text_source": "listened",
+                            "voice": "en-0",
+                            "character": None,
+                            "character_source": "",
+                        }
+                    ],
+                },
+            ],
+        }
         self.space.save(lines)
         for item in lines["clips"]:
             pcm, rate, _ = self.read(tone_wav(item["seconds"], 22050, 150.0, 0.0))
@@ -194,10 +249,12 @@ class Lab(unittest.TestCase):
 
     @staticmethod
     def read(data: bytes) -> tuple[bytes, int, int]:
+        """The PCM, rate and channel count of the WAV DATA."""
         with wave.open(io.BytesIO(data)) as file:
             return file.readframes(file.getnframes()), file.getframerate(), file.getnchannels()
 
     def session(self) -> voice_lab.Session:
+        """A voice lab session on the test's folders."""
         return voice_lab.Session(self.voices, self.data / "overrides", "rac2", "ntsc", progress=self.messages.append)
 
     def test_from_naming_to_the_pack(self):
@@ -236,7 +293,8 @@ class Lab(unittest.TestCase):
                 self.assertEqual(used, [f"audio/{self.key}.wav"])
                 self.assertEqual(manifest["game"], "rac2")
             else:
-                # An OpenRAC whose game does not play Going Commando's sound packs yet: said, never put in.
+                # An OpenRAC whose game does not play Going Commando's sound packs yet: said, never
+                # put in.
                 with self.assertRaisesRegex(RuntimeError, "not one the game takes"):
                     session.pack()
                 self.assertFalse((self.data / "overrides" / "packs").exists()
@@ -275,8 +333,19 @@ class Lab(unittest.TestCase):
 
     def test_the_command_line_and_the_docks_process(self):
         env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-        base = [sys.executable, str(HERE / "voice_lab.py"), "--data", str(self.data), "--game", "rac2", "--version", "ntsc"]
-        done = subprocess.run(base + ["summary"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
+        base = [
+            sys.executable,
+            str(HERE / "voice_lab.py"),
+            "--data",
+            str(self.data),
+            "--game",
+            "rac2",
+            "--version",
+            "ntsc",
+        ]
+        done = subprocess.run(
+            base + ["summary"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=120
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         result = json.loads(done.stdout.strip().splitlines()[-1][len(voice_lab.RESULT):])
         self.assertEqual(result["result"]["lines"], 2)

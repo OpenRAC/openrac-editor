@@ -1,5 +1,7 @@
 """behaviours.py: simple movements given to mobys, written beside the packed level for the mod."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -16,6 +18,7 @@ HERE = Path(__file__).parent
 
 
 def scene(meta: str) -> str:
+    """A level scene with one moby whose metadata is META."""
     return ('[gd_scene format=3]\n\n'
             '[ext_resource type="PackedScene" path="res://levels/level_05/mobys/moby_10.tscn" id="1_v"]\n\n'
             '[node name="Level" type="Node3D"]\n\n[node name="Game" type="Node3D" parent="."]\n\n'
@@ -61,13 +64,18 @@ class Behaviours(unittest.TestCase):
     def test_problems(self):
         (self.out).mkdir(parents=True)
         (self.out / "behaviours.json").write_text("{}")
-        _, problems = behaviours.write_behaviours(scene('metadata/rc1_behaviour = "dance"'), self.out, {"Vendor_0001": 1})
+        _, problems = behaviours.write_behaviours(
+            scene('metadata/rc1_behaviour = "dance"'), self.out, {"Vendor_0001": 1}
+        )
         self.assertIn("no preset 'dance'", problems[0])
         self.assertFalse((self.out / "behaviours.json").exists())
         _, problems = behaviours.write_behaviours(scene('metadata/rc1_behaviour = "spin"'), self.out, {})
         self.assertIn("no spawn id", problems[0])
         _, problems = behaviours.write_behaviours(
-            scene('metadata/rc1_behaviour = "spin"\nmetadata/rc1_behaviour_speed = "fast"'), self.out, {"Vendor_0001": 1})
+            scene('metadata/rc1_behaviour = "spin"\nmetadata/rc1_behaviour_speed = "fast"'),
+            self.out,
+            {"Vendor_0001": 1},
+        )
         self.assertIn("must be a number", problems[0])
 
 
@@ -80,7 +88,9 @@ class Inspector(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             project = Path(temp)
             (project / "project.godot").write_text('[application]\nconfig/name="t"\n')
-            shutil.copytree(HERE.parent / "project" / "addons" / "openrac_library", project / "addons" / "openrac_library")
+            shutil.copytree(
+                HERE.parent / "project" / "addons" / "openrac_library", project / "addons" / "openrac_library"
+            )
             shutil.copy(HERE / "test_behaviour_inspector.gd", project / "t.gd")
             out = project / "out.json"
             subprocess.run([GODOT, "--headless", "--editor", "--path", str(project), "--script", "res://t.gd",

@@ -4,9 +4,11 @@ extends ItemList
 ## prepare()) and hands Godot the file to drop, as the FileSystem dock does, so the 3D view and
 ## the Scene dock place it.
 
-const Library = preload("library.gd")
-
+## The Assets dock the list belongs to.
 var dock: Control
+
+## The asset library.
+const Library = preload("library.gd")
 
 
 func _get_drag_data(at_position: Vector2) -> Variant:

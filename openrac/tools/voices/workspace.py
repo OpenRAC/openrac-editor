@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from pathlib import Path
 import re
 import wave
@@ -21,14 +22,16 @@ import wave
 ID = re.compile(r"^[0-9a-f]{16}:\d{1,4}$")
 
 
-def write_json(path: Path, data) -> None:
+def write_json(path: Path, data: object) -> None:
+    """Writes DATA as JSON to PATH, through a temporary file so a crash never leaves half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".part")
     temporary.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     os.replace(temporary, path)
 
 
-def read_json(path: Path, default):
+def read_json(path: Path, default: object) -> object:
+    """The JSON at PATH, or DEFAULT when there is no file."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -36,6 +39,7 @@ def read_json(path: Path, default):
 
 
 def write_wav(path: Path, pcm: bytes, rate: int, channels: int = 1) -> None:
+    """Writes 16-bit PCM as a WAV at PATH, through a temporary file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".part")
     with wave.open(str(temporary), "wb") as file:
@@ -66,45 +70,55 @@ class Workspace:
 
     @classmethod
     def of(cls, voices: Path, game: str, version: str) -> "Workspace":
+        """The workspace of GAME and VERSION in the voices folder."""
         if not re.fullmatch(r"[a-z0-9]+", game) or not re.fullmatch(r"[a-z0-9]+", version):
             raise ValueError(f"{game}/{version} is not a game and disc version")
         return cls(Path(voices) / f"{game}-{version}")
 
-    # ---- the files -------------------------------------------------------------------------------
+    # --- The files ---
 
     @property
     def lines_file(self) -> Path:
+        """The lines read from the disc."""
         return self.root / "lines.json"
 
     @property
     def characters_file(self) -> Path:
+        """The characters and the player's names and edits."""
         return self.root / "characters.json"
 
     def snippet(self, line_id: str) -> Path:
+        """The disc audio of line LINE_ID."""
         return self.root / "snippets" / (self.check_id(line_id).replace(":", "-") + ".wav")
 
     def reference(self, character: str, language: str) -> Path:
+        """The voice sample of CHARACTER in LANGUAGE."""
         return self.root / "refs" / f"{safe_name(character)}-{safe_name(language)}.wav"
 
     def takes(self, line_id: str) -> Path:
+        """The folder of LINE_ID's takes."""
         return self.root / "takes" / self.check_id(line_id).replace(":", "-")
 
     @staticmethod
     def check_id(line_id: str) -> str:
+        """LINE_ID when it names a line; raises otherwise (it becomes a file name)."""
         if not ID.match(line_id or ""):
             raise ValueError(f"{line_id!r} is not a line")
         return line_id
 
     def load(self) -> dict:
+        """The lines read from the disc; raises when the disc was not read yet."""
         data = read_json(self.lines_file, None)
         if data is None:
             raise FileNotFoundError("the disc's speech has not been read yet")
         return data
 
     def save(self, data: dict) -> None:
+        """Writes the lines."""
         write_json(self.lines_file, data)
 
     def characters(self) -> dict:
+        """The characters file, with its keys filled in."""
         data = read_json(self.characters_file, {})
         data.setdefault("format", 1)
         data.setdefault("characters", [])     # {"id", "name"}
@@ -113,12 +127,13 @@ class Workspace:
         return data
 
     def save_characters(self, data: dict) -> None:
+        """Writes the characters file."""
         write_json(self.characters_file, data)
 
-    # ---- looking things up -----------------------------------------------------------------------
+    # --- Looking things up ---
 
     @staticmethod
-    def lines(data: dict):
+    def lines(data: dict) -> Iterator[tuple[dict, dict]]:
         """(clip, line) of every line of DATA."""
         for item in data["clips"]:
             for line in item["lines"]:
@@ -126,6 +141,7 @@ class Workspace:
 
     @staticmethod
     def find(data: dict, line_id: str) -> tuple[dict, dict]:
+        """The clip and line of LINE_ID; raises when there is none."""
         for item, line in Workspace.lines(data):
             if line["id"] == line_id:
                 return item, line
@@ -145,5 +161,6 @@ class Workspace:
         return out
 
     def next_take(self, line_id: str) -> int:
+        """The number of LINE_ID's next take."""
         taken = [t["take"] for t in self.take_list(line_id)]
         return max(taken, default=0) + 1

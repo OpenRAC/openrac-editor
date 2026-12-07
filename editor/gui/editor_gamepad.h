@@ -52,11 +52,8 @@ public:
 	virtual Size2 get_minimum_size() const override;
 };
 
-// OpenRAC Editor: the whole editor works with a gamepad (Steam Deck, Steam Controller, any pad).
-// It reads the pad every frame and acts like a keyboard (arrows, Enter, Escape), so every list,
-// button, menu and field that works with keys works with the pad. On top of that: LB/RB switch
-// tabs, View goes to the next panel, Start opens the menu, Y opens the right-click menu, the right
-// stick scrolls, and in the 3D view the sticks fly the view and move the picked objects.
+// OpenRAC Editor: the whole editor works with a gamepad. It acts like a keyboard (arrows, Enter,
+// Escape), plus LB/RB tabs, View next panel, Start menu, Y right-click menu, sticks scroll and fly.
 class EditorGamepad : public Node {
 	GDCLASS(EditorGamepad, Node);
 

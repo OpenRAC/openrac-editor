@@ -5,17 +5,10 @@ beyond a stream that decodes, measured on every level's gameplay file of the
 PAL disc (1,299 blocks; the NTSC-U disc's gameplay copies open the same way,
 and all 19 of each disc round-trip within 91% of their room):
 
-- the stream is read in 0x2000-byte blocks, refilled by DMA: no packet
-  crosses a block's end, and every block ends with a skip packet (a
-  zero-distance long match) and at least 8 unused bytes after it;
-- a literal run never follows a literal run (retail traps on it): one to
-  three literals ride in the low bits of the match before them, and where
-  there is no match before them, in a match that copies nothing.
-
-The match search is greedy with a short hash chain: within a few percent of
-the retail compressor, which is what matters for a file that has to be read
-into the room the game has for it.
+More in docs/TOOLS.md, wadpack.py.
 """
+
+from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 from formats import FormatError
@@ -104,9 +97,11 @@ class _Writer:
         self.after_literals = False
 
     def room(self) -> int:
+        """The bytes left in the current block."""
         return BLOCK - (len(self.out) - HEADER) % BLOCK
 
     def skip(self) -> None:
+        """Pads to the next block with a skip packet."""
         self.out += SKIP
         self.out += bytes((BLOCK - (len(self.out) - HEADER) % BLOCK) % BLOCK)
         self.trail, self.after_literals = None, False
@@ -117,9 +112,9 @@ class _Writer:
             self.skip()
 
     def literals(self, data: bytes) -> None:
-        # The stream opens with an ordinary literal packet, as every retail one does (0x00, 0x06,
-        # 0x0a on the PAL disc's gameplay files): LZO's opening byte, a literal count plus 0x11,
-        # is a match to the port's decoder (port/assets/disc/wad.cpp), with nothing to copy from.
+        """DATA as literal packets."""
+        # Open with a literal packet, as every retail stream does: LZO's usual opening byte would be
+        # a match to the port's decoder (port/assets/disc/wad.cpp), with nothing to copy from.
         while data:
             if len(data) <= 3 and self.trail is not None and not self.after_literals:
                 self.fit(len(data))
@@ -130,7 +125,8 @@ class _Writer:
                     return
                 continue
             if self.after_literals or len(data) <= 3:
-                # a match that copies nothing: it ends a literal run, and carries up to three literals
+                # a match that copies nothing: it ends a literal run, and carries up to three
+                # literals
                 take = len(data) if len(data) <= 3 else 0
                 self.fit(3 + take)
                 self.out += bytes((0x11, take, 0)) + data[:take]
@@ -149,6 +145,7 @@ class _Writer:
             self.after_literals, self.trail, data = True, None, data[take:]
 
     def match(self, length: int, distance: int) -> None:
+        """A match of LENGTH bytes DISTANCE back."""
         for packet in _match(length, distance):
             self.fit(len(packet))
             self.trail = len(self.out) + len(packet) - 2

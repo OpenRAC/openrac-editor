@@ -1,5 +1,7 @@
 """effects.py on hand-built level programs and effect texture tables; no disc data."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import math
 import struct
@@ -42,6 +44,7 @@ class FindBall(unittest.TestCase):
 
 class EffectTexture(unittest.TestCase):
     def level(self, count: int) -> SimpleNamespace:
+        """A level whose index lists COUNT effects."""
         index = bytearray(0x100)
         struct.pack_into("<2i", index, 0x58, count, 0x80)
         struct.pack_into("<i", index, 0x68, 0x10)
@@ -75,6 +78,7 @@ def gate_program(outer_x: float = 0.0) -> bytes:
 
 class ElectricGate(unittest.TestCase):
     def level(self, program: bytes, version: str = "ntsc", number: int = 5) -> SimpleNamespace:
+        """A level with PROGRAM as its overlay."""
         return SimpleNamespace(id=number, version=version, stored={"overlay": program})
 
     def test_the_beams_are_read_by_the_discs_addresses(self):

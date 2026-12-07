@@ -4,20 +4,13 @@
 
 The same output as Ratchet & Clank's packer (pack.py), for the port's `--mods`:
 
-    <out>/level_NN/gameplay_<version>.wad   the level's gameplay file, compressed
-    <out>/level_NN/header_<version>.bin     the level header's sector, when the file outgrew its place
-    <out>/patches.tsv, virtual.tsv          the disc sectors each file replaces, and the sectors past the disc
-    <out>/changes.txt                       what was changed, in words
-    <out>/packed.json                       the game and disc it was packed from
-
-A Going Commando level header sits in the table of contents (wads.py); its gameplay range is
-relative to the level file's first sector. What it packs, for now: mobys moved, turned, scaled or
-given other values (the rc1_* metadata). A moby added, deleted or given another class is listed
-as not packed: those rewrite the tables that name mobys by their place (Ratchet & Clank's
-gameplay.py), which Going Commando's gameplay file lays out otherwise.
+More in docs/TOOLS.md, pack_later.py.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from typing import TYPE_CHECKING
 import json
 import struct
 from pathlib import Path
@@ -31,6 +24,9 @@ from mobys import moby_instances
 from pack import (GAME_FRAME, apply, same, scene_mobys, validate_packed_visibility, virtual_range)
 import progress_line
 from wadpack import compress
+
+if TYPE_CHECKING:
+    from wads import WadDisc
 
 GAMEPLAY_FIELD = 0x20   # the level header's gameplay range: sector (from the file's first), count
 
@@ -72,7 +68,7 @@ def pack_level(gameplay: bytes, scene: str, fmt: games.Format) -> tuple[bytes, l
     return bytes(edited), changes, problems
 
 
-def pack(source, survey: dict, project: Path, out: Path) -> tuple[int, int]:
+def pack(source: WadDisc, survey: dict, project: Path, out: Path) -> tuple[int, int]:
     """Writes OUT from the scenes of PROJECT for SOURCE (wads.WadDisc). Returns (levels packed, mobys changed)."""
     fmt = games.FORMATS[survey["game"]]
     key = survey["version"]
@@ -81,6 +77,7 @@ def pack(source, survey: dict, project: Path, out: Path) -> tuple[int, int]:
     next_virtual = [0x10000000]
 
     def scene_of(entry: dict) -> Path | None:
+        """The scene of level ENTRY in the project, or None."""
         name = f"level_{entry['id']:02}"
         return next((s for s in (project / "levels" / name / f"{name}.tscn",
                                  project / name / "levels" / name / f"{name}.tscn") if s.is_file()), None)

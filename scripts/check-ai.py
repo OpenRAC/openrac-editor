@@ -27,6 +27,7 @@ RULE_FILES = {"scripts/ai_rules.py", "scripts/check-ai.py", "scripts/commit-msg.
 
 
 def git(*args: str) -> str:
+    """The output of git ARGS in the repo."""
     return subprocess.run(["git", *args], cwd=ROOT, check=True, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, errors="replace").stdout
 
@@ -47,6 +48,7 @@ def added_lines(base: str) -> list[tuple[str, int, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Checks the change against the rules on AI tools; returns 1 when one is broken."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="compare with this revision (default: merge base with origin/main)")
     ap.add_argument("--title", help="a pull request title, checked as a commit subject")

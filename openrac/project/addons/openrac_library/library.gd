@@ -1,21 +1,17 @@
 @tool
 extends RefCounted
-## The Assets dock's library: the mobys, ties and shrubs of every level project the extractor
-## wrote, for any game and disc (dock.gd shows them, plugin.gd places them). Nothing here is
-## copied until an asset is used: then prepare() brings its model into this project.
-##
-## Where the projects are: a checkout keeps them in assets/levels/<game>/<disc>/level_NN, an
-## installed launcher in <install>/active/<game>/data/levels/<disc>. From this project's folder
-## the library finds the other discs of its game and the other games' folders beside it; the
-## editor's command line (after --) may add folders with --openrac-library DIR, and so may the
-## project setting openrac/library/folders.
-##
-## What an asset does when placed (status()):
-## - FULL: this level has its class, so it is the game's own moby, tie or shrub (the class scene
-##   or model of this level is placed, and pack writes a record);
-## - LOOK: anything else, placed as static scenery under Game/StaticAssets (openrac/tools/static_assets.py
-##   bakes it into the level's terrain at pack, with collision when rc1_static_collision is on).
+## The Assets dock's library: the mobys, ties and shrubs of every level project the extractor wrote,
+## for any game and disc (dock.gd shows them, plugin.gd places them). Nothing is copied until an
+## asset is used: then prepare() brings its model into this project.
+## Where it looks and what a placed asset becomes: docs/ADDONS.md.
 
+## The readable asset names of each game (names/<game>.tsv), read once.
+static var names_by_game: Dictionary = {}
+
+## Each level folder's placed moby classes, by its scene's time: {dir: [time, {class: true}]}.
+static var placed_cache: Dictionary = {}
+
+## The asset kinds, as their folders are named.
 const KINDS: PackedStringArray = ["mobys", "ties", "shrubs"]
 
 ## Each game's name, as the dock shows it (games/<game>/game.json's title).
@@ -28,6 +24,7 @@ const GAME_TITLES: Dictionary = {"rac1": "Ratchet & Clank", "rac2": "Ratchet & C
 const DISC_NAMES: Dictionary = {"pal": "Europe", "pal1": "Europe v1.00", "ntsc": "USA",
 	"ntsc2": "USA v2.00", "jp": "Japan"}
 
+## What placing an asset does (status()).
 const FULL: String = "full"
 const LOOK: String = "look"
 
@@ -48,12 +45,15 @@ const FOLDERS_SETTING: String = "openrac/library/folders"
 ## ("kind<TAB>class<TAB>name", then the model's front when front_of() guesses it wrong: x, -x, y
 ## or -y), read once.
 const NAMES_DIR: String = "res://addons/openrac_library/names"
-static var names_by_game: Dictionary = {}
+
+## A 1x1 white PNG, in base64.
+const WHITE_PNG: String = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+
+## How thin a model is on y, against its other sides, to count as flat (front_of()).
+const FLAT: float = 0.35
 
 
-# =============================================================================
-# WHERE THINGS ARE
-# =============================================================================
+# --- Where things are ---
 
 ## This project's game and disc, from where it sits: {"game", "disc", "games"}, where "games" is
 ## the folder that holds the game folders (assets/levels, or <install>/active).
@@ -75,7 +75,8 @@ static func game_folders(project_dir: String, extra: PackedStringArray = PackedS
 	var games: String = String(here["games"])
 
 	for game in DirAccess.get_directories_at(games):
-		var folder: String = games.path_join(game).path_join("data/levels") if here["installed"] else games.path_join(game)
+		var folder: String = (games.path_join(game).path_join("data/levels") if here["installed"]
+				else games.path_join(game))
 		if DirAccess.dir_exists_absolute(folder):
 			add_folder(found, game, folder)
 
@@ -87,6 +88,7 @@ static func game_folders(project_dir: String, extra: PackedStringArray = PackedS
 	return found
 
 
+## Adds the assets of FOLDER to FOUND under GAME.
 static func add_folder(found: Dictionary, game: String, folder: String) -> void:
 	var list: Array = found.get(game, [])
 	if not list.has(folder):
@@ -115,7 +117,8 @@ static func levels_in(game: String, folder: String) -> Array:
 	var levels: Array = []
 
 	for disc in DirAccess.get_directories_at(folder):
-		if disc.begins_with(".") or Array(SKIPPED_SUFFIXES).any(func(suffix: String) -> bool: return disc.ends_with(suffix)):
+		var skipped: bool = Array(SKIPPED_SUFFIXES).any(func(suffix: String) -> bool: return disc.ends_with(suffix))
+		if disc.begins_with(".") or skipped:
 			continue
 
 		var disc_dir: String = folder.path_join(disc)
@@ -185,9 +188,7 @@ static func level_name(title: String, every_level: bool) -> String:
 	return name.left(name.rfind(" (")) if name.contains(" (") else name
 
 
-# =============================================================================
-# ASSETS
-# =============================================================================
+# --- Assets ---
 
 ## A level's assets: [{"kind", "class", "name", "model", "scene", "scale", "game", "disc", "level",
 ## "level_name", "dir"}], mobys first, by class. "model" is the class's .glb (absolute), "scene" its
@@ -204,7 +205,8 @@ static func assets_of(level: Dictionary) -> Array:
 		var prefix: String = kind.trim_suffix("s") + "_"
 
 		for file in DirAccess.get_files_at(folder):
-			if not file.begins_with(prefix) or file.get_extension() != "glb" or not file.get_basename().trim_prefix(prefix).is_valid_int():
+			if (not file.begins_with(prefix) or file.get_extension() != "glb"
+					or not file.get_basename().trim_prefix(prefix).is_valid_int()):
 				continue
 
 			var number: int = file.get_basename().trim_prefix(prefix).to_int()
@@ -266,8 +268,8 @@ static func status(asset: Dictionary, here: Dictionary) -> String:
 	return FULL if classes.has(int(asset["class"])) else LOOK
 
 
-## Why ASSET cannot come into the level HERE with its own class and logic (editor/foreign_classes.py),
-## or "" when it can.
+## Why ASSET cannot come into the level HERE with its own class and logic
+## (editor/foreign_classes.py), or "" when it can.
 static func import_refusal(asset: Dictionary, here: Dictionary) -> String:
 	if asset.is_empty() or here.is_empty():
 		return "Open a level first."
@@ -298,8 +300,8 @@ static func import_refusal(asset: Dictionary, here: Dictionary) -> String:
 
 
 ## Why ASSET cannot come into the level HERE with a simple move of the editor (walk, patrol, follow
-## Ratchet...) in place of its own logic, or "" when it can: any object of this level, and any object
-## of another level of the disc, made by the game even (its class's code never runs then).
+## Ratchet...) in place of its own logic, or "" when it can: any object of this level, and any
+## object of another level of the disc, made by the game even (its class's code never runs then).
 static func simple_refusal(asset: Dictionary, here: Dictionary) -> String:
 	if asset.is_empty() or here.is_empty():
 		return "Open a level first."
@@ -358,11 +360,14 @@ static func original_classes(dir: String, level: int) -> Variant:
 	var text: String = FileAccess.get_file_as_string(scene)
 	var by_id: Dictionary = {}
 
-	for hit in RegEx.create_from_string("\\[ext_resource[^\\]]*mobys/moby_(\\d+)\\.tscn\"[^\\]]*id=\"([^\"]+)\"").search_all(text):
+	var resource := RegEx.create_from_string(
+			"\\[ext_resource[^\\]]*mobys/moby_(\\d+)\\.tscn\"[^\\]]*id=\"([^\"]+)\"")
+	for hit in resource.search_all(text):
 		by_id[hit.get_string(2)] = hit.get_string(1).to_int()
 
 	var found: Dictionary = {}
-	var node := RegEx.create_from_string("\\[node [^\\]]*parent=\"Game/Mobys\" instance=ExtResource\\(\"([^\"]+)\"\\)\\]((?:(?!\\n\\[)[\\s\\S])*)")
+	var node := RegEx.create_from_string(
+			"\\[node [^\\]]*parent=\"Game/Mobys\" instance=ExtResource\\(\"([^\"]+)\"\\)\\]((?:(?!\\n\\[)[\\s\\S])*)")
 
 	for hit in node.search_all(text):
 		if by_id.has(hit.get_string(1)) and hit.get_string(2).contains("metadata/rc1_index"):
@@ -370,10 +375,6 @@ static func original_classes(dir: String, level: int) -> Variant:
 
 	placed_cache[key] = [time, found]
 	return found
-
-
-## Each level folder's placed moby classes, by its scene's time: {dir: [time, {class: true}]}.
-static var placed_cache: Dictionary = {}
 
 
 ## The moby classes placed in the level at DIR (its scene's moby_<class>.tscn resources), or null
@@ -417,7 +418,8 @@ static func here_of(scene_path: String) -> Dictionary:
 		for file in DirAccess.get_files_at(dir.path_join(kind)):
 			var number: String = file.get_basename().trim_prefix(prefix)
 
-			if file.begins_with(prefix) and number.is_valid_int() and file.get_extension() == ("tscn" if kind == "mobys" else "glb"):
+			var wanted: String = "tscn" if kind == "mobys" else "glb"
+			if file.begins_with(prefix) and number.is_valid_int() and file.get_extension() == wanted:
 				by_class[number.to_int()] = dir.path_join(kind).path_join(file)
 
 		classes[kind] = by_class
@@ -426,9 +428,7 @@ static func here_of(scene_path: String) -> Dictionary:
 		"dir": dir, "classes": classes}
 
 
-# =============================================================================
-# BRINGING AN ASSET IN
-# =============================================================================
+# --- Bringing an asset in ---
 
 ## The res:// file to place for ASSET in the level HERE: this level's own class scene or model for
 ## a FULL asset; else a static copy of its model under res://library (made once, imported).
@@ -597,10 +597,6 @@ static func scene_of(path: String) -> Node3D:
 	return scene
 
 
-## A 1x1 white PNG, in base64.
-const WHITE_PNG: String = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
-
-
 ## The .glb at PATH with its textures inside it as data, so that reading it never asks the editor
 ## to import a file (outside the project, or under SKINS_DIR); empty when it cannot be read.
 static func self_contained(path: String) -> PackedByteArray:
@@ -613,9 +609,11 @@ static func self_contained(path: String) -> PackedByteArray:
 		var uri: String = String(image.get("uri", ""))
 
 		if not uri.is_empty() and not uri.begins_with("data:"):
-			var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path.get_base_dir().path_join(uri).simplify_path())
+			var bytes: PackedByteArray = FileAccess.get_file_as_bytes(
+					path.get_base_dir().path_join(uri).simplify_path())
 			# A texture that is gone is drawn white, so the model still shows.
-			image["uri"] = "data:image/png;base64," + (Marshalls.raw_to_base64(bytes) if not bytes.is_empty() else WHITE_PNG)
+			image["uri"] = "data:image/png;base64," + (
+					Marshalls.raw_to_base64(bytes) if not bytes.is_empty() else WHITE_PNG)
 
 	return write_glb(glb["json"], glb["bin"])
 
@@ -649,10 +647,6 @@ static func front_of(path: String) -> Vector3:
 		return Vector3(0, 1, 0)
 
 	return Vector3(1, 0, 0)
-
-
-## How thin a model is on y, against its other sides, to count as flat (front_of()).
-const FLAT: float = 0.35
 
 
 ## The animations' names of the model at PATH, in order (a skin's: "seq_00"...).
@@ -705,9 +699,9 @@ static func import_files(files: PackedStringArray) -> void:
 	filesystem.reimport_files(files)
 
 
-## The model as static scenery (openrac/tools/static_assets.py validate()): no skin, no animation and no
-## bone weights, its mesh as it is stored (the class's bind pose). The skeleton's joints go too:
-## without the skin they are empty nodes, a long chain in the Level list.
+## The model as static scenery (openrac/tools/static_assets.py validate()): no skin, no animation
+## and no bone weights, its mesh as it is stored (the class's bind pose). The skeleton's joints go
+## too: without the skin they are empty nodes, a long chain in the Level list.
 static func still(json: Dictionary) -> void:
 	json.erase("skins")
 	json.erase("animations")
@@ -898,8 +892,10 @@ static func named_front(game: String, kind: String, number: int) -> String:
 ## The side of ASSET's model to show and turn to the camera, in its own axes: the names table's
 ## when it gives one, else front_of()'s guess.
 static func front_for(asset: Dictionary) -> Vector3:
-	var named: String = named_front(String(asset.get("game", "")), String(asset.get("kind", "")), int(asset.get("class", -1)))
-	var sides: Dictionary = {"x": Vector3(1, 0, 0), "-x": Vector3(-1, 0, 0), "y": Vector3(0, 1, 0), "-y": Vector3(0, -1, 0)}
+	var named: String = named_front(String(asset.get("game", "")), String(asset.get("kind", "")),
+			int(asset.get("class", -1)))
+	var sides: Dictionary = {"x": Vector3(1, 0, 0), "-x": Vector3(-1, 0, 0), "y": Vector3(0, 1, 0),
+			"-y": Vector3(0, -1, 0)}
 
 	if sides.has(named):
 		return sides[named]

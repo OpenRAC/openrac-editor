@@ -6,6 +6,8 @@ the library headless in Godot, so only when told where Godot is (no disc needed)
     OPENRAC_GODOT=/path/to/godot python3 -m unittest test_library_dock
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -27,6 +29,7 @@ HERE = Path(__file__).parent
 def png() -> bytes:
     """A 1x1 white PNG."""
     def chunk(kind: bytes, data: bytes) -> bytes:
+        """A PNG chunk."""
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff")) + chunk(b"IEND", b""))
@@ -46,8 +49,10 @@ def glb(skinned: bool) -> bytes:
     for part in parts:
         views.append({"buffer": 0, "byteOffset": offset, "byteLength": len(part)})
         offset += len(part)
-    accessors = [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]},
-                 {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC2"}]
+    accessors = [
+        {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]},
+        {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC2"},
+    ]
     attributes = {"POSITION": 0, "TEXCOORD_0": 1}
     doc = {"asset": {"version": "2.0"}, "scene": 0,
            "images": [{"uri": "../textures/t.png"}], "textures": [{"source": 0}],
@@ -128,7 +133,8 @@ class LibraryOnProjects(unittest.TestCase):
             self.assertEqual(result["place"], {"game": "rac1", "disc": "ntsc"})
             self.assertEqual(sorted(result["levels"]), ["rac1 ntsc 5 Rilgar", "rac1 pal 3 Kerwan",
                                                         "rac3 ntsc 1 Veldin"])
-            # The same class in this game is the game's own; another class, or another game's, is a look.
+            # The same class in this game is the game's own; another class, or another game's, is a
+            # look.
             self.assertEqual(result["status"], {"rac1/pal/mobys/10": "full", "rac1/pal/mobys/75": "look",
                                                 "rac1/pal/ties/1000": "full", "rac1/pal/ties/682": "look",
                                                 "rac3/ntsc/mobys/10": "look", "rac1/ntsc/mobys/10": "full",
@@ -141,12 +147,15 @@ class LibraryOnProjects(unittest.TestCase):
             # logic from there (pack.py), placed nowhere it is scenery (made_only).
             self.assertEqual(result["made_only"], [False, True])
 
-            # The copy: still, its texture beside it by the same relative path, and static_assets takes it.
+            # The copy: still, its texture beside it by the same relative path, and static_assets
+            # takes it.
             copy = here / "library" / "rac1" / "pal" / "level_03" / "mobys" / "moby_75.glb"
             self.assertTrue((copy.parent.parent / "textures" / "t.png").is_file())
             document = static_assets.read_model(copy, here)
             static_assets.validate(document)
-            self.assertEqual(sum(len(order) // 3 for _, order, _ in static_assets.triangles(document, gltf_read.trs())), 1)
+            self.assertEqual(
+                sum(len(order) // 3 for _, order, _ in static_assets.triangles(document, gltf_read.trs())), 1
+            )
             self.assertEqual(json.loads(copy.with_suffix(".source.json").read_text(encoding="utf-8"))["class"], 75)
             # Its indices stay whole numbers (Godot reads every JSON number as a float).
             self.assertIsInstance(document.doc["accessors"][0]["count"], int)

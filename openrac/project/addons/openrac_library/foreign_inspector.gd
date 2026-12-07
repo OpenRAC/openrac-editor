@@ -4,13 +4,14 @@ extends EditorInspectorPlugin
 ## level (rc1_foreign_level metadata, the Assets dock's "Add with its own logic"): where its logic
 ## runs from, and what to expect of it. editor/foreign_classes.py packs it.
 
-const BehaviourInspector = preload("behaviour_inspector.gd")
-
 ## Where the switch's changes go, so Ctrl+Z takes them back (plugin.gd sets it).
 var undo_redo: EditorUndoRedoManager
 
 ## A level's name by its number, or "" (the dock knows the levels read).
 var level_name: Callable = func(_level: int) -> String: return ""
+
+## The behaviours' Inspector section, whose rows this one shares.
+const BehaviourInspector = preload("behaviour_inspector.gd")
 
 
 func _can_handle(object: Object) -> bool:
@@ -45,7 +46,8 @@ func section(node: Node3D) -> Control:
 	var level: int = int(node.get_meta("rc1_foreign_level", -1))
 	var name: String = String(level_name.call(level))
 	text.text = ("[b]From another level[/b]\nActs like it does in level %02d%s. "
-		+ "[color=#9aa4b2]What it needs comes with it. Sounds and texts are this level's.[/color]") % [level, "" if name.is_empty() else " (%s)" % name]
+		+ "[color=#9aa4b2]What it needs comes with it. Sounds and texts are this level's.[/color]") \
+				% [level, "" if name.is_empty() else " (%s)" % name]
 	var box := VBoxContainer.new()
 	box.add_child(text)
 	box.add_child(partial_toggle(node))
@@ -53,10 +55,8 @@ func section(node: Node3D) -> Control:
 	return panel
 
 
-## The switch for a level short of class slots (rc1_foreign_partial): by default the pack refuses a
-## class whose classes do not all fit, and names the levels where they do; switched on, the class
-## comes without the ones it makes that do not fit (shots, effects, parts it adds), which then do
-## not appear.
+## The switch for a level short of class slots (rc1_foreign_partial): off, the pack refuses a class
+## whose classes do not all fit; on, it comes without the ones it makes that do not fit.
 func partial_toggle(node: Node) -> Control:
 	var check := CheckBox.new()
 	check.text = "Leave Out Extras"

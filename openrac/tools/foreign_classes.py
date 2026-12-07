@@ -6,18 +6,13 @@ editor draws it at (its own scale is the node's over that). The port registers t
 data as its own level's core has it, and runs its update in its own level's program, swapped in for
 the call (port/game/rac1/host/foreign_class.c). Pack writes, beside the level's placements:
 
-    <out>/level_NN/classes.tsv           one "class<TAB>level" a line
-    <out>/level_NN/classes/<class>.bin   the class's data from its level's core
-
-and places the moby with a copy of the first moby of that class in its own level: its fields and its
-pvar block. The mobys its links name there come with it (linked), as does each class its update
-can make that the level lacks (spawns.py), and its level's tables, moved to where it stands, go
-to worlds.bin (world, write_worlds). Rac1 only, on any of its discs. Any level's class can come
-into any other: only its level's data is swapped in for the call, and every level's data ends
-below every level's program end.
+More in docs/TOOLS.md, foreign_classes.py.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from typing import TYPE_CHECKING
 from dataclasses import dataclass, field
 import math
 import os
@@ -29,6 +24,10 @@ import groups as group_words
 import positions
 from mobys import FIELDS, RECORD, moby_instances
 from pack import scene_mobys
+
+if TYPE_CHECKING:
+    from level import Level
+    from wads import WadDisc
 
 LEVELS = 19
 DISCS = ("ntsc", "pal", "pal1", "jp")   # the port runs them on each (rac1_version.h, RAC1_FOREIGN_CLASSES)
@@ -54,7 +53,10 @@ class Donor:
 SET_PIECES = {
     (1843, 17): "this ship gets its path from the fleet turret (class 347); place the turret, it brings its ships",
     (1319, 11): "this ship gets its path from the oil tanker (class 1264); place the tanker, it brings its ships",
-    (654, 16): "it plays one of Kalebo III's scenes and points the camera at that level's cameras; give it simple logic",
+    (
+        654,
+        16,
+    ): "it plays one of Kalebo III's scenes and points the camera at that level's cameras; give it simple logic",
     (1130, 8): "its talk runs Batalia's own menus, which loop on another level; give it simple logic (talk)",
 }
 
@@ -108,7 +110,7 @@ def level_list(levels: list[int]) -> str:
     return ", ".join(out)
 
 
-def levels_with_room(disc, survey: dict, classes: set[int], here: int) -> list[int]:
+def levels_with_room(disc: WadDisc, survey: dict, classes: set[int], here: int) -> list[int]:
     """The levels (not HERE) whose free class slots hold all of CLASSES they lack."""
     from level import load_level
     out = []
@@ -201,7 +203,7 @@ def linked(level: int, gameplay: bytes, first: Donor) -> list[Donor]:
     return out
 
 
-def class_blob(level, class_id: int) -> bytes:
+def class_blob(level: Level, class_id: int) -> bytes:
     """CLASS_ID's data in LEVEL's core (a level.Level), as the level's loader registers it: empty
     for a class with none (a controller or trigger with no model), which the game registers so."""
     for entry in level.table(0x18, 32):
@@ -213,7 +215,9 @@ def class_blob(level, class_id: int) -> bytes:
 
 def check(here: int, there: int, class_id: int, own_logic: bool = True) -> None:
     """ValueError when CLASS_ID cannot come from level THERE into level HERE."""
-    if own_logic and (class_id, there) in SET_PIECES and not os.environ.get("OPENRAC_PACK_SET_PIECES"):   # (testing them)
+    if (
+        own_logic and (class_id, there) in SET_PIECES and not os.environ.get("OPENRAC_PACK_SET_PIECES")
+    ):  # (testing them)
         raise ValueError(f"class {class_id}: {SET_PIECES[(class_id, there)]}")
     if not 0 <= there < LEVELS:
         raise ValueError(f"class {class_id}: there is no level {there}")
@@ -271,10 +275,12 @@ class Move:
         return Move(turn, here["x"] - x, here["y"] - y, here["z"] - there["z"])
 
     def vector(self, x: float, y: float, z: float) -> tuple[float, float, float]:
+        """The vector (X, Y, Z) turned by the move."""
         c, s = math.cos(self.turn), math.sin(self.turn)
         return x * c - y * s, x * s + y * c, z
 
     def point(self, x: float, y: float, z: float) -> tuple[float, float, float]:
+        """The point (X, Y, Z) turned and moved."""
         x, y, z = self.vector(x, y, z)
         return x + self.dx, y + self.dy, z + self.dz
 
@@ -343,15 +349,18 @@ def world(gameplay: bytes, move: Move) -> tuple[list[int], list[tuple[int, int, 
     head = struct.unpack_from(f"<{gp.SECTIONS}i", gameplay, 0)
 
     def word(pointer: int) -> int:
+        """The header word at POINTER."""
         return head[pointer // 4]
 
     def put(piece: bytes) -> int:
+        """Appends PIECE, 16-byte aligned; returns where it starts."""
         data.extend(bytes(-len(data) % 16))
         at = len(data)
         data.extend(piece)
         return at
 
     def table(global_: int, at: int | None, count: int) -> None:
+        """Adds the relocation of a table of COUNT entries at AT."""
         sets.append((global_, 0, 0 if at is None else at, 0 if at is None else 1))
         sets.append((global_ + 1, 0, count, 0))
 
@@ -416,15 +425,9 @@ def world(gameplay: bytes, move: Move) -> tuple[list[int], list[tuple[int, int, 
 
 
 def write_worlds(out: Path, placed: list[tuple[list[tuple[dict, Donor]], bytes]]) -> list[str]:
-    """worlds.bin in OUT (the packed level's folder): for each imported moby (its record here and
-    its Donor, then the same for each moby it brought along; its level's gameplay file), its
-    level's tables moved to where it stands, and the mobys that use them.
-
-        "ORWD", 1, worlds, bindings
-        worlds   {at, size, relocs, sets}: at `at`, its relocs (u32 offsets in its data of words
-                 its address is added to), its sets {global, index, value, value is an offset},
-                 its data (`size` bytes)
-        bindings {class, world, x, y}: the moby of that class packed at that x and y"""
+    """Writes OUT/worlds.bin: for each imported moby (and each moby it brought along), its level's
+    tables moved to where it stands, and the mobys that use them. Layout: docs/TOOLS.md,
+    foreign_classes.py."""
     path = out / "worlds.bin"
     if not placed:
         if path.exists():

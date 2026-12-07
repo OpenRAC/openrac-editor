@@ -6,17 +6,6 @@ extends EditorPlugin
 ## (level_faces.gd says how; editor/collision_scene.py packs them); a class's collision is edited
 ## as its class scene's Collision children (class_collision.gd).
 
-const Dock = preload("dock.gd")
-const LevelFaces = preload("level_faces.gd")
-const ClassCollision = preload("class_collision.gd")
-const Surfaces = preload("surfaces.gd")
-## The Assets panel's glTF reading and writing (both addons come with every level project).
-const Library = preload("../openrac_library/library.gd")
-
-# =============================================================================
-# VARIABLES
-# =============================================================================
-
 ## The dock.
 var dock: Dock
 
@@ -26,7 +15,8 @@ var scene_root: Node
 ## The level's collision, or null when the scene has none.
 var faces: LevelFaces
 
-## The overlay's root (not saved: it has no owner), under the level's Game node or the class scene's root.
+## The overlay's root (not saved: it has no owner), under the level's Game node or the class scene's
+## root.
 var overlay: Node3D
 
 ## The overlay's mesh of every face.
@@ -83,9 +73,13 @@ var dropped_models: PackedStringArray = PackedStringArray()
 ## Where the next model goes: a point in the world, or null for in front of the 3D view's camera.
 var drop_point: Variant = null
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
+## Scripts the plugin uses.
+const Dock = preload("dock.gd")
+const LevelFaces = preload("level_faces.gd")
+const ClassCollision = preload("class_collision.gd")
+const Surfaces = preload("surfaces.gd")
+## The Assets panel's glTF reading and writing (both addons come with every level project).
+const Library = preload("../openrac_library/library.gd")
 
 ## How far the mouse moves before a click becomes a box.
 const DRAG_THRESHOLD: float = 6.0
@@ -123,9 +117,6 @@ const GAME_GENERATOR: String = "OpenRAC editor"
 ## How far in front of the 3D view's camera a model goes, at least, in the game's units.
 const PLACE_DISTANCE: float = 12.0
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _enter_tree() -> void:
 	dock = Dock.new()
@@ -551,7 +542,8 @@ func model_place(path: String, model: Node3D, game: Node3D) -> Transform3D:
 	var flat_front := Vector3(front.x, 0, front.z)
 	if flat_front.is_zero_approx():
 		return Transform3D(up, at)
-	return Transform3D(Basis(Vector3.UP, flat_front.normalized().signed_angle_to(to_camera.normalized(), Vector3.UP)) * up, at)
+	return Transform3D(Basis(Vector3.UP,
+			flat_front.normalized().signed_angle_to(to_camera.normalized(), Vector3.UP)) * up, at)
 
 
 ## Whether the glTF file at PATH is one of the game's own models, which the extractor writes.
@@ -564,7 +556,8 @@ static func is_game_model(path: String) -> bool:
 ## The bounds of every mesh under NODE, in NODE's own space.
 static func model_bounds(node: Node3D) -> AABB:
 	var bounds := AABB()
-	for child in node.find_children("*", "VisualInstance3D", true, false) + ([node] if node is VisualInstance3D else []):
+	for child in node.find_children("*", "VisualInstance3D", true,
+			false) + ([node] if node is VisualInstance3D else []):
 		var visual := child as VisualInstance3D
 		var transform: Transform3D = Transform3D.IDENTITY
 		var walk: Node = visual
@@ -1012,7 +1005,8 @@ func open_class_scene() -> void:
 	EditorInterface.open_scene_from_path(selected_node.scene_file_path)
 
 
-## Applies the part editor's values (radius, height, x, y, z, queries, surface) to the selected part.
+## Applies the part editor's values (radius, height, x, y, z, queries, surface) to the selected
+## part.
 func apply_part(values: Dictionary) -> void:
 	var node := selected_node as MeshInstance3D
 	var history := get_undo_redo()
@@ -1049,13 +1043,13 @@ func apply_part(values: Dictionary) -> void:
 
 
 ## One property change, both ways.
-func property(history: EditorUndoRedoManager, target: Object, key: String, value) -> void:
+func property(history: EditorUndoRedoManager, target: Object, key: String, value: Variant) -> void:
 	history.add_do_property(target, key, value)
 	history.add_undo_property(target, key, target.get(key))
 
 
 ## One metadata change, both ways.
-func meta(history: EditorUndoRedoManager, node: Node, key: String, value) -> void:
+func meta(history: EditorUndoRedoManager, node: Node, key: String, value: Variant) -> void:
 	history.add_do_method(node, "set_meta", key, value)
 
 	# A value that was not there goes again on undo.
@@ -1130,7 +1124,8 @@ func mesh_part(triangles: PackedVector3Array, kind: int) -> Node3D:
 	filesystem.reimport_files(PackedStringArray([path]))
 	var scene := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_REPLACE) as PackedScene
 
-	# The import may not be done yet in a busy editor: the file stays, and a second press uses a new one.
+	# The import may not be done yet in a busy editor: the file stays, and a second press uses a new
+	# one.
 	if scene == null:
 		dock.show_report("%s is still loading. Press again in a moment." % path)
 		return null

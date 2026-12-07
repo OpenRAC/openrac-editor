@@ -4,6 +4,15 @@ OpenRAC Editor is a fork of Godot 4.7.2 for OpenRAC's level editor. Keep changes
 each source change with an `OpenRAC Editor:` comment. Commits follow Conventional Commits
 (`type(scope): summary`).
 
+## Code
+
+Every change follows [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md). The `conventions`
+workflow checks each pull request and push; run the same check before you commit:
+
+```sh
+python3 scripts/check-conventions.py
+```
+
 ## AI tools
 
 Work prepared with an AI agent is fine; what enters the history is yours:

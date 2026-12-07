@@ -6,7 +6,10 @@ execute bit in each archive, and starting the editor on its own on each system.
     python3 -m unittest test_platforms
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from types import ModuleType
 import ast
 import importlib.util
 import json
@@ -47,10 +50,13 @@ def folder_name(name: str) -> str:
 
 def tool_sources() -> list[Path]:
     """The editor's Python that runs on the player's computer (not its tests)."""
-    return sorted([p for p in HERE.glob("*.py") if not p.name.startswith("test_")] + list((REPO / "build").glob("*.py")))
+    return sorted(
+        [p for p in HERE.glob("*.py") if not p.name.startswith("test_")] + list((REPO / "build").glob("*.py"))
+    )
 
 
-def load_package():
+def load_package() -> ModuleType:
+    """build/package.py loaded as a module."""
     spec = importlib.util.spec_from_file_location("package", REPO / "build" / "package.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -127,6 +133,7 @@ class Text(unittest.TestCase):
 
 class Names(unittest.TestCase):
     def files(self) -> list[Path]:
+        """Every file of openrac/, relative to the repo."""
         return [p.relative_to(REPO) for p in OPENRAC.rglob("*") if "__pycache__" not in p.parts]
 
     def test_every_name_is_one_windows_can_hold(self):
@@ -283,6 +290,7 @@ if __name__ == "__main__":
 """
 
     def run_child(self, kind: str) -> tuple[list[str], str]:
+        """A child Python run of KIND: its printed lines and stderr."""
         with tempfile.TemporaryDirectory() as tmp:
             done = subprocess.run([sys.executable, "-c", self.CHILD, kind, tmp], cwd=HERE, capture_output=True,
                                   text=True, encoding="utf-8", errors="replace", timeout=300)
@@ -290,6 +298,7 @@ if __name__ == "__main__":
         return done.stdout.splitlines(), done.stderr
 
     def check(self, run: tuple[list[str], str]) -> None:
+        """Checks that a child RUN printed its two lines and no error."""
         lines, stderr = run
         self.assertEqual(len(lines), 2, lines)
         if lines[0].startswith("RuntimeError"):
@@ -312,8 +321,14 @@ if __name__ == "__main__":
     def test_every_function_given_to_the_pool_can_be_found_by_name(self):
         tree = ast.parse((HERE / "openrac_editor.py").read_text(encoding="utf-8"))
         top = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-        submitted = {n.args[0].id for n in ast.walk(tree) if isinstance(n, ast.Call)
-                     and isinstance(n.func, ast.Attribute) and n.func.attr == "submit" and isinstance(n.args[0], ast.Name)}
+        submitted = {
+            n.args[0].id
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr == "submit"
+            and isinstance(n.args[0], ast.Name)
+        }
         self.assertTrue(submitted)
         self.assertLessEqual(submitted, top, "a worker function must be a top-level one")
         self.assertLessEqual(submitted, set(oe.WORKER_FUNCTIONS), "Android's SubprocessPool runs only these")
@@ -323,6 +338,7 @@ if __name__ == "__main__":
 
 class FindingOpenRAC(unittest.TestCase):
     def find(self, root: Path | None, version: int = 1) -> subprocess.CompletedProcess:
+        """openrac_root.find() run in a child with ROOT as OPENRAC_ROOT."""
         env = {k: v for k, v in os.environ.items() if k != "OPENRAC_ROOT"}
         if root is not None:
             (root / "extractor").mkdir(parents=True, exist_ok=True)
@@ -330,7 +346,9 @@ class FindingOpenRAC(unittest.TestCase):
                                                                     encoding="utf-8", newline="\n")
             env["OPENRAC_ROOT"] = str(root) + os.sep
         env["PYTHONUTF8"] = "0"
-        env["PYTHONIOENCODING"] = "utf-8"  # only so the answer reaches the test; a console's code page is not under test
+        env["PYTHONIOENCODING"] = (
+            "utf-8"  # only so the answer reaches the test; a console's code page is not under test
+        )
         return subprocess.run([sys.executable, "-c", "import openrac_root; print(openrac_root.ROOT)"],
                               cwd=HERE, env=env, capture_output=True, text=True, encoding="utf-8")
 

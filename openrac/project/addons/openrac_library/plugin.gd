@@ -1,42 +1,10 @@
 @tool
 extends EditorPlugin
-## The OpenRAC assets plugin: the Assets dock (dock.gd) and placing what it gives. Editor tooling
-## only. library.gd finds the assets and brings them into the project; this file puts them where
-## the packer reads them:
-## - a class this level has goes under Game/Mobys, Game/Ties or Game/Shrubs, as the game's own;
-## - anything else goes under Game/StaticAssets as static scenery (openrac/tools/static_assets.py),
-##   with the class scale its own scene gives it and collision on for mobys and ties.
-## Godot's own drop (from the dock into the 3D view or the Scene dock) may put the node anywhere:
-## it is moved to its group right after, keeping where it was dropped.
-## behaviour_inspector.gd adds the Behaviour section to a moby's Inspector, foreign_inspector.gd the
-## Imported class section to a moby that came with its own logic from another level. play.gd puts
-## Play level on the toolbar.
-## voices_dock.gd is the Voices dock: the characters' lines spoken again by AI voice models.
-## draw_distance.gd draws ties and shrubs only as far as the game does in the editor's light mode.
+## The OpenRAC assets plugin: the Assets dock (dock.gd) and placing what it gives. library.gd finds
+## the assets; this file puts each where the packer reads it. Godot's own drop may put the node
+## anywhere: it is moved to its group right after. Details and the other parts: docs/ADDONS.md.
 
-const Dock = preload("dock.gd")
-const Library = preload("library.gd")
-const BehaviourInspector = preload("behaviour_inspector.gd")
-const ForeignInspector = preload("foreign_inspector.gd")
-const PlanetInspector = preload("planet_inspector.gd")
-const Play = preload("play.gd")
-const VoicesDock = preload("voices_dock.gd")
-const TerrainDock = preload("terrain_dock.gd")
-const DrawDistance = preload("draw_distance.gd")
-
-## The groups under Game, by kind, for an asset the level has.
-const GROUPS: Dictionary = {"mobys": "Mobys", "ties": "Ties", "shrubs": "Shrubs"}
-
-## Static scenery (openrac/tools/static_assets.py GROUP).
-const STATIC_GROUP: String = "StaticAssets"
-
-## How the undo steps that copy objects start (scene_tree_dock.cpp): "Duplicate Objects", "Paste
-## Next to ...", "Paste Inside ...", "Paste as Replacement".
-const COPY_ACTIONS: PackedStringArray = ["Duplicate", "Paste"]
-
-## How far in front of the 3D view's camera Add places an asset, in the game's units.
-const ADD_DISTANCE: float = 12.0
-
+## The docks and Inspector sections the plugin adds.
 var dock: Dock
 var behaviour_inspector: BehaviourInspector
 var foreign_inspector: ForeignInspector
@@ -74,6 +42,45 @@ var last_result: Dictionary = {}
 ## The level's tools for AI assistants (MCP), when the editor has its MCP server.
 var mcp_tools: Array[RefCounted] = []
 
+## Scripts the plugin uses.
+const Dock = preload("dock.gd")
+const Library = preload("library.gd")
+const BehaviourInspector = preload("behaviour_inspector.gd")
+const ForeignInspector = preload("foreign_inspector.gd")
+const PlanetInspector = preload("planet_inspector.gd")
+const Play = preload("play.gd")
+const VoicesDock = preload("voices_dock.gd")
+const TerrainDock = preload("terrain_dock.gd")
+const DrawDistance = preload("draw_distance.gd")
+
+## The groups under Game, by kind, for an asset the level has.
+const GROUPS: Dictionary = {"mobys": "Mobys", "ties": "Ties", "shrubs": "Shrubs"}
+
+## Static scenery (openrac/tools/static_assets.py GROUP).
+const STATIC_GROUP: String = "StaticAssets"
+
+## How the undo steps that copy objects start (scene_tree_dock.cpp): "Duplicate Objects", "Paste
+## Next to ...", "Paste Inside ...", "Paste as Replacement".
+const COPY_ACTIONS: PackedStringArray = ["Duplicate", "Paste"]
+
+## How far in front of the 3D view's camera Add places an asset, in the game's units.
+const ADD_DISTANCE: float = 12.0
+
+## The 3D view's camera as the editor starts a scene it has no saved view for: at the world's
+## middle.
+const FIRST_VIEW_DISTANCE: float = 4.0
+
+## Set on a scene whose lying assets were stood up (stand_up_lying()), so it is done once.
+const STOOD_UP: StringName = &"openrac_stood_up"
+
+# --- Godot's drop ---
+
+## The EditorInterface meta the editor's 3D view reads while one of the dock's assets is dragged in:
+## the model's axes in the world, so the drop stands up as in the game, its front to the camera.
+const DROP_BASIS: StringName = &"openrac_drop_basis"
+## And the model's front in its own axes (Library.front_for()).
+const DROP_FRONT: StringName = &"openrac_drop_front"
+
 
 func _enter_tree() -> void:
 	dock = Dock.new()
@@ -89,7 +96,8 @@ func _enter_tree() -> void:
 	brush_button.text = "Terrain brush"
 	brush_button.toggle_mode = true
 	brush_button.flat = true
-	brush_button.tooltip_text = "Paint on the ground: click or drag in the 3D view. Right drag still moves the camera. [ ] size, Esc to stop."
+	brush_button.tooltip_text = ("Paint on the ground: click or drag in the 3D view. Right drag still moves the "
+			+ "camera. [ ] size, Esc to stop.")
 	brush_button.toggled.connect(terrain.set_brush)
 	terrain.brush_changed = func(on: bool) -> void: brush_button.set_pressed_no_signal(on)
 	terrain.redraw = update_overlays
@@ -114,7 +122,8 @@ func _enter_tree() -> void:
 	register_mcp()
 
 
-## Gives the editor's MCP server (docs/MCP.md) the level's tools, cutscene tools, guides and prompts.
+## Gives the editor's MCP server (docs/MCP.md) the level's tools, cutscene tools, guides and
+## prompts.
 func register_mcp() -> void:
 	var mcp: Object = mcp_server()
 
@@ -142,7 +151,8 @@ static func add_planet_settings() -> void:
 			ProjectSettings.set_setting(entry[0], "")
 		ProjectSettings.set_initial_value(entry[0], "")
 		ProjectSettings.set_as_basic(entry[0], true)
-		ProjectSettings.add_property_info({"name": entry[0], "type": TYPE_STRING, "hint": PROPERTY_HINT_PLACEHOLDER_TEXT,
+		ProjectSettings.add_property_info({"name": entry[0], "type": TYPE_STRING,
+				"hint": PROPERTY_HINT_PLACEHOLDER_TEXT,
 			"hint_string": entry[1]})
 
 
@@ -188,7 +198,8 @@ func _forward_3d_gui_input(camera: Camera3D, event: InputEvent) -> int:
 	return AFTER_GUI_INPUT_STOP if terrain.handle_input(camera, event) else AFTER_GUI_INPUT_PASS
 
 
-## The brush circle over the 3D view (drawn whatever is selected: set_force_draw_over_forwarding_enabled()).
+## The brush circle over the 3D view (drawn whatever is selected:
+## set_force_draw_over_forwarding_enabled()).
 func _forward_3d_force_draw_over_viewport(overlay: Control) -> void:
 	if terrain != null:
 		terrain.draw_overlay(overlay)
@@ -305,18 +316,21 @@ static func mcp_server() -> Object:
 
 ## Where an add puts NODE: PLACE ({"position": game coordinates, "yaw": degrees about the game's
 ## up}) when given, else AT in front of the 3D view's camera, facing it.
-func placement(game: Node3D, asset: Dictionary, node: Node3D, camera: Camera3D, at: Vector3, place: Variant) -> Transform3D:
+func placement(game: Node3D, asset: Dictionary, node: Node3D, camera: Camera3D, at: Vector3,
+		place: Variant) -> Transform3D:
 	if place is Dictionary:
 		var position: Vector3 = place.get("position", Vector3.ZERO)
 		var turn := Basis(Vector3(0, 0, 1), deg_to_rad(float(place.get("yaw", 0.0))))
 		return game.global_transform * Transform3D(turn * node.basis, position)
 
 	if camera != null:
-		return Transform3D(facing(game.global_basis, at, camera.global_position, Library.front_for(asset)) * node.basis, at)
+		return Transform3D(facing(game.global_basis, at, camera.global_position, Library.front_for(asset)) * node.basis,
+				at)
 
 	return Transform3D(game.global_basis * node.basis, at)
 
 
+## Follows a new scene: the docks show its level.
 func handle_scene_changed(root: Node) -> void:
 	if dock != null:
 		dock.set_here(Library.here_of(root.scene_file_path) if root != null else {})
@@ -326,10 +340,6 @@ func handle_scene_changed(root: Node) -> void:
 		stand_up_lying.call_deferred()
 		Callable(DrawDistance, "apply_edited").call_deferred()
 		view_hero.call_deferred(root.get_instance_id(), 2)
-
-
-## The 3D view's camera as the editor starts a scene it has no saved view for: at the world's middle.
-const FIRST_VIEW_DISTANCE: float = 4.0
 
 ## A level opened for the first time shows the empty world's middle (0, 0, 0), often far from
 ## anything. Then the view goes to the hero's start, a little behind and above. A level with a saved
@@ -353,7 +363,8 @@ func view_hero(root_id: int, frames: int) -> void:
 	var hero: Node3D = null
 
 	for moby in mobys.get_children() if mobys != null else []:
-		if moby is Node3D and (int(moby.get_meta("rc1_class", -1)) == 0 or moby.scene_file_path.ends_with("/moby_0.tscn")):
+		if moby is Node3D and (int(moby.get_meta("rc1_class", -1)) == 0
+				or moby.scene_file_path.ends_with("/moby_0.tscn")):
 			hero = moby
 			break
 
@@ -379,10 +390,6 @@ func view_hero(root_id: int, frames: int) -> void:
 ## Deferred, so the editor has set its light mode first.
 func handle_settings_changed() -> void:
 	Callable(DrawDistance, "apply_edited").call_deferred()
-
-
-## Set on a scene whose lying assets were stood up (stand_up_lying()), so it is done once.
-const STOOD_UP: StringName = &"openrac_stood_up"
 
 
 ## Assets dragged in before drops stood up were saved as Godot dropped them: lying on their side,
@@ -489,10 +496,8 @@ static func add_look(moby: Node, look: Node3D) -> void:
 	look.owner = moby
 
 
-## A moby of another level (add_foreign) drawn with its skeleton and animations: its placed model is
-## a still copy (imported, so without a skin: importing a skinned model can bring the editor down),
-## so a "ForeignLook" child read from the full model, not imported and not saved, takes its place,
-## posed at the start of its first animation as the level's own mobys are.
+## A moby of another level drawn with its skeleton and animations: its placed model is a still
+## copy (a skinned import can crash the editor), so an unsaved "ForeignLook" child takes its place.
 func show_foreign_look(moby: Node) -> void:
 	if moby.has_node("ForeignLook"):
 		return
@@ -544,9 +549,7 @@ func prepare(asset: Dictionary) -> String:
 	return path
 
 
-# =============================================================================
-# PLACING
-# =============================================================================
+# --- Placing ---
 
 ## Adds ASSET in front of the 3D view's camera, as an undoable edit.
 func add_in_view(asset: Dictionary, place: Variant = null, job: String = "", behaviour: String = "") -> void:
@@ -582,7 +585,8 @@ func add_in_view(asset: Dictionary, place: Variant = null, job: String = "", beh
 
 	var node := scene.instantiate() as Node3D
 	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
-	var at: Vector3 = camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null else game.global_position
+	var at: Vector3 = (camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null
+			else game.global_position)
 	var group: Node3D = group_for(game, asset)
 	var make_group: bool = group.get_parent() == null
 	node.name = free_name(group, base_name(asset))
@@ -670,7 +674,8 @@ func add_as(asset: Dictionary, host_class: int, place: Variant = null, job: Stri
 	var node := host_scene.instantiate() as Node3D
 	var scale: float = float(asset["scale"])
 	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
-	var at: Vector3 = camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null else game.global_position
+	var at: Vector3 = (camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null
+			else game.global_position)
 	var group: Node3D = game.get_node_or_null(GROUPS["mobys"]) as Node3D
 	var make_group: bool = group == null
 
@@ -714,7 +719,8 @@ func add_as(asset: Dictionary, host_class: int, place: Variant = null, job: Stri
 	last_added = node
 	report(("Added %s: a %s of this level that looks like %s from %s. "
 		+ "Set its animations in Properties, then Play Level.") % [node.name,
-		host["name"], asset["name"], asset["level_name"] if not String(asset["level_name"]).is_empty() else "its level"])
+		host["name"], asset["name"],
+		asset["level_name"] if not String(asset["level_name"]).is_empty() else "its level"])
 
 
 ## Adds ASSET, a moby of another level of this disc, with its own class and logic: a moby of its
@@ -730,8 +736,10 @@ func add_foreign(asset: Dictionary, place: Variant = null, job: String = "", beh
 		report("Open a level first.", true)
 		return
 
-	# With a simple move its class's code never runs, so a class the game only makes from code comes too.
-	var refusal: String = Library.import_refusal(asset, here()) if behaviour.is_empty() else Library.simple_refusal(asset, here())
+	# With a simple move its class's code never runs, so a class the game only makes from code comes
+	# too.
+	var refusal: String = Library.import_refusal(asset,
+			here()) if behaviour.is_empty() else Library.simple_refusal(asset, here())
 
 	if not refusal.is_empty():
 		report(refusal, true)
@@ -755,7 +763,8 @@ func add_foreign(asset: Dictionary, place: Variant = null, job: String = "", beh
 
 	var node := scene.instantiate() as Node3D
 	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
-	var at: Vector3 = camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null else game.global_position
+	var at: Vector3 = (camera.global_position - camera.global_basis.z * ADD_DISTANCE if camera != null
+			else game.global_position)
 	var group: Node3D = game.get_node_or_null(GROUPS["mobys"]) as Node3D
 	var make_group: bool = group == null
 
@@ -765,7 +774,8 @@ func add_foreign(asset: Dictionary, place: Variant = null, job: String = "", beh
 
 	node.name = free_name(group, base_name(asset))
 	var undo_redo := get_undo_redo()
-	undo_redo.create_action(("Add %s with its actions" if behaviour.is_empty() else "Add %s with a simple move") % asset["name"], UndoRedo.MERGE_DISABLE, root)
+	var action: String = "Add %s with its actions" if behaviour.is_empty() else "Add %s with a simple move"
+	undo_redo.create_action(action % asset["name"], UndoRedo.MERGE_DISABLE, root)
 
 	if make_group:
 		undo_redo.add_do_method(game, "add_child", group)
@@ -799,9 +809,11 @@ func add_foreign(asset: Dictionary, place: Variant = null, job: String = "", beh
 	EditorInterface.get_selection().clear()
 	EditorInterface.get_selection().add_node(node)
 	last_added = node
-	var from: String = asset["level_name"] if not String(asset["level_name"]).is_empty() else "level %02d" % int(asset["level"])
+	var from: String = (asset["level_name"] if not String(asset["level_name"]).is_empty()
+			else "level %02d" % int(asset["level"]))
 	report(("Added %s with its actions from %s. Then Play Level." % [node.name, from]) if behaviour.is_empty() else
-		("Added %s from %s with a simple move: pick its animations in the Inspector. Then Play Level." % [node.name, from]))
+		("Added %s from %s with a simple move: pick its animations in the Inspector. Then Play Level." % [node.name,
+				from]))
 
 
 ## The group ASSET goes in under GAME; a new, parentless Node3D for a static group not made yet.
@@ -828,6 +840,7 @@ func base_name(asset: Dictionary) -> String:
 	return "%s_%s_%s_L%02d" % [name, asset["game"], asset["disc"], int(asset["level"])]
 
 
+## A node name under GROUP made from BASE that no child has yet.
 func free_name(group: Node, base: String) -> String:
 	var name: String = base
 	var suffix: int = 2
@@ -851,6 +864,7 @@ func add_metadata(undo_redo: EditorUndoRedoManager, node: Node3D, asset: Diction
 		int(asset["level"]), asset["kind"], int(asset["class"])])
 
 
+## What adding ASSET as NODE did, in words.
 func placed_report(asset: Dictionary, node: Node) -> String:
 	if Library.status(asset, here()) == Library.FULL:
 		return "Added %s, a %s of this level. Move it, then Play Level." % [node.name, asset["kind"].trim_suffix("s")]
@@ -859,17 +873,6 @@ func placed_report(asset: Dictionary, node: Node) -> String:
 		+ "Collision is %s.") % [node.name,
 		asset["level_name"] if not String(asset["level_name"]).is_empty() else "its level",
 		"on" if asset["kind"] != "shrubs" else "off"]
-
-
-# =============================================================================
-# GODOT'S DROP
-# =============================================================================
-
-## The EditorInterface meta the editor's 3D view reads while one of the dock's assets is dragged in: the
-## model's axes in the world, so the drop stands up as in the game, its front to the camera.
-const DROP_BASIS: StringName = &"openrac_drop_basis"
-## And the model's front in its own axes (Library.front_for()).
-const DROP_FRONT: StringName = &"openrac_drop_front"
 
 
 ## The game's models are z-up with their front on x, under Game's turn to Godot's y-up: a drop
@@ -883,6 +886,7 @@ func turn_drops_upright(front: Vector3 = Vector3(1, 0, 0)) -> void:
 		EditorInterface.set_meta(DROP_FRONT, front)
 
 
+## Stops the 3D view turning drops up (the asset's meta is cleared).
 func stop_turning_drops() -> void:
 	for meta in [DROP_BASIS, DROP_FRONT]:
 		if EditorInterface.has_meta(meta):
@@ -908,12 +912,14 @@ func in_view(game: Node3D, asset: Dictionary, size: Vector3 = Vector3.ONE, at: V
 	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
 
 	if camera == null:
-		return Transform3D(game.global_basis.orthonormalized().scaled_local(size), game.global_position if at == null else at)
+		return Transform3D(game.global_basis.orthonormalized().scaled_local(size),
+				game.global_position if at == null else at)
 
 	if at == null:
 		at = camera.global_position - camera.global_basis.z * ADD_DISTANCE
 
-	return Transform3D(facing(game.global_basis, at, camera.global_position, Library.front_for(asset)).scaled_local(size), at)
+	return Transform3D(facing(game.global_basis, at, camera.global_position,
+			Library.front_for(asset)).scaled_local(size), at)
 
 
 ## A node of a file the dock prepared: put it where it belongs once the drop has finished.
@@ -1025,12 +1031,13 @@ func settle() -> void:
 		var was: Transform3D = (node as Node3D).global_transform
 		var at: Transform3D = was
 
-		# Dropped on the Scene dock, not the 3D view: Godot leaves it at its parent's origin (far off,
-		# and lying when that parent is not under Game). Put in front of the camera, standing.
+		# Dropped on the Scene dock, not the 3D view: Godot leaves it at its parent's origin (far
+		# off, and lying when that parent is not under Game). Put in front of the camera, standing.
 		if (node as Node3D).position.is_zero_approx():
 			at = in_view(game, asset, at.basis.get_scale())
 		elif stood_up(game.global_basis, at.basis) != null:
-			# A Godot without the fork's drop turn lays it on its side: stand it where it was dropped.
+			# A Godot without the fork's drop turn lays it on its side: stand it where it was
+			# dropped.
 			at = Transform3D(in_view(game, asset, at.basis.get_scale(), at.origin).basis, at.origin)
 
 		if old_parent != group:
@@ -1048,7 +1055,8 @@ func settle() -> void:
 			undo_redo.add_undo_property(node, "global_transform", was)
 		else:
 			if not String(node.name).begins_with(base_name(asset)):
-				# Dropped next to a selected asset, so already in its group: only its name is Godot's.
+				# Dropped next to a selected asset, so already in its group: only its name is
+				# Godot's.
 				undo_redo.add_do_property(node, "name", free_name(group, base_name(asset)))
 				undo_redo.add_undo_property(node, "name", node.name)
 

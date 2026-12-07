@@ -1,5 +1,7 @@
 """skins.py: a moby drawn as another level's or game's model, written beside the packed level."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import tempfile
@@ -11,6 +13,7 @@ from test_library_dock import glb, png
 
 
 def scene(skin: str, animations: str = "[2, -1]") -> str:
+    """A level scene with one moby wearing SKIN."""
     return ('[gd_scene format=3]\n\n'
             '[ext_resource type="PackedScene" path="res://levels/level_05/mobys/moby_10.tscn" id="1_v"]\n'
             f'[ext_resource type="PackedScene" path="{skin}" id="2_s"]\n\n'
@@ -46,7 +49,9 @@ class Skins(unittest.TestCase):
     def test_written_with_its_model_and_textures(self):
         text = scene("res://library/rac1/pal/level_03/mobys/moby_75.skin.glb")
         self.assertEqual([n["name"] for n in skins.skinned(text)], ["Vendor_as_RedShip"])
-        changes, problems = skins.write_skins(self.project, text, self.out, {"Vendor_as_RedShip": 300, "Vendor_0003": 3})
+        changes, problems = skins.write_skins(
+            self.project, text, self.out, {"Vendor_as_RedShip": 300, "Vendor_0003": 3}
+        )
         self.assertEqual(problems, [])
         self.assertEqual(changes, ["Vendor_as_RedShip: drawn as rac1/pal/level_03/mobys/75"])
         doc = json.loads((self.out / "skins.json").read_text(encoding="utf-8"))

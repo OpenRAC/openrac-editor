@@ -8,12 +8,7 @@ chunks (port/assets/disc/scene.h has the layout, from ReRAC). A chunk is WAD-com
 tangent of half the field of view), its actors (a moby class, a position per 30 Hz frame and the
 joint frames of its own animation) and its subtitles in five languages.
 
-What a .cutscene keeps: the camera key per tick (cuts as cuts, the field of view), each actor's
-class and place per frame and its own animation (every joint per 30 Hz frame, in poses/ beside
-the file: the scene's frames, so the actors move and turn as in the game), the subtitles, the
-speech as WAV per language.
-
-    python3 editor/game_scenes.py DISC.iso --level 3 --out DIR [--scene K]
+More in docs/TOOLS.md, game_scenes.py.
 """
 
 from __future__ import annotations
@@ -50,7 +45,7 @@ GAME_LETTERS = {0x84: "á", 0x85: "à", 0x86: "â", 0x87: "ä", 0x8C: "é", 0x8D
                 0xA4: "ú", 0xA5: "ù", 0xA6: "û", 0xA7: "ü", 0x80: "Á", 0x81: "À", 0x82: "Â", 0x83: "Ä",
                 0x88: "É", 0x89: "È", 0x8A: "Ê", 0x8B: "Ë", 0x90: "Í", 0x91: "Ì", 0x92: "Î", 0x93: "Ï",
                 0x98: "Ó", 0x99: "Ò", 0x9A: "Ô", 0x9B: "Ö", 0xA0: "Ú", 0xA1: "Ù", 0xA2: "Û", 0xA3: "Ü",
-                0xA8: "Ñ", 0xA9: "ñ", 0xAA: "Ç", 0xAB: "ç", 0xAC: "ß", 0xAE: "¡", 0xAF: "¿", 0xAD: "—"}
+                0xA8: "Ñ", 0xA9: "ñ", 0xAA: "Ç", 0xAB: "ç", 0xAC: "ß", 0xAE: "¡", 0xAF: "¿", 0xAD: "\u2014"}
 
 
 def game_text(raw: bytes) -> str:
@@ -77,7 +72,8 @@ def scene_records(header: bytes) -> list[dict]:
         values = struct.unpack_from(f"<6i{SCENE_SLOTS}i{SCENE_SLOTS}i", header, at)
         speech, ntsc, pal = list(values[:6]), values[6:6 + SCENE_SLOTS], values[6 + SCENE_SLOTS:]
 
-        def leading(sectors):
+        def leading(sectors: list) -> list:
+            """The leading sectors up to the first empty one."""
             out_ = []
             for s in sectors:
                 if s <= 0:
@@ -284,7 +280,11 @@ def class_skeletons(disc: Disc, header_info: dict) -> dict[int, tuple[int, list]
             blob = lvl.block(start)
             joints = blob[8]
             matrices, common = unpack("<2i", blob, 0x14)
-            out[class_id] = (joints, moby_anim.bind_pose(blob, joints, matrices, common)[1]) if joints and matrices and common else None
+            out[class_id] = (
+                (joints, moby_anim.bind_pose(blob, joints, matrices, common)[1])
+                if joints and matrices and common
+                else None
+            )
         except FormatError:
             out[class_id] = None
     return out
@@ -335,6 +335,7 @@ def export_level(disc: Disc, level: int, out: Path, only: int | None = None) -> 
 
 
 def main(argv: list[str]) -> int:
+    """The game scenes command line: lists the disc's cutscenes as JSON."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("disc", type=Path)
     parser.add_argument("--level", type=int, required=True)

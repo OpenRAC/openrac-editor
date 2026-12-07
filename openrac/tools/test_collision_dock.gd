@@ -1,26 +1,18 @@
 extends SceneTree
-## The Collision dock's logic (addons/openrac_collision) on a real exported level, headless:
+## The Collision dock's logic on a real exported level, headless:
 ##
-##   godot --headless --path PROJECT --script /path/to/editor/test_collision_dock.gd -- LEVEL OUT.json
+##   godot --headless --path PROJECT --script /path/to/test_collision_dock.gd -- LEVEL OUT.json
 ##
-## Loads levels/level_LEVEL/level_LEVEL.tscn, picks faces by ray, selects, repaints, deletes,
-## moves and adds faces, checks the stored edits survive a reload, makes collision from a mesh and
-## a class's collision from its model, saves the edited scenes and writes OUT.json: what the
-## packer must find (test_collision_dock.py packs the project and compares). Exits 1 on a failure.
-
-const LevelFaces = preload("res://addons/openrac_collision/level_faces.gd")
-const ClassCollision = preload("res://addons/openrac_collision/class_collision.gd")
-
-# =============================================================================
-# VARIABLES
-# =============================================================================
+## Picks, selects, repaints, deletes, moves and adds faces, checks a reload, makes collision from
+## meshes, saves, and writes OUT.json for test_collision_dock.py to pack and compare. Exits 1 on a
+## failure.
 
 ## Failed checks, printed at the end.
 var failures: PackedStringArray = PackedStringArray()
 
-# =============================================================================
-# CONSTANTS
-# =============================================================================
+## Scripts under test.
+const LevelFaces = preload("res://addons/openrac_collision/level_faces.gd")
+const ClassCollision = preload("res://addons/openrac_collision/class_collision.gd")
 
 ## The type byte the repaint gives: surface 10, sound class 0, excluded.
 const REPAINT: int = 0x8a
@@ -28,9 +20,6 @@ const REPAINT: int = 0x8a
 ## The type byte of the added faces.
 const ADDED: int = 0x0c
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -121,7 +110,8 @@ func test_level(scene: Node, info: Dictionary) -> Dictionary:
 		var normal: Vector3 = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
 		var hit: Array = []
 		var picked: int = faces.pick(middle + normal * 0.05, -normal, hit)
-		# Some levels have faces that cross another's middle (Novalis): a hit that close is right too.
+		# Some levels have faces that cross another's middle (Novalis): a hit that close is right
+		# too.
 		var same_point: bool = not hit.is_empty() and (hit[0] as Vector3).distance_to(middle) < 0.01
 		check(picked == face or same_point, "the ray onto face %d picks it (got %d)" % [face, picked])
 		check(not hit.is_empty() and (hit[0] as Vector3).distance_to(middle) < 0.1, "the hit point is on the face")
@@ -217,7 +207,8 @@ func test_class(folder: String) -> Dictionary:
 		var path: String = "%s/%s" % [folder, file]
 		var scene: Node = (load(path) as PackedScene).instantiate()
 		var layer: Node3D = ClassCollision.class_layer(scene)
-		var triangles: PackedVector3Array = ClassCollision.model_triangles(scene) if layer != null else PackedVector3Array()
+		var triangles: PackedVector3Array = (ClassCollision.model_triangles(scene) if layer != null
+				else PackedVector3Array())
 
 		if triangles.is_empty():
 			scene.free()

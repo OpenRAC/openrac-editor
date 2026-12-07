@@ -7,24 +7,7 @@ This module then looks at the old project the way the packer does (pack.py): it 
 gameplay copy the old project was made from, sees what the player changed, and makes the same
 changes in the fresh scene, so that the player only packs again.
 
-What is carried, for each moby (the level's objects):
-
-- moved, turned or scaled: the node's transform;
-- another class: the node's class scene;
-- values (`rc1_*` metadata, the pvars `rc1_pv_*`, the links `rc1_link_*`): each value the old
-  node has that differs from what the old gameplay copy says (a value the old node does not
-  have is left as the fresh project has it: an older editor did not write every value);
-- deleted: the node goes;
-- added (a copy made in Godot, or a class scene dropped in): the node, with what it is an
-  instance of, after the level's mobys.
-
-What is not carried, and listed so the player can redo it: edits of cameras, volumes, sounds,
-paths, grind paths, moby groups, level settings, light sets and light zones; ties and shrubs; the
-level's collision and the moby classes' collision; imported static models. Matching a moby of the old project to the
-fresh one is by its place in the level's table when both tables list the same classes in the same
-order (true of the two gameplay copies of every PAL level), else by class and spawn number.
-
-    carry_level(old_scene, old_gameplay, new_scene, new_gameplay) -> (new scene text, report)
+More in docs/TOOLS.md, carry.py.
 """
 
 from __future__ import annotations
@@ -75,6 +58,7 @@ class Block:
 
     @property
     def path(self) -> str | None:
+        """The node's path in the scene (parent/name), or None when it is no node."""
         node = self.node
         if node is None:
             return None
@@ -82,9 +66,11 @@ class Block:
         return "." if parent is None else (name if parent == "." else f"{parent}/{name}")
 
     def get(self, key: str) -> str | None:
+        """The value of property KEY, or None."""
         return next((v for k, v in self.props if k == key), None)
 
     def set(self, key: str, value: str) -> None:
+        """Sets property KEY to VALUE (the block's text is made again)."""
         for i, (k, _) in enumerate(self.props):
             if k == key:
                 self.props[i] = (key, value)
@@ -94,6 +80,7 @@ class Block:
         self.changed = True
 
     def render(self) -> str:
+        """The block as text, its own when nothing changed."""
         if not self.changed and self.text is not None:
             return self.text
         lines = [self.head] + [f"{k} = {v}" for k, v in self.props] + self.extra + ([""] if self.blank else [])
@@ -108,7 +95,8 @@ def read(text: str) -> list[Block]:
     lines = text.splitlines()
     i = 0
 
-    def close():
+    def close() -> None:
+        """Ends the block being read."""
         if current is not None:
             current.text = "\n".join(raw) + "\n"
             current.blank = bool(raw) and raw[-1] == ""
@@ -158,11 +146,13 @@ def ext_resources(blocks: list[Block]) -> dict[str, str]:
 
 
 def class_of(path: str | None) -> int | None:
+    """The moby class a class scene PATH names, or None."""
     found = pack.CLASS_SCENE.search(path or "")
     return int(found.group(2)) if found and found.group(1) == "moby" else None
 
 
 def index_of(block: Block) -> int | None:
+    """The node's place in the disc's table, or None."""
     value = block.get("metadata/rc1_index")
     try:
         return int(value) if value is not None else None
@@ -429,8 +419,12 @@ def carry_project(old_project: Path, old_level_dir: Path, new_level_dir: Path, o
             report["not_carried"] += [f"to fix before packing: {problem}" for problem in problems]
         except (FormatError, ValueError, KeyError, IndexError) as exc:
             # The carried scene would not pack: the fresh one stays as it was written.
-            report = {"carried": [], "not_carried": report["not_carried"] + [f"the carried edits would not pack: {exc}"],
-                      "mobys": 0, "failed": True}
+            report = {
+                "carried": [],
+                "not_carried": report["not_carried"] + [f"the carried edits would not pack: {exc}"],
+                "mobys": 0,
+                "failed": True,
+            }
             text = None
         if text is not None:
             new_file.write_text(text, encoding="utf-8", newline="\n")

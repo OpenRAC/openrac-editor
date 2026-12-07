@@ -1,24 +1,13 @@
 @tool
 extends Node3D
-## The beams an electric gate (class 838, Rilgar) draws while it is shut (state 1), which the game's
-## code draws and no class model holds (effects.py writes their tables, effects/electric_gate.json).
-## rc1/moby.gd adds them to a gate: five beams across it, 1 to 5 above it, each a thin outer and a
-## thicker inner quad, their colours pulsing (rc1/electric_gate.gdshader). They move with the
-## cutscene preview's time when there is a cutscene, else with the editor's own. Display only: the
-## node is not saved.
-##
-## The game draws the beams of every shut gate in the group of the first gate it updates; Rilgar's
-## gates are all in one group, so here every shut gate draws its own.
-
-const SHADER: Shader = preload("res://rc1/electric_gate.gdshader")
-const Nanotech: Script = preload("res://rc1/nanotech.gd")
-
-## The beams, from 1 to 5 above the gate.
-const BEAMS: int = 5
+## The beams a shut electric gate (class 838, Rilgar) draws, which the game's code draws and no
+## class model holds (effects.py writes their tables). rc1/moby.gd adds them to a gate. They follow
+## the cutscene preview's time, else the editor's. Display only, not saved. More: docs/ADDONS.md.
 
 ## The gate it belongs to.
 var gate: Node3D
 
+## The gate's material and its own time.
 var material: ShaderMaterial
 var own_seconds: float = 0.0
 
@@ -31,6 +20,13 @@ var shown_transform: Transform3D = Transform3D(Basis(), Vector3.INF)
 
 ## The tables of every level read so far, by their file.
 static var tables_of: Dictionary = {}
+
+## The gate's shader, and the nanotech script whose meshes it reuses.
+const SHADER: Shader = preload("res://rc1/electric_gate.gdshader")
+const Nanotech: Script = preload("res://rc1/nanotech.gd")
+
+## The beams, from 1 to 5 above the gate.
+const BEAMS: int = 5
 
 
 ## Adds the beams to the gate, or nothing when its level has no tables.
@@ -55,7 +51,8 @@ static func read_tables(effects_dir: String) -> Dictionary:
 	var path: String = effects_dir.path_join("electric_gate.json")
 
 	if not tables_of.has(path):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		var parsed: Variant = (JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path)
+				else null)
 		tables_of[path] = parsed if parsed is Dictionary else {}
 
 	return tables_of[path]
@@ -78,10 +75,12 @@ func follow() -> void:
 		global_transform = shown_transform.orthonormalized()
 
 
+## Builds the gate from the effect TABLES and pictures in EFFECTS_DIR.
 func build(tables: Dictionary, effects_dir: String) -> void:
 	material = ShaderMaterial.new()
 	material.shader = SHADER
-	material.set_shader_parameter("picture", Nanotech.load_picture(effects_dir.path_join(String(tables.get("picture", "")))))
+	material.set_shader_parameter("picture",
+			Nanotech.load_picture(effects_dir.path_join(String(tables.get("picture", "")))))
 
 	for key in ["outer", "inner"]:
 		var pair: Array = tables[key + "_colours"]
@@ -97,6 +96,7 @@ func build(tables: Dictionary, effects_dir: String) -> void:
 	follow()
 
 
+## C as a Vector4.
 static func rgba(c: Array) -> Vector4:
 	return Vector4(c[0], c[1], c[2], c[3])
 

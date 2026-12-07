@@ -3,9 +3,11 @@ extends SceneTree
 ## moby of a made-up level scene; writes the metadata it set, step by step, to the file after --.
 ## Runs in the editor (--editor), since an inspector plugin can be made only there.
 
-const Inspector = preload("res://addons/openrac_library/behaviour_inspector.gd")
-
+## Whether the test ended.
 var done := false
+
+## The Inspector section under test.
+const Inspector = preload("res://addons/openrac_library/behaviour_inspector.gd")
 
 
 func _process(_delta: float) -> bool:

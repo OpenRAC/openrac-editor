@@ -5,10 +5,6 @@ extends Node3D
 ## F: frame the terrain. C: show or hide the collision layer. Esc: release the mouse.
 ## "-- --capture out.png" saves the first frame and quits.
 
-# =============================================================================
-# VARIABLES
-# =============================================================================
-
 ## The fly camera, created in _ready.
 var camera: Camera3D
 
@@ -20,10 +16,6 @@ var center: Vector3 = Vector3.ZERO
 
 ## The length of the terrain's bounding box diagonal, at least 10.
 var extent: float = 100.0
-
-# =============================================================================
-# CONSTANTS
-# =============================================================================
 
 ## Radians of rotation per pixel of mouse movement.
 const LOOK_SENSITIVITY: float = 0.003
@@ -46,9 +38,6 @@ const BOOST: float = 4.0
 ## Where the framing view sits relative to the terrain's center, in extents.
 const FRAME_OFFSET: Vector3 = Vector3(0.65, 0.55, 0.65)
 
-# =============================================================================
-# METHODS
-# =============================================================================
 
 func _ready() -> void:
 	var bounds: AABB = terrain_bounds()

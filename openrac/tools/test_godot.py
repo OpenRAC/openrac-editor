@@ -1,5 +1,7 @@
 """The GLB writer, scene text and project files; synthetic meshes only."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 from pathlib import Path
 import random
@@ -9,11 +11,22 @@ import unittest
 
 from glb_check import attribute, read_glb  # noqa: F401
 
-from godot import ADDON_CFG, LIBRARY_ADDON_CFG, GAME_TO_GODOT, Raw, Scene, install_addon, number, transform, write_project
+from godot import (
+    ADDON_CFG,
+    LIBRARY_ADDON_CFG,
+    GAME_TO_GODOT,
+    Raw,
+    Scene,
+    install_addon,
+    number,
+    transform,
+    write_project,
+)
 from mesh import Mesh
 
 
 def triangle() -> Mesh:
+    """A one-triangle tie mesh."""
     mesh = Mesh("tie_7", [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 0), (1, 0), (0, 1)])
     mesh.add_face(("tie", 3), (0, 1, 2))
     return mesh
@@ -95,8 +108,10 @@ metadata/rc1_draw_distance = 2.5
                 self.assertEqual(text.count(LIBRARY_ADDON_CFG), 1)
                 self.assertEqual(text.count("[editor_plugins]"), 1)
                 self.assertTrue((project / "addons" / "openrac_collision" / "plugin.gd").is_file())
-            self.assertIn(f'enabled=PackedStringArray("{ADDON_CFG}", "{LIBRARY_ADDON_CFG}", "res://addons/mine/plugin.cfg")',
-                          (other / "project.godot").read_text(encoding="utf-8"))
+            self.assertIn(
+                f'enabled=PackedStringArray("{ADDON_CFG}", "{LIBRARY_ADDON_CFG}", "res://addons/mine/plugin.cfg")',
+                (other / "project.godot").read_text(encoding="utf-8"),
+            )
 
 
 if __name__ == "__main__":

@@ -1,46 +1,9 @@
 @tool
 extends Node3D
-## The nanotech ball a nanotech crate makes (class 501), which the game's code draws and no class
-## model holds (effects.py writes its tables, effects/nanotech.json). rc1/moby.gd adds one to a
-## crate, with the crate's look:
-##
-## - "whole": the ball inside the crate's glass, and four faint quads on the crate's sides whose
-##   texture slides with the view,
-## - "broken": the crate gone, the ball where it was.
-##
-## The ball is the half of a sphere turned to the camera and a pulsing ring around it, bobbing.
-##
-## Its sparks: eight points circling the ball, each leaving a trail of fading particles
-## (rc1/nanotech_sparks.gdshader). Everything moves with the cutscene preview's time when there
-## is a cutscene, else with the editor's own. Display only: the node is not saved.
-
-# =============================================================================
-# CONSTANTS
-# =============================================================================
-
-## The ring's inner and outer radius (draw_nanotech_ball: 0.3, times 1.125 outside).
-const RING_INNER: float = 0.3
-const RING_OUTER: float = 0.3 * 1.125
-
-## The ring's inner corners' colour (0x20, 0x20, 0x80; alpha 0x80, pulsed by the shader).
-const RING_COLOUR := Color(0x20 / 255.0, 0x20 / 255.0, 0x80 / 255.0, 0x80 / 255.0)
-
-const BALL_SHADER: Shader = preload("res://rc1/nanotech_ball.gdshader")
-const RING_SHADER: Shader = preload("res://rc1/nanotech_ring.gdshader")
-const SHIMMER_SHADER: Shader = preload("res://rc1/nanotech_shimmer.gdshader")
-const SPARKS_SHADER: Shader = preload("res://rc1/nanotech_sparks.gdshader")
-
-## The sparks' longest trail, in frames, and their distance from the ball's centre.
-const TRAIL: int = 40
-const SPARK_RADIUS: float = 0.25
-
-## How often the effect moves on its own time (no cutscene), per second: each step redraws the
-## level, so it stays well below the screen's rate.
-const OWN_RATE: float = 30.0
-
-# =============================================================================
-# VARIABLES
-# =============================================================================
+## The nanotech ball a nanotech crate (class 501) makes, which the game's code draws and no class
+## model holds (effects.py writes its tables). rc1/moby.gd adds one to a crate: "whole" (the ball
+## in the glass) or "broken" (the ball where the crate was). Display only, not saved.
+## More: docs/ADDONS.md, Code-drawn effects.
 
 ## The crate it belongs to.
 var crate: Node3D
@@ -65,9 +28,27 @@ var shown_transform: Transform3D = Transform3D(Basis(), Vector3.INF)
 ## The tables of every level read so far, by their file.
 static var tables_of: Dictionary = {}
 
-# =============================================================================
-# METHODS
-# =============================================================================
+## The ring's inner and outer radius (draw_nanotech_ball: 0.3, times 1.125 outside).
+const RING_INNER: float = 0.3
+const RING_OUTER: float = 0.3 * 1.125
+
+## The ring's inner corners' colour (0x20, 0x20, 0x80; alpha 0x80, pulsed by the shader).
+const RING_COLOUR := Color(0x20 / 255.0, 0x20 / 255.0, 0x80 / 255.0, 0x80 / 255.0)
+
+## The shaders of the ball, ring, shimmer and sparks.
+const BALL_SHADER: Shader = preload("res://rc1/nanotech_ball.gdshader")
+const RING_SHADER: Shader = preload("res://rc1/nanotech_ring.gdshader")
+const SHIMMER_SHADER: Shader = preload("res://rc1/nanotech_shimmer.gdshader")
+const SPARKS_SHADER: Shader = preload("res://rc1/nanotech_sparks.gdshader")
+
+## The sparks' longest trail, in frames, and their distance from the ball's centre.
+const TRAIL: int = 40
+const SPARK_RADIUS: float = 0.25
+
+## How often the effect moves on its own time (no cutscene), per second: each step redraws the
+## level, so it stays well below the screen's rate.
+const OWN_RATE: float = 30.0
+
 
 ## Adds the effect of the crate's look to it, or nothing when its level has no tables.
 static func attach(to: Node3D, effects_dir: String, shown: String) -> Node3D:
@@ -120,11 +101,8 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter("seconds", seconds)
 
 
-## The time EFFECT (a nanotech or electric gate effect, with crate or gate, cutscene and
-## own_seconds) is shown at: the level's cutscene preview's time when there is a cutscene (found
-## by rc1/moby.gd for every moby at once), else its own, in steps of OWN_RATE, while a view shows
-## it. In the editor's light mode (slow machines) an effect without a cutscene stands still, so
-## the editor draws only when something changes.
+## The time EFFECT is shown at: the cutscene preview's time when there is a cutscene, else its own
+## in steps of OWN_RATE. In light mode an effect without a cutscene stands still.
 static func effect_seconds(effect: Node, delta: float) -> float:
 	var owner_moby: Node = effect.get("crate") if effect.get("crate") != null else effect.get("gate")
 
@@ -186,6 +164,7 @@ func follow() -> void:
 		material.set_shader_parameter("up_axis", up)
 
 
+## Builds the effect from the effect TABLES and pictures in EFFECTS_DIR.
 func build(tables: Dictionary, effects_dir: String) -> void:
 	var textures: Dictionary = tables.get("textures", {})
 	var ball_picture: Texture2D = load_picture(effects_dir.path_join(textures.get("ball", "")))
@@ -228,12 +207,15 @@ func set_sparks(material: ShaderMaterial) -> void:
 	var turn_axis := Vector3(cos(tilt) * cos(around), sin(tilt), cos(tilt) * sin(around))
 	var turn_angle: float = random.randf_range(PI / 4, PI / 2) * (1.0 if random.randf() < 0.5 else -1.0)
 
-	material.set_shader_parameter("offsets", PackedVector3Array(offsets.map(func(v: Vector3) -> Vector3: return v * SPARK_RADIUS)))
-	material.set_shader_parameter("axes", PackedVector3Array(axes.map(func(v: Vector3) -> Vector3: return v.normalized())))
+	material.set_shader_parameter("offsets",
+			PackedVector3Array(offsets.map(func(v: Vector3) -> Vector3: return v * SPARK_RADIUS)))
+	material.set_shader_parameter("axes",
+			PackedVector3Array(axes.map(func(v: Vector3) -> Vector3: return v.normalized())))
 	material.set_shader_parameter("turn_axis", turn_axis)
 	material.set_shader_parameter("turn_angle", turn_angle)
 
 
+## Adds MESH as a child CALLED, drawn with SHADER and PICTURE.
 func add_mesh(called: String, mesh: ArrayMesh, shader: Shader, picture: Texture2D, phase: float,
 		billboard: bool) -> void:
 	var material := ShaderMaterial.new()
@@ -321,7 +303,8 @@ static func sparks_mesh() -> ArrayMesh:
 
 	for spark in range(8):
 		for age in range(TRAIL):
-			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1),
+					Vector2(-1, 1)]:
 				vertices.append(Vector3(corner.x, corner.y, 0))
 				uvs.append(Vector2(corner.x * 0.5 + 0.5, 0.5 - corner.y * 0.5))
 				custom.append_array([spark, age, 0, 0])
@@ -349,6 +332,7 @@ static func shimmer_mesh(shimmer: Dictionary) -> ArrayMesh:
 	return triangles(vertices, PackedVector2Array(), PackedColorArray())
 
 
+## An ArrayMesh of triangles from VERTICES, UVS and COLOURS.
 static func triangles(vertices: PackedVector3Array, uvs: PackedVector2Array,
 		colours: PackedColorArray) -> ArrayMesh:
 	var arrays: Array = []

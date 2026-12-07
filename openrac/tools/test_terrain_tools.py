@@ -2,6 +2,8 @@
 # Copyright (c) 2026 the OpenRAC contributors
 """Tests for terrain_tools.py: a small glb terrain is built, painted, mapped, sculpted and lit."""
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 import tempfile
@@ -12,7 +14,7 @@ import numpy as np
 import terrain_tools as terrain
 
 
-def flat_terrain(path: Path, size=40, step=2.0):
+def flat_terrain(path: Path, size: float = 40, step: float = 2.0) -> None:
     """A flat square of ground at z 0, one primitive, as the extractor writes terrain."""
     xs = np.arange(0, size + step / 2, step)
     X, Y = np.meshgrid(xs, xs, indexing="xy")
@@ -40,7 +42,8 @@ class TerrainTest(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def run_op(self, *args):
+    def run_op(self, *args) -> terrain.Terrain:
+        """Runs terrain command ARGS on the test's terrain and reads it back."""
         terrain.main([args[0], str(self.path), *args[1:]])
         return terrain.Terrain(self.path)
 
@@ -127,7 +130,8 @@ class TerrainTest(unittest.TestCase):
         terrain.main(["bake-light", str(self.path), "--models", str(model), "--lights", str(lights), "--glow", "1.2",
                       "--sun", "0", "-89", "--ao", "4", "--cell", "0.5"])
         t, m = terrain.Terrain(self.path), terrain.Terrain(model)
-        P = np.concatenate([q.pos for _, _, q in t.prims()]); C = np.concatenate([q.attrs["COLOR_0"] for _, _, q in t.prims()])
+        P = np.concatenate([q.pos for _, _, q in t.prims()])
+        C = np.concatenate([q.attrs["COLOR_0"] for _, _, q in t.prims()])
         lit = C[np.argmin(np.linalg.norm(P - [20, 16, 0], axis=1)), 0]
         hidden = C[np.argmin(np.linalg.norm(P - [20, 24, 0], axis=1)), 0]
         self.assertGreater(lit, hidden + 0.3)
@@ -156,7 +160,8 @@ class TerrainTest(unittest.TestCase):
         self.run_op("build", "--step", "1.5")
         built = self.path.read_bytes()
 
-        def light(*extra):
+        def light(*extra) -> np.ndarray:
+            """The terrain's summed vertex light after a bake with EXTRA options."""
             self.path.write_bytes(built)
             t = self.run_op("bake-light", "--ao", "12", "--cell", "0.75", "--bounce-colour", "0", "0", "0", *extra)
             return np.concatenate([q.attrs["COLOR_0"][:, :3] for _, _, q in t.prims()]).sum(1)

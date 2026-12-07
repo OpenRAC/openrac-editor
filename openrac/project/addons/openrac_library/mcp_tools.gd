@@ -7,15 +7,7 @@ extends RefCounted
 ## them), headings in degrees about the game's up, classes by number or name.
 ## mcp_cutscene_tools.gd has the cutscene tools, mcp_knowledge.gd the resources and prompts.
 
-const Library = preload("library.gd")
-const Play = preload("play.gd")
-const BehaviourInspector = preload("behaviour_inspector.gd")
-const PlanetInspector = preload("planet_inspector.gd")
-const LevelFaces = preload("../openrac_collision/level_faces.gd")
-
-## At most this many mobys in one answer of moby_list.
-const LIST_LIMIT: int = 512
-
+## The plugin, the MCP server and the names of the tools registered on it.
 var plugin: EditorPlugin
 var server: Object
 var names: PackedStringArray = []
@@ -27,7 +19,18 @@ var faces: LevelFaces
 var faces_scene: String = ""
 var faces_fingerprint: int = 0
 
+## The addon's scripts the tools use.
+const Library = preload("library.gd")
+const Play = preload("play.gd")
+const BehaviourInspector = preload("behaviour_inspector.gd")
+const PlanetInspector = preload("planet_inspector.gd")
+const LevelFaces = preload("../openrac_collision/level_faces.gd")
 
+## At most this many mobys in one answer of moby_list.
+const LIST_LIMIT: int = 512
+
+
+## Registers every level tool on server ON, for the plugin OWNER.
 func register(on: Object, owner: EditorPlugin) -> void:
 	server = on
 	plugin = owner
@@ -35,20 +38,26 @@ func register(on: Object, owner: EditorPlugin) -> void:
 	var opens_world := {"readOnlyHint": false, "destructiveHint": false, "openWorldHint": true}
 
 	add("project_info", "This level project: game, disc and market, level number and name, planet name and id, "
-		+ "the launcher's folders, whether Check and Play can run, and the other levels of the disc.", {}, [], project_info, read_only)
-	add("level_check", "Check level (saves first): packs every level of the disc's projects into a throwaway folder and "
-		+ "answers each edit the game cannot take as {node, path, why}. A job: follow it with job_wait.", {}, [], level_check, read_only)
-	add("level_pack", "Saves, then packs every edited level into the launcher's packed levels folder (what Play and the "
+		+ "the launcher's folders, whether Check and Play can run, and the other levels of the disc.",
+		{}, [], project_info, read_only)
+	add("level_check",
+			"Check level (saves first): packs every level of the disc's projects into a throwaway folder and "
+		+ "answers each edit the game cannot take as {node, path, why}. A job: follow it with job_wait.",
+		{}, [], level_check, read_only)
+	add("level_pack",
+			"Saves, then packs every edited level into the launcher's packed levels folder (what Play and the "
 		+ "launcher play). A job.", {}, [], level_pack, opens_world)
 	add("level_play", "Saves, packs and starts the game on this level with the edits, as Play level does. A job; "
-		+ "for pictures and state of the running game use the game's own MCP server (OpenRAC tools/game_mcp.py).", {}, [], level_play, opens_world)
+		+ "for pictures and state of the running game use the game's own MCP server (OpenRAC tools/game_mcp.py).",
+		{}, [], level_play, opens_world)
 	add("level_place", "Sets things down on the ground so none floats, sinks or stands in a wall: a moby, tie or "
 		+ "shrub is lowered or raised until its whole underside (not one point) touches the floor, plants and rocks "
 		+ "follow a slope, and with move a made thing (a crate) that cannot stand level goes to the nearest good spot "
 		+ "within 4 units. Run it after placing or moving anything (moby_add, moby_set, scatter), on those names with "
 		+ "move. Saves first, then the scene is read again. A job.", {
 		"names": prop("array", "Only nodes with these names (* and ? patterns). Default: the whole level."),
-		"move": prop("boolean", "A thing that cannot stand where it is moves to the nearest good spot (default false: only listed)."),
+		"move": prop("boolean",
+				"A thing that cannot stand where it is moves to the nearest good spot (default false: only listed)."),
 		"water": prop("number", "The water's height: things afloat on it stay."),
 		"check": prop("boolean", "Only list what is off; change nothing.")}, [], level_place)
 	add("level_check_map", "Checks the level for what a player would see wrong: cracks and holes in the level's own "
@@ -59,24 +68,31 @@ func register(on: Object, owner: EditorPlugin) -> void:
 		"fix": prop("boolean", "Mend what can be mended first (default false: only list)."),
 		"water": prop("number", "The sea's height: nothing under it shows (default: the project's map/water).")},
 		[], level_check_map)
-	add("planet_get", "The planet's name in the ship's menu and its id (set once it was added).", {}, [], planet_get, read_only)
-	add("planet_set", "Names this level as a planet (the ship's menu): plain letters A-Z, digits, spaces and punctuation, "
-		+ "at most 40 characters. Saved in project.godot.", {"name": prop("string", "The planet's name.")}, ["name"], planet_set)
+	add("planet_get", "The planet's name in the ship's menu and its id (set once it was added).", {}, [], planet_get,
+			read_only)
+	add("planet_set",
+			"Names this level as a planet (the ship's menu): plain letters A-Z, digits, spaces and punctuation, "
+		+ "at most 40 characters. Saved in project.godot.", {"name": prop("string",
+				"The planet's name.")}, ["name"], planet_set)
 	add("planet_add", "Adds this level as a new planet the ship can fly to (the launcher's \"Add as a new planet\"): "
-		+ "packs it and installs it in the launcher's mods. Adding again updates the same planet. A job.", {}, [], planet_add, opens_world)
+		+ "packs it and installs it in the launcher's mods. Adding again updates the same planet. A job.",
+		{}, [], planet_add, opens_world)
 	add("moby_states_refresh", "Works out again how the game starts this level's mobys (spawned, hidden, state), "
 		+ "after edits, from the packed level. A job.", {}, [], moby_states_refresh, {"readOnlyHint": false})
 
 	add("class_list", "The moby classes this level has (each placed with its own logic), with names, sizes and how "
-		+ "many the level places. Filter by words in the name.", {"words": prop("string", "Only names with these words.")}, [], class_list, read_only)
+		+ "many the level places. Filter by words in the name.", {"words": prop("string",
+				"Only names with these words.")}, [], class_list, read_only)
 	add("class_search", "Finds moby classes in every level of this disc by words in their names (enemies, vendors, "
 		+ "crates...). Each result says how it would come here: own (this level has it), import (with its own logic "
 		+ "from its level), or look (static scenery).", {"words": prop("string", "Words of the name, e.g. \"robot\"."),
 		"level": prop("integer", "Only this level (0 to 18).")}, ["words"], class_search, read_only)
-	add("moby_list", "The level's mobys (or one class, a name, those near a point), with node path, class, spawn number, "
+	add("moby_list",
+			"The level's mobys (or one class, a name, those near a point), with node path, class, spawn number, "
 		+ "position, heading, behaviour.", {"class": prop("integer", "Only this class."), "name": prop("string",
 		"Only names matching this pattern (* and ?)."), "near": prop("array", "[x, y, z]: nearest first."),
-		"radius": prop("number", "With near: only within this distance."), "limit": prop("integer", "At most (default 100).")}, [], moby_list, read_only)
+		"radius": prop("number", "With near: only within this distance."), "limit": prop("integer",
+				"At most (default 100).")}, [], moby_list, read_only)
 	add("moby_add", "Places a moby of a class at a position and heading, as the Assets dock does. From this level, "
 		+ "or from another level of the disc (level): with its own logic when that class can be imported, else as "
 		+ "static scenery (mode \"look\"), or drawn on another class's logic (mode \"skin\", host_class). Undoable. "
@@ -85,11 +101,14 @@ func register(on: Object, owner: EditorPlugin) -> void:
 		"level": prop("integer", "The level the class comes from (default: this one)."),
 		"position": prop("array", "[x, y, z] in the game's coordinates. Default: in front of the 3D view."),
 		"yaw": prop("number", "Heading in degrees about the game's up (default 0)."),
-		"on_ground": prop("boolean", "Put it on the floor under the position (default false); level_place with move then "
+		"on_ground": prop("boolean",
+				"Put it on the floor under the position (default false); level_place with move then "
 			+ "sets its whole underside down."),
-		"mode": prop("string", "auto (default), own, import, look, skin or simple (a simple move in place of its logic: behaviour)."),
+		"mode": prop("string",
+				"auto (default), own, import, look, skin or simple (a simple move in place of its logic: behaviour)."),
 		"behaviour": prop("string", "For mode simple: spin, bob, patrol, orbit, face_hero, follow or wander."),
-		"host_class": prop("integer", "For mode skin: the class of this level whose logic it runs.")}, ["class"], moby_add)
+		"host_class": prop("integer",
+				"For mode skin: the class of this level whose logic it runs.")}, ["class"], moby_add)
 	add("moby_set", "Changes a moby: position, heading, scale, its behaviour preset and numbers, its pvars "
 		+ "(rc1_pv_<name>), its group. One undo step.", {
 		"node": prop("string", "Node path (moby_list), or use spawn_id."),
@@ -102,12 +121,15 @@ func register(on: Object, owner: EditorPlugin) -> void:
 		"group": prop("integer", "The moby's group (-1 for none).")}, [], moby_set)
 	add("moby_remove", "Deletes mobys by node path or spawn number. One undo step.", {
 		"nodes": prop("array", "Node paths."), "spawn_ids": prop("array", "Spawn numbers.")}, [], moby_remove)
-	add("behaviour_list", "The behaviour presets a moby can be given (moby_set) and their numbers.", {}, [], behaviour_list, read_only)
+	add("behaviour_list", "The behaviour presets a moby can be given (moby_set) and their numbers.", {}, [],
+			behaviour_list, read_only)
 	add("ground_at", "The floor under a point, from the level's collision: its height, its normal and its surface. "
-		+ "Use it to stand objects and actors on the ground.", {"position": prop("array", "[x, y, z]: the floor below a point just above it."),
+		+ "Use it to stand objects and actors on the ground.", {"position": prop("array",
+				"[x, y, z]: the floor below a point just above it."),
 		"from_height": prop("number", "Look down from this height instead.")}, ["position"], ground_at, read_only)
 
 
+## Takes the tools off the server.
 func unregister() -> void:
 	if server == null:
 		return
@@ -119,27 +141,32 @@ func unregister() -> void:
 	server = null
 
 
-func add(name: String, description: String, properties: Dictionary, required: Array, callable: Callable, annotations: Dictionary = {}) -> void:
-	server.register_tool(name, description, {"type": "object", "properties": properties, "required": required}, callable, annotations)
+## Registers tool NAME on the server and notes its name.
+func add(name: String, description: String, properties: Dictionary, required: Array, callable: Callable,
+		annotations: Dictionary = {}) -> void:
+	server.register_tool(name, description, {"type": "object", "properties": properties, "required": required},
+			callable, annotations)
 	names.append(name)
 
 
+## A JSON schema property of TYPE.
 static func prop(type: String, description: String) -> Dictionary:
 	return {"type": type, "description": description}
 
 
+## A tool's error answer.
 static func fail(text: String) -> Dictionary:
 	return {"error": text}
 
 
-# =============================================================================
-# THE PROJECT AND ITS PIPELINE
-# =============================================================================
+# --- The project and its pipeline ---
 
+## The level being edited.
 func root() -> Node:
 	return EditorInterface.get_edited_scene_root()
 
 
+## The level's Game node, or null.
 func game() -> Node3D:
 	var at: Node = root()
 	return at.get_node_or_null("Game") as Node3D if at != null else null
@@ -156,6 +183,7 @@ static func level_stats() -> Dictionary:
 	return {}
 
 
+## project_info: the project, the level, the disc and the pipeline's state.
 func project_info(_args: Dictionary) -> Variant:
 	var stats: Dictionary = level_stats()
 	var project: String = ProjectSettings.globalize_path("res://").trim_suffix("/")
@@ -165,7 +193,8 @@ func project_info(_args: Dictionary) -> Variant:
 	var others: Array = []
 
 	for folder in DirAccess.get_directories_at(projects):
-		if folder.begins_with("level_") and FileAccess.file_exists(projects.path_join(folder).path_join("project.godot")):
+		var project_file: String = projects.path_join(folder).path_join("project.godot")
+		if folder.begins_with("level_") and FileAccess.file_exists(project_file):
 			others.append({"level": folder.trim_prefix("level_").to_int(),
 				"name": Library.level_name(Library.project_title(projects.path_join(folder)), false),
 				"project": projects.path_join(folder)})
@@ -185,7 +214,8 @@ func project_info(_args: Dictionary) -> Variant:
 		"levels": others}
 
 
-## Runs openrac_editor.py KIND (check, play, place) as a job, with EXTRA arguments; the scenes are saved first.
+## Runs openrac_editor.py KIND (check, play, place) as a job, with EXTRA arguments; the scenes are
+## saved first.
 func run_tool(kind: String, title: String, extra: PackedStringArray = PackedStringArray()) -> Variant:
 	var command: Variant = Play.command_for(kind, Play.this_level())
 
@@ -232,7 +262,8 @@ func parsed(code: int, lines: PackedStringArray, kind: String) -> Dictionary:
 
 		if not result["ok"]:
 			if not problems.is_empty():
-				result["error"] = "%d problem(s) a player would see: run with fix, then mend the rest (path) by hand." % problems.size()
+				result["error"] = ("%d problem(s) a player would see: run with fix, then mend the rest (path) by hand."
+						% problems.size())
 			elif not said.is_empty():
 				result["error"] = "\n".join(PackedStringArray(said.slice(-5)))
 			else:
@@ -242,12 +273,16 @@ func parsed(code: int, lines: PackedStringArray, kind: String) -> Dictionary:
 
 	if kind == "place":
 		# The scene file was written under the editor: read it again (nothing changed with --check).
-		if at != null and not said.is_empty() and not String(said[-1]).begins_with("would") and not String(said[-1]).begins_with("set 0 "):
+		var last: String = String(said[-1]) if not said.is_empty() else ""
+		if at != null and not said.is_empty() and not last.begins_with("would") and not last.begins_with("set 0 "):
 			EditorInterface.reload_scene_from_path.call_deferred(at.scene_file_path)
 
 		if not result["ok"]:
-			result["error"] = "%d thing(s) cannot stand where they are (why): move them by hand, or run again with move." \
-				% problems.size() if not problems.is_empty() else ("\n".join(said.slice(-5)) if not said.is_empty() else "It did not run.")
+			if not problems.is_empty():
+				result["error"] = ("%d thing(s) cannot stand where they are (why): move them by hand, or run again "
+						+ "with move.") % problems.size()
+			else:
+				result["error"] = "\n".join(said.slice(-5)) if not said.is_empty() else "It did not run."
 
 		return result
 
@@ -258,18 +293,22 @@ func parsed(code: int, lines: PackedStringArray, kind: String) -> Dictionary:
 	return result
 
 
+## level_check: packs the level into a folder thrown away and lists the problems.
 func level_check(_args: Dictionary) -> Variant:
 	return run_tool("check", "Check level")
 
 
+## level_pack: packs the level for the game without starting it.
 func level_pack(_args: Dictionary) -> Variant:
 	return run_tool("play", "Build", PackedStringArray(["--no-start"]))
 
 
+## level_play: packs the level and starts it in the game.
 func level_play(_args: Dictionary) -> Variant:
 	return run_tool("play", "Play level")
 
 
+## level_place: sets the level's things down on the ground.
 func level_place(args: Dictionary) -> Variant:
 	var extra := PackedStringArray()
 
@@ -293,6 +332,7 @@ func level_place(args: Dictionary) -> Variant:
 	return run_tool("place", "Set things down", extra)
 
 
+## level_check_map: checks the map (cracks, collision, things), fixing it when asked.
 func level_check_map(args: Dictionary) -> Variant:
 	var extra := PackedStringArray()
 
@@ -305,12 +345,14 @@ func level_check_map(args: Dictionary) -> Variant:
 	return run_tool("check-map", "Check the map", extra)
 
 
+## planet_get: the planet's name and id.
 func planet_get(_args: Dictionary) -> Dictionary:
 	PlanetInspector.sync_id()
 	return {"name": String(ProjectSettings.get_setting("openrac/planet/name", "")),
 		"id": String(ProjectSettings.get_setting("openrac/planet/id", ""))}
 
 
+## planet_set: sets the planet's name.
 func planet_set(args: Dictionary) -> Variant:
 	var problem: String = PlanetInspector.save_name(String(args.get("name", "")))
 
@@ -320,6 +362,7 @@ func planet_set(args: Dictionary) -> Variant:
 	return planet_get({})
 
 
+## planet_add: adds the level as a new planet in the launcher.
 func planet_add(_args: Dictionary) -> Variant:
 	var tools: String = Play.user_arg("--openrac-tools")
 	var python: String = Play.user_arg("--openrac-python")
@@ -342,6 +385,7 @@ func planet_add(_args: Dictionary) -> Variant:
 	return {"job": job, "state": "running", "next": "job_wait with this id"}
 
 
+## moby_states_refresh: works out the mobys' start states again.
 func moby_states_refresh(_args: Dictionary) -> Variant:
 	var tools: String = Play.user_arg("--openrac-tools")
 	var python: String = Play.user_arg("--openrac-python")
@@ -350,28 +394,30 @@ func moby_states_refresh(_args: Dictionary) -> Variant:
 		return fail("Open the level from the launcher to work out the mobys' start states.")
 
 	EditorInterface.save_all_scenes()
-	var args: PackedStringArray = ["-u", tools.path_join("moby_states.py"), ProjectSettings.globalize_path("res://").trim_suffix("/"),
+	var args: PackedStringArray = ["-u", tools.path_join("moby_states.py"),
+			ProjectSettings.globalize_path("res://").trim_suffix("/"),
 		"--data", Play.user_arg("--openrac-data"), "--levels", Play.user_arg("--openrac-levels"),
 		"--program", Play.user_arg("--openrac-states")]
 	var job: String = server.job_run_process("Object start states", python, args)
 	return {"job": job, "state": "running", "next": "job_wait with this id"}
 
 
-# =============================================================================
-# THE LEVEL
-# =============================================================================
+# --- The level ---
 
 ## The class number a moby node is of (its class scene moby_N.tscn), or -1.
 static func class_of(node: Node) -> int:
 	var file: String = node.scene_file_path.get_file().get_basename()
-	return file.trim_prefix("moby_").to_int() if file.begins_with("moby_") and file.trim_prefix("moby_").is_valid_int() else -1
+	var number: String = file.trim_prefix("moby_")
+	return number.to_int() if file.begins_with("moby_") and number.is_valid_int() else -1
 
 
-## A node's place in the game's coordinates: [x, y, z], heading in degrees, size (1 = its class's own).
+## A node's place in the game's coordinates: [x, y, z], heading in degrees, size (1 = its class's
+## own).
 func game_place(node: Node3D) -> Dictionary:
 	var local: Transform3D = game().global_transform.affine_inverse() * node.global_transform
 	var front: Vector3 = local.basis.x
-	return {"position": [snappedf(local.origin.x, 0.001), snappedf(local.origin.y, 0.001), snappedf(local.origin.z, 0.001)],
+	return {"position": [snappedf(local.origin.x, 0.001), snappedf(local.origin.y, 0.001),
+			snappedf(local.origin.z, 0.001)],
 		"yaw": snappedf(rad_to_deg(atan2(front.y, front.x)), 0.01),
 		"scale": snappedf(local.basis.get_scale().x / class_scale(node), 0.0001)}
 
@@ -382,6 +428,7 @@ static func class_scale(node: Node) -> float:
 	return maxf(float(node.get_meta("rc1_foreign_class_scale", 1.0)), 0.0001)
 
 
+## VALUE as a Vector3 when it is three numbers, else null.
 static func vector(value: Variant) -> Variant:
 	if value is Array and value.size() == 3:
 		return Vector3(float(value[0]), float(value[1]), float(value[2]))
@@ -389,11 +436,13 @@ static func vector(value: Variant) -> Variant:
 	return null
 
 
+## The level's mobys.
 func mobys() -> Array:
 	var group: Node = game().get_node_or_null("Mobys") if game() != null else null
 	return group.get_children() if group != null else []
 
 
+## class_list: the classes this level has, with their names.
 func class_list(args: Dictionary) -> Variant:
 	var here: Dictionary = plugin.here()
 
@@ -414,8 +463,10 @@ func class_list(args: Dictionary) -> Variant:
 		var known: String = Library.asset_name(String(here["game"]), "mobys", int(number))
 		var name: String = known if not known.is_empty() else String(asset["name"])
 
-		if words.is_empty() or Array(words.split(" ", false)).all(func(w: String) -> bool: return name.to_lower().contains(w)):
-			out.append({"class": int(number), "name": name, "scale": asset["scale"], "placed": int(counts.get(int(number), 0))})
+		if words.is_empty() or Array(words.split(" ",
+				false)).all(func(w: String) -> bool: return name.to_lower().contains(w)):
+			out.append({"class": int(number), "name": name, "scale": asset["scale"],
+					"placed": int(counts.get(int(number), 0))})
 
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["class"] < b["class"])
 	return {"level": here["level"], "classes": out}
@@ -437,7 +488,8 @@ func disc_levels() -> Array:
 
 		var number: int = folder.trim_prefix("level_").to_int()
 		var level: Dictionary = {"game": here.get("game", "rac1"), "disc": here.get("disc", ""), "level": number,
-			"name": Library.level_name(Library.project_title(project), false), "dir": project.path_join("levels").path_join(folder),
+			"name": Library.level_name(Library.project_title(project),
+					false), "dir": project.path_join("levels").path_join(folder),
 			"project": project}
 		var assets: Array = Library.assets_of(level).filter(func(a: Dictionary) -> bool: return a["kind"] == "mobys")
 		disc_assets.append({"level": level, "assets": assets})
@@ -445,6 +497,7 @@ func disc_levels() -> Array:
 	return disc_assets
 
 
+## class_search: classes of every level of the disc whose name matches.
 func class_search(args: Dictionary) -> Variant:
 	var here: Dictionary = plugin.here()
 
@@ -465,7 +518,8 @@ func class_search(args: Dictionary) -> Variant:
 			if not Array(words).all(func(w: String) -> bool: return name.contains(w)):
 				continue
 
-			var how: String = "look" if Library.made_only(asset, here) else "own" if Library.status(asset, here) == Library.FULL else (
+			var how: String = "look" if Library.made_only(asset, here) else "own" if Library.status(asset,
+					here) == Library.FULL else (
 				"import" if Library.import_refusal(asset, here).is_empty() else "look")
 			out.append({"class": asset["class"], "name": asset["name"], "level": asset["level"],
 				"level_name": asset["level_name"], "scale": asset["scale"], "comes_as": how})
@@ -476,6 +530,7 @@ func class_search(args: Dictionary) -> Variant:
 	return {"results": out}
 
 
+## moby_list: the level's mobys, filtered.
 func moby_list(args: Dictionary) -> Variant:
 	if game() == null:
 		return fail("Open the level's scene first.")
@@ -488,11 +543,13 @@ func moby_list(args: Dictionary) -> Variant:
 	var rows: Array = []
 
 	for node in mobys():
-		if not node is Node3D or (only >= 0 and class_of(node) != only) or (not pattern.is_empty() and not String(node.name).match(pattern)):
+		if not node is Node3D or (only >= 0 and class_of(node) != only) or (not pattern.is_empty()
+				and not String(node.name).match(pattern)):
 			continue
 
 		var place: Dictionary = game_place(node)
-		var row: Dictionary = {"path": String(root().get_path_to(node)), "name": String(node.name), "class": class_of(node),
+		var row: Dictionary = {"path": String(root().get_path_to(node)), "name": String(node.name),
+				"class": class_of(node),
 			"spawn_id": int(node.get_meta("rc1_spawn_id", -1)), "position": place["position"], "yaw": place["yaw"],
 			"scale": place["scale"]}
 
@@ -516,6 +573,7 @@ func moby_list(args: Dictionary) -> Variant:
 	return {"count": rows.size(), "mobys": rows.slice(0, limit)}
 
 
+## The moby ARGS name (by node path, name or index), or null.
 func find_moby(args: Dictionary) -> Node3D:
 	if args.has("node") and root() != null:
 		return root().get_node_or_null(NodePath(String(args["node"]))) as Node3D
@@ -528,6 +586,7 @@ func find_moby(args: Dictionary) -> Node3D:
 	return null
 
 
+## moby_add: adds a moby of a class, from this level or another.
 func moby_add(args: Dictionary) -> Variant:
 	var here: Dictionary = plugin.here()
 
@@ -592,14 +651,17 @@ func moby_add(args: Dictionary) -> Variant:
 	start_add(job, mode, asset, place, int(args.get("host_class", -1)), behaviour)
 
 	if server.job_running(job):
-		return {"job": job, "state": "running", "note": "The editor is importing the class's files; job_wait for the node."}
+		return {"job": job, "state": "running",
+				"note": "The editor is importing the class's files; job_wait for the node."}
 
 	return plugin.last_result
 
 
 ## Adds ASSET once the asset being brought in now is in, looking every quarter second up to TRIES
-## times (a minute), finishing JOB. A timer's signal, not an await: nothing waits once the tools are off.
-func add_when_free(job: String, mode: String, asset: Dictionary, place: Variant, host_class: int, behaviour: String = "", tries: int = 240) -> void:
+## times (a minute), finishing JOB. A timer's signal, not an await: nothing waits once the tools are
+## off.
+func add_when_free(job: String, mode: String, asset: Dictionary, place: Variant, host_class: int,
+		behaviour: String = "", tries: int = 240) -> void:
 	# The plugin was switched off meanwhile: its server is gone with it.
 	if server == null or plugin == null or not is_instance_valid(plugin) or plugin.dock == null:
 		return
@@ -609,10 +671,13 @@ func add_when_free(job: String, mode: String, asset: Dictionary, place: Variant,
 	elif tries <= 0:
 		server.job_finish(job, fail("The last asset is still coming in: try again."), true)
 	else:
-		plugin.get_tree().create_timer(0.25).timeout.connect(add_when_free.bind(job, mode, asset, place, host_class, behaviour, tries - 1))
+		plugin.get_tree().create_timer(0.25).timeout.connect(add_when_free.bind(job, mode, asset, place, host_class,
+				behaviour, tries - 1))
 
 
-func start_add(job: String, mode: String, asset: Dictionary, place: Variant, host_class: int, behaviour: String = "") -> void:
+## Starts adding ASSET as job JOB; the plugin finishes it.
+func start_add(job: String, mode: String, asset: Dictionary, place: Variant, host_class: int,
+		behaviour: String = "") -> void:
 	plugin.last_result = {}
 
 	match mode:
@@ -626,6 +691,7 @@ func start_add(job: String, mode: String, asset: Dictionary, place: Variant, hos
 			plugin.add_simple(asset, behaviour, place, job)
 
 
+## moby_set: moves, turns, scales a moby or sets its values.
 func moby_set(args: Dictionary) -> Variant:
 	var node: Node3D = find_moby(args)
 
@@ -683,6 +749,7 @@ static func set_meta_undoable(undo_redo: EditorUndoRedoManager, node: Node, key:
 		undo_redo.add_undo_method(node, "remove_meta", key)
 
 
+## moby_remove: removes mobys.
 func moby_remove(args: Dictionary) -> Variant:
 	var found: Array[Node] = []
 
@@ -726,6 +793,7 @@ func moby_remove(args: Dictionary) -> Variant:
 	return {"deleted": found.map(func(n: Node) -> String: return String(n.name))}
 
 
+## behaviour_list: the behaviours a moby can be given.
 func behaviour_list(_args: Dictionary) -> Variant:
 	var out: Dictionary = {}
 
@@ -764,6 +832,7 @@ func floor_below(from: Vector3, hit: Array) -> int:
 	return -1
 
 
+## ground_at: the ground's height under a point, from the level's collision.
 func ground_at(args: Dictionary) -> Dictionary:
 	var at: Variant = vector(args.get("position"))
 
@@ -800,6 +869,7 @@ func ground_at(args: Dictionary) -> Dictionary:
 	var normal: Vector3 = face_normal(face)
 
 	var point: Vector3 = hit[0]
-	return {"height": snappedf(point.z, 0.001), "position": [snappedf(point.x, 0.001), snappedf(point.y, 0.001), snappedf(point.z, 0.001)],
+	return {"height": snappedf(point.z, 0.001),
+			"position": [snappedf(point.x, 0.001), snappedf(point.y, 0.001), snappedf(point.z, 0.001)],
 		"normal": [snappedf(normal.x, 0.001), snappedf(normal.y, 0.001), snappedf(normal.z, 0.001)],
 		"surface": faces.face_kind(face), "hero_wall": faces.is_hero(face)}

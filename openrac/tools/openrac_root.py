@@ -3,6 +3,8 @@ read discs and levels with it. Found by OPENRAC_ROOT, which the launcher sets, o
 checkout beside this repository (OpenRAC next to OpenRAC-Editor). The extractor states the version of what it offers
 in extractor_api.json; these tools refuse one they were not made for."""
 
+from __future__ import annotations
+
 import json
 import os
 from pathlib import Path
@@ -13,6 +15,7 @@ API_VERSIONS = (1,)
 
 
 def find() -> Path:
+    """OpenRAC's folder: OPENRAC_ROOT, or one next to this repo."""
     given = os.environ.get("OPENRAC_ROOT")
     candidates = [Path(given)] if given else []
     here = Path(__file__).resolve()

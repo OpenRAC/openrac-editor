@@ -7,6 +7,8 @@ and the editor started without a window on a small project in that folder.
   python3 build/smoke.py ARCHIVE.zip VERSION
 """
 
+from __future__ import annotations
+
 import json
 import os
 from pathlib import Path
@@ -47,6 +49,7 @@ def unpack(archive: Path, into: Path) -> None:
 
 
 def check(archive: Path, version: str) -> list[str]:
+    """What is wrong with the release zip ARCHIVE of VERSION, in words."""
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "Mateusz Kłysz" / "Open RAC"
@@ -94,6 +97,7 @@ def check(archive: Path, version: str) -> list[str]:
 
 
 def main() -> int:
+    """smoke.py ARCHIVE VERSION: fails when the release zip is not whole."""
     if len(sys.argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2

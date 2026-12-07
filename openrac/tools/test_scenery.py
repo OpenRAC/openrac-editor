@@ -1,6 +1,9 @@
 """scenery.pack_family on made-up ties."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Callable
 import unittest
 
 from godot import transform
@@ -11,12 +14,13 @@ VALUES = ("draw_distance", "occlusion_index", "directional_lights", "uid")
 
 
 def tie(index: int, x: float, class_id: int = 2020) -> dict:
+    """A tie record at x X."""
     matrix = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, 2.0, 3.0, 1.0]
     return {"index": index, "class_id": class_id, "matrix": matrix, "stored_w": 0.01, "draw_distance": 140,
             "occlusion_index": index, "directional_lights": 0, "uid": index + 1, "ambient": [0] * 64}
 
 
-def scene(ties: list[dict], edit=None) -> str:
+def scene(ties: list[dict], edit: Callable | None = None) -> str:
     """The tie nodes as the extractor writes them; EDIT changes the lines of one node."""
     lines = ['[ext_resource type="PackedScene" path="res://levels/level_00/ties/tie_2020.glb" id="tie_2020"]',
              '[ext_resource type="PackedScene" path="res://levels/level_00/ties/tie_2021.glb" id="tie_2021"]', ""]
@@ -34,7 +38,8 @@ class Ties(unittest.TestCase):
     def setUp(self):
         self.ties = [tie(0, 10.0), tie(1, 20.0), tie(2, 30.0, 2021)]
 
-    def pack(self, text: str):
+    def pack(self, text: str) -> tuple:
+        """The ties packed from TEXT."""
         return pack_family(read_scene_nodes(text, "Ties", "tie"), self.ties, {2020, 2021}, VALUES)
 
     def test_an_untouched_scene_is_the_discs(self):
@@ -44,13 +49,17 @@ class Ties(unittest.TestCase):
         self.assertEqual(matrix_of(scene_transform(self.ties[1]["matrix"])), self.ties[1]["matrix"])
 
     def test_moved_copied_and_deleted(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Deletes tie 0."""
             if index == 0:
                 return []                                                          # deleted
             if index == 1:
                 node[1] = "transform = Transform3D(1, 0, 0, 0, 2, 0, 0, 0, 3, 21, 2, 3)"   # moved, each axis its scale
                 return node
-            copy = [node[0].replace("Tie_0002", "Tie_0003"), "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 8, 9)"]
+            copy = [
+                node[0].replace("Tie_0002", "Tie_0003"),
+                "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 8, 9)",
+            ]
             return node + [""] + copy + node[2:]
         out, changes, problems = self.pack(scene(self.ties, edit))
         self.assertEqual(problems, [])
@@ -63,7 +72,9 @@ class Ties(unittest.TestCase):
         self.assertEqual(out[2]["uid"], self.ties[2]["uid"])                       # takes after what it copies
 
     def test_a_class_the_level_lacks_is_refused(self):
-        text = scene(self.ties).replace('path="res://levels/level_00/ties/tie_2021.glb"', 'path="res://levels/level_00/ties/tie_9.glb"')
+        text = scene(self.ties).replace(
+            'path="res://levels/level_00/ties/tie_2021.glb"', 'path="res://levels/level_00/ties/tie_9.glb"'
+        )
         out, changes, problems = pack_family(read_scene_nodes(text, "Ties", "tie"), self.ties, {2020, 2021}, VALUES)
         self.assertIn("class 9 is not one of the level's", problems[0])
 

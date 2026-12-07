@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 the OpenRAC contributors
 """Static donor imports: private dependencies, transforms, optional collision and export freshness."""
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import re
@@ -19,7 +21,8 @@ from mesh import Mesh
 import static_assets
 
 
-def model(uri):
+def model(uri: str) -> bytes:
+    """A one-triangle glb whose picture is URI."""
     g = Gltf()
     mesh = Mesh('decor', [(0, 0, 0), (2, 0, 0), (0, 2, 0)], [(0, 0), (1, 0), (0, 1)],
                 normals=[(0, 0, 1)] * 3)
@@ -28,7 +31,8 @@ def model(uri):
     return g.glb()
 
 
-def fixture(root):
+def fixture(root: Path) -> tuple:
+    """A project with a level and a model to import, under ROOT."""
     project = root / 'project'
     level = project / 'levels/level_02'
     (level / 'textures').mkdir(parents=True)
@@ -36,7 +40,9 @@ def fixture(root):
     (project / 'project.godot').write_text('config_version=5\n')
     (level / 'textures/shared.png').write_bytes(png(2, 2, 2, bytes([0, 0, 255]) * 4))
     (level / 'terrain.glb').write_bytes(model('textures/shared.png'))
-    (level / 'collision/collision.json').write_text(json.dumps({'format': collision_scene.FORMAT, 'tiles': {}, 'hero_walls': {}}))
+    (level / 'collision/collision.json').write_text(
+        json.dumps({'format': collision_scene.FORMAT, 'tiles': {}, 'hero_walls': {}})
+    )
     scene = level / 'level_02.tscn'
     scene.write_text('[gd_scene format=3]\n[node name="Level" type="Node3D"]\n'
                      '[node name="Game" type="Node3D" parent="."]\n'
@@ -76,11 +82,17 @@ class StaticAssets(unittest.TestCase):
             added = static_assets.import_asset(source, project, 2, 'Bridge', [10, 20, 30])
             self.assertEqual(source.read_bytes(), original)
             self.assertEqual(Path(added['backup']).read_bytes(), before)
-            self.assertLess(scene.read_text(encoding="utf-8").index('[ext_resource'), scene.read_text(encoding="utf-8").index('[sub_resource'))
+            self.assertLess(
+                scene.read_text(encoding="utf-8").index('[ext_resource'),
+                scene.read_text(encoding="utf-8").index('[sub_resource'),
+            )
             copied = project / added['model'][6:]
             doc = gltf_read.read(copied)
             self.assertTrue(doc.list('images')[0]['uri'].startswith('textures/static_'))
-            self.assertEqual(doc.image_bytes(doc.list('images')[0]), source.parent.parent.joinpath('textures/shared.png').read_bytes())
+            self.assertEqual(
+                doc.image_bytes(doc.list('images')[0]),
+                source.parent.parent.joinpath('textures/shared.png').read_bytes(),
+            )
             payload, textures, stamp = static_assets.bake(project, level, scene.read_text(encoding="utf-8"))
             self.assertEqual(len(textures), 2) # donor red and target blue shared.png never collide
             self.assertEqual(stamp['instances'], 1)
@@ -136,7 +148,9 @@ class StaticAssets(unittest.TestCase):
             project, level, scene, source = fixture(Path(tmp))
             added = static_assets.import_asset(source, project, 2, 'Bridge', [0, 0, 0])
             copied = project / added['model'][6:]
-            text = re.sub(r'(\[node name="Bridge"[^\n]*\n)transform = [^\n]*\n', r'\1', scene.read_text(encoding="utf-8"))
+            text = re.sub(
+                r'(\[node name="Bridge"[^\n]*\n)transform = [^\n]*\n', r'\1', scene.read_text(encoding="utf-8")
+            )
             self.assertNotIn('transform', text.split('[node name="Bridge"')[1])
             copied.with_name(copied.name + '.import').write_text(
                 '[params]\n\nnodes/apply_root_scale=false\nnodes/root_scale=0.5\n')
@@ -157,8 +171,12 @@ class StaticAssets(unittest.TestCase):
             (packed / 'packed.json').write_text('{"game":"rac1","version":"pal"}')
             static_assets.write_packed(project, level, scene.read_text(encoding="utf-8"), packed / 'level_02')
             map_mod.export_map(packed, project, root / 'export', 'A world', 2, [0, 0, 0])
-            self.assertEqual((root / 'export/level_02/terrain.glb').read_bytes(), (packed / 'level_02/terrain.glb').read_bytes())
-            scene.write_text(scene.read_text(encoding="utf-8").replace('rc1_static_collision = false', 'rc1_static_collision = true'))
+            self.assertEqual(
+                (root / 'export/level_02/terrain.glb').read_bytes(), (packed / 'level_02/terrain.glb').read_bytes()
+            )
+            scene.write_text(
+                scene.read_text(encoding="utf-8").replace('rc1_static_collision = false', 'rc1_static_collision = true')
+            )
             with self.assertRaisesRegex(ValueError, 'Pack the project again'):
                 map_mod.export_map(packed, project, root / 'stale', 'A world', 2, [0, 0, 0])
             self.assertFalse((root / 'stale').exists())

@@ -9,11 +9,7 @@ extends HBoxContainer
 ## editor-open): --openrac-python, --openrac-tools, --openrac-packed, and for play --openrac-data,
 ## --openrac-levels and --openrac-states (the game program sits beside the states program).
 
-## The button's gold, as the game's bolts.
-const GOLD := Color("f5c040")
-## How openrac_editor.py says the step it is on.
-const PROGRESS: String = "openrac-progress: "
-
+## The Play button and its problems window.
 var play_button: Button
 var dialog: AcceptDialog
 var problems: ItemList
@@ -25,10 +21,15 @@ var worker: Thread
 var pid: int = -1
 ## Set when the person stopped the build: no dialog then.
 var stopped: bool = false
-## What the build does now, beside the button (openrac_editor.py's "openrac-progress:" lines).
-var progress: Label
+## The build's status and log, in the middle of the editor while it runs and after it fails.
+var panel: BuildPanel
 ## Fix in the dialog when the map has problems (openrac_editor.py check-map --fix).
 var fix_button: Button
+
+## The button's gold, as the game's bolts.
+const GOLD := Color("f5c040")
+## The build's status in the middle of the editor.
+const BuildPanel = preload("build_panel.gd")
 
 
 func _init() -> void:
@@ -41,10 +42,8 @@ func _init() -> void:
 	# A gamepad's View button stops here too, as at each panel.
 	play_button.add_to_group("editor_gamepad_area")
 	add_child(play_button)
-	progress = Label.new()
-	progress.visible = false
-	progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(progress)
+	panel = BuildPanel.new()
+	panel.stop_pressed.connect(stop)
 	dialog = AcceptDialog.new()
 	dialog.title = "Play Level"
 	var box := VBoxContainer.new()
@@ -65,8 +64,12 @@ func _init() -> void:
 	box.add_child(problems)
 	dialog.add_child(box)
 	fix_button = dialog.add_button("Fix", true, "fix")
-	fix_button.tooltip_text = "Mends what can be mended without a choice: cracks and holes in your ground welded, collision made from what you see, things set down on the ground and moved out of each other."
+	fix_button.tooltip_text = ("Mends what can be mended without a choice: cracks and holes in your ground welded, "
+			+ "collision made from what you see, things set down on the ground and moved out of each other.")
 	fix_button.visible = false
+	# Fix is the step to take: it gets the main (gold) look, OK the plain one.
+	fix_button.theme_type_variation = &"DialogButtonMain"
+	dialog.get_ok_button().theme_type_variation = &"DialogButton"
 	dialog.custom_action.connect(func(action: StringName) -> void:
 		if action == &"fix":
 			fix())
@@ -75,6 +78,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	style_button()
+	EditorInterface.get_base_control().add_child(panel)
 
 
 ## A big gold button with the play sign: the one thing to press to see the level in the game.
@@ -87,10 +91,21 @@ func style_button() -> void:
 	play_button.icon = theme.get_icon("Play", "EditorIcons")
 	play_button.add_theme_font_override("font", theme.get_font("bold", "EditorFonts"))
 	play_button.add_theme_font_size_override("font_size", roundi(theme.get_font_size("main_size", "EditorFonts") * 1.1))
-	play_button.custom_minimum_size = Vector2(150, 0) * scale
+	# As wide as its longest text, so it does not move when its text changes.
+	var font: Font = play_button.get_theme_font("font")
+	var widest: float = 0.0
+
+	for text in ["Play Level", "Stop", "Game Started"]:
+		var font_size: int = play_button.get_theme_font_size("font_size")
+		widest = maxf(widest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+
+	play_button.custom_minimum_size = Vector2(maxf(150 * scale, widest + 70 * scale), 0)
+	play_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var dark := Color("1d1608")
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color",
-			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
+			"font_hover_pressed_color",
+			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color",
+			"icon_hover_pressed_color"]:
 		play_button.add_theme_color_override(state, dark)
 	play_button.add_theme_color_override("font_disabled_color", dark * Color(1, 1, 1, 0.6))
 	play_button.add_theme_color_override("icon_disabled_color", dark * Color(1, 1, 1, 0.6))
@@ -107,6 +122,7 @@ func style_button() -> void:
 	play_button.add_theme_stylebox_override("focus", focus)
 
 
+## A rounded box of COLOUR at display SCALE.
 static func box_for(colour: Color, scale: float) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = colour
@@ -123,6 +139,9 @@ func _exit_tree() -> void:
 	if worker != null and worker.is_started():
 		stop()
 		worker.wait_to_finish()
+
+	if is_instance_valid(panel):
+		panel.queue_free()
 
 
 ## The value after NAME on the editor's command line (after --), or "".
@@ -145,8 +164,8 @@ static func this_level() -> Dictionary:
 	return {}
 
 
-## The game program beside the states program STATES (openrac-rac1-pal-states -> openrac-rac1-pal), or
-## "". Only the program's own name changes: a folder with "-states" in it stays as it is.
+## The game program beside the states program STATES (openrac-rac1-pal-states -> openrac-rac1-pal),
+## or "". Only the program's own name changes: a folder with "-states" in it stays as it is.
 static func game_beside(states: String) -> String:
 	if states.is_empty():
 		return ""
@@ -194,7 +213,7 @@ func start() -> void:
 		return
 
 	EditorInterface.save_all_scenes()
-	show_busy("Building")
+	show_busy("Building your level")
 	worker = Thread.new()
 	worker.start(run.bind(command))
 
@@ -215,7 +234,7 @@ func fix() -> void:
 	command["args"] = args
 	EditorInterface.save_all_scenes()
 	dialog.hide()
-	show_busy("Fixing")
+	show_busy("Fixing your map")
 	worker = Thread.new()
 	worker.start(run.bind(command, true))
 
@@ -225,9 +244,9 @@ func fix() -> void:
 func show_busy(what: String) -> void:
 	stopped = false
 	play_button.text = "Stop"
+	play_button.icon = EditorInterface.get_editor_theme().get_icon("Stop", "EditorIcons")
 	play_button.tooltip_text = "Stops building. Your saved edits stay as they are."
-	progress.text = what + "…"
-	progress.visible = true
+	panel.open(what)
 
 
 ## Stops the build that runs: its process ends, and finish() puts the button back.
@@ -236,13 +255,8 @@ func stop() -> void:
 		return
 
 	stopped = true
-	progress.text = "Stopping…"
+	panel.stopping()
 	OS.kill(pid)
-
-
-func show_progress(text: String) -> void:
-	if not stopped:
-		progress.text = text + "…"
 
 
 ## On the worker's thread: runs the command, shows each step it says beside the button, and hands
@@ -257,8 +271,8 @@ func run(command: Dictionary, fixing: bool = false) -> void:
 	pid = int(process["pid"])
 	# Errors come on their own pipe: read at the same time, or a full pipe stops the build.
 	var errors := Thread.new()
-	errors.start(read_lines.bind(process["stderr"], false))
-	var lines: PackedStringArray = read_lines(process["stdio"], true)
+	errors.start(read_lines.bind(process["stderr"]))
+	var lines: PackedStringArray = read_lines(process["stdio"])
 	lines.append_array(errors.wait_to_finish())
 
 	var code: int = -1
@@ -274,8 +288,8 @@ func run(command: Dictionary, fixing: bool = false) -> void:
 	finish.call_deferred(code, lines, fixing)
 
 
-## Every line from PIPE until it closes; with SHOWN, each step line is shown as it comes.
-func read_lines(pipe: FileAccess, shown: bool) -> PackedStringArray:
+## Every line from PIPE until it closes, each also shown in the panel's log as it comes.
+func read_lines(pipe: FileAccess) -> PackedStringArray:
 	var lines := PackedStringArray()
 
 	while true:
@@ -285,9 +299,7 @@ func read_lines(pipe: FileAccess, shown: bool) -> PackedStringArray:
 
 		if not line.is_empty():
 			lines.append(line)
-
-			if shown and line.begins_with(PROGRESS):
-				show_progress.call_deferred(line.trim_prefix(PROGRESS))
+			panel.add_line.call_deferred(line)
 
 		if ended:
 			return lines
@@ -295,15 +307,17 @@ func read_lines(pipe: FileAccess, shown: bool) -> PackedStringArray:
 	return lines
 
 
+## Ends a run (exit CODE, printed LINES); FIXING when it was Fix's run.
 func finish(code: int, lines: PackedStringArray, fixing: bool = false) -> void:
 	worker.wait_to_finish()
 	worker = null
 	play_button.text = "Play Level"
+	play_button.icon = EditorInterface.get_editor_theme().get_icon("Play", "EditorIcons")
 	play_button.tooltip_text = "Saves, builds your edits and starts the game here."
-	progress.visible = false
 
 	if stopped:
 		stopped = false
+		panel.hide()
 		return
 
 	# The fix wrote the level's scene and ground: show them as they are now.
@@ -316,6 +330,13 @@ func finish(code: int, lines: PackedStringArray, fixing: bool = false) -> void:
 		if code != 0:
 			lines.append("openrac-map-problems")
 
+	# Problems to click go to the dialog. Any other failure stays in the panel.
+	if code != 0 and not lists_problems(lines):
+		panel.failed(failure(lines))
+		return
+
+	panel.hide()
+
 	# The game is up: its window says so, a dialog would only stand in the way.
 	if code == 0 and lines.has("openrac-started"):
 		play_button.text = "Game Started"
@@ -325,6 +346,28 @@ func finish(code: int, lines: PackedStringArray, fixing: bool = false) -> void:
 		return
 
 	show_result(code, lines)
+
+
+## Whether LINES name edits to click or a map to fix (the dialog lists them).
+static func lists_problems(lines: PackedStringArray) -> bool:
+	for line in lines:
+		if line == "openrac-map-problems" or line.begins_with("openrac-problem: "):
+			return true
+
+	return false
+
+
+## Why the build failed: the tool's own message, or else its last line.
+static func failure(lines: PackedStringArray) -> String:
+	for line in lines:
+		if line.begins_with("openrac_editor: "):
+			return line.trim_prefix("openrac_editor: ")
+
+	for i in range(lines.size() - 1, -1, -1):
+		if not lines[i].begins_with("openrac-"):
+			return lines[i]
+
+	return "Couldn't build the level."
 
 
 ## The result: each refused edit as a row to click, else what was said. Nothing when the game
@@ -362,15 +405,15 @@ func show_result(code: int, lines: PackedStringArray) -> void:
 		summary.text = "\n".join(said) if not said.is_empty() else "Couldn't build the level. Try again."
 
 	problems.visible = problems.item_count > 0
-	# Sized for the editor's display scale, never past most of its window. Before the first show the
-	# label has no width yet and puts each word on its own line, so the dialog would ask for the
-	# whole height: give both their size first.
+	# Sized for the display scale, within the window. Before the first show the label has no width
+	# and would ask for the whole height, so both get their size first.
 	var wanted := Vector2i(Vector2(560, 320) * EditorInterface.get_editor_scale())
 	summary.size = Vector2(summary.custom_minimum_size.x, 0)
 	# Next to the problem list the text takes what it needs, up to a few lines; alone it fills the
 	# dialog. Either way a longer text scrolls.
 	var text_height: float = summary.get_minimum_size().y
-	summary_scroll.custom_minimum_size.y = minf(text_height, 120 * EditorInterface.get_editor_scale()) if problems.visible else 0.0
+	summary_scroll.custom_minimum_size.y = minf(text_height,
+			120 * EditorInterface.get_editor_scale()) if problems.visible else 0.0
 	summary_scroll.size_flags_vertical = Control.SIZE_FILL if problems.visible else Control.SIZE_EXPAND_FILL
 	dialog.size = wanted
 	dialog.popup_centered_clamped(wanted, 0.8)
