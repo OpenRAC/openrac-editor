@@ -45,7 +45,7 @@ The list at the end ([section 11](#11-self-check)) is the count.
 
 | Tool | What it checks | Where it runs | Fails CI |
 |---|---|---|---|
-| [`scripts/check-conventions.py`](../scripts/check-conventions.py) | the lines a change adds: dashes, layout, width, ticket numbers, Godot words in shown texts, the `OpenRAC Editor:` marks, GDScript and Python docs and types, comment forms and sizes, the GDScript section order, commit messages | the `conventions` workflow, and you before you commit | yes |
+| [`scripts/check-conventions.py`](../scripts/check-conventions.py) | the lines a change adds: dashes, layout, width, ticket numbers, Godot words in shown texts, the `OpenRAC Editor:` marks, GDScript and Python docs and types, comment forms and sizes, the GDScript member order, commit messages | the `conventions` workflow, and you before you commit | yes |
 | [`scripts/check-ai.py`](../scripts/check-ai.py) | commit subjects and the AI rules of [CONTRIBUTING.md](../CONTRIBUTING.md) | the `ai-rules` workflow | yes |
 | `openrac/tools` unit tests, editor e2e, cutscene tests | behaviour | the `editor-e2e` workflow | yes |
 
@@ -155,8 +155,8 @@ and what to do next, in one sentence. Details go to the log, where Copy Log can 
 
 ## 8. GDScript, Python and C++
 
-**GDScript:** [GDSCRIPT_CONVENTIONS.md](GDSCRIPT_CONVENTIONS.md): the section order (VARIABLES,
-CONSTANTS, SIGNALS, METHODS), `snake_case`, typed members, `##` docs, tabs.
+**GDScript:** [GDSCRIPT_CONVENTIONS.md](GDSCRIPT_CONVENTIONS.md): the member order (variables,
+constants, signals, functions), `snake_case`, typed members, `##` docs, tabs.
 
 **Python:** standard library and numpy only (a new dependency needs a reason in the pull
 request). `snake_case` functions, `PascalCase` classes, `UPPER_CASE` constants. Type hints on

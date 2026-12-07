@@ -8,7 +8,9 @@ library only.
 from __future__ import annotations
 
 import ast
+import io
 import re
+import tokenize
 from pathlib import PurePosixPath
 
 # A line that holds this text is not checked (for text that has to name what the rules forbid).
@@ -54,9 +56,18 @@ DOCSTRING_LIMITS = {"function": 4, "file": 12}
 # Comment lines that are not prose: shebangs, section bars and captions, editor regions.
 COMMENT_FURNITURE = re.compile(r"^(?:#!|# ?=+$|# --- .* ---$|#(?:end)?region\b|// ?[=*/-]{4,})")
 
-# GDScript: the section order of docs/GDSCRIPT_CONVENTIONS.md.
-SECTIONS = ["NODE REFERENCES", "VARIABLES", "CONSTANTS", "SIGNALS", "METHODS", "INNER CLASSES"]
-SECTION_RE = re.compile(r"^# ([A-Z][A-Z ]+)$")
+# GDScript: the member order of docs/GDSCRIPT_CONVENTIONS.md, read from the top-level lines.
+MEMBER_ORDER = ["node references", "variables", "constants", "signals", "functions", "inner classes"]
+MEMBER_KINDS = [
+    (re.compile(r"^@onready\b"), 0),
+    (re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?var\b"), 1),
+    (re.compile(r"^(?:const|enum)\b"), 2),
+    (re.compile(r"^signal\b"), 3),
+    (re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?func\b"), 4),
+    (re.compile(r"^class\b"), 5),
+]
+# The old three-line section headers (# ====, # NAME, # ====): gone, the order says it.
+BANNER = re.compile(r"^# ?={10,}\s*$")
 GD_DECLARATION = re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:static\s+)?(func|var|const|signal|enum)\s+(\w+)")
 # Hex colours and number colours in the editor's own panels: the theme's colours fit both looks.
 GD_COLOUR = re.compile(r"\bColor\(\s*(?:\"#?[0-9a-fA-F]{3,8}\"|\d)")
@@ -86,8 +97,11 @@ def columns(text: str) -> int:
     return len(text.expandtabs(TAB))
 
 
-def line_problems(path: str, text: str) -> list[str]:
-    """What is wrong with one added line of PATH, for the rules every file follows."""
+def line_problems(path: str, text: str, in_string: bool = False) -> list[str]:
+    """What is wrong with one added line of PATH, for the rules every file follows.
+
+    IN_STRING says the line is inside a multi-line string, whose spaces are text.
+    """
     if WAIVER in text:
         return []
     found = []
@@ -99,11 +113,14 @@ def line_problems(path: str, text: str) -> list[str]:
     indent = text[:len(text) - len(text.lstrip(" \t"))]
     if kind in SPACE_INDENTED and "\t" in indent:
         found.append("tab in the indentation (this file indents with spaces)")
-    elif kind in {".gd"} | CPP_SUFFIXES and indent.startswith(" ") and text.strip():
-        # A continuation may line up with spaces after the tabs, never start with them.
-        found.append("spaces in the indentation (this file indents with tabs)")
+    elif kind in {".gd"} | CPP_SUFFIXES and indent.startswith(" ") and text.strip() and not in_string:
+        # " * " lines carry on a block comment; a multi-line string keeps its own spaces.
+        if not (kind in CPP_SUFFIXES and text.startswith(" *")):
+            found.append("spaces in the indentation (this file indents with tabs)")
     if kind in {".gd", ".py"} | CPP_SUFFIXES and not is_godot_code(path) and columns(text) > MAX_COLUMNS:
         found.append(f"{columns(text)} columns (limit {MAX_COLUMNS})")
+    if kind == ".py" and BANNER.match(text.strip()):
+        found.append("no section banners: use a '# --- Name ---' caption")
     if kind in {".gd", ".py"} | CPP_SUFFIXES and TICKET.search(comment_of(kind, text)):
         found.append("issue or pull request number in code: say the reason instead")
     if not is_godot_code(path) or path.startswith("editor/"):
@@ -168,7 +185,7 @@ def marker_problems(path: str, lines: list[str], hunks: list[tuple[int, int]]) -
 
 def gd_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
     """GDScript (docs/GDSCRIPT_CONVENTIONS.md): each added top-level declaration has a ## comment,
-    each added function types its arguments and its return, and the sections keep their order."""
+    each added function types its arguments and its return, and the members keep their order."""
     found = []
     for number in sorted(added):
         text = lines[number - 1]
@@ -181,7 +198,7 @@ def gd_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
             found.append(f"{path}:{number}: {what} {name} has no ## comment above it")
         if what == "func":
             found += [f"{path}:{number}: {p}" for p in signature_problems(lines, number)]
-    found += [f"{path}: {p}" for p in section_problems(lines)]
+    found += [f"{path}:{p}" for p in order_problems(lines)]
     return found
 
 
@@ -234,19 +251,30 @@ def split_arguments(text: str) -> list[str]:
     return out
 
 
-def section_problems(lines: list[str]) -> list[str]:
-    """Sections out of the order VARIABLES, CONSTANTS, SIGNALS, METHODS (with NODE REFERENCES first
-    and INNER CLASSES last)."""
-    seen = []
-    for i, text in enumerate(lines):
-        m = SECTION_RE.match(text)
-        if m and m.group(1).strip() in SECTIONS and 0 < i < len(lines) - 1 and lines[i - 1].startswith("# ===") \
-                and lines[i + 1].startswith("# ==="):
-            seen.append(m.group(1).strip())
-    order = [SECTIONS.index(s) for s in seen]
-    if order != sorted(order) or len(set(order)) != len(order):
-        return [f"sections out of order: {', '.join(seen)} (expected the order {', '.join(SECTIONS)})"]
-    return []
+def member_kind(text: str) -> int | None:
+    """Where a top-level GDScript line goes in the member order (MEMBER_ORDER), or None."""
+    for pattern, kind in MEMBER_KINDS:
+        if pattern.match(text):
+            return kind
+    return None
+
+
+def order_problems(lines: list[str]) -> list[str]:
+    """Members out of the order of docs/GDSCRIPT_CONVENTIONS.md, and the old section banners."""
+    found = []
+    last = -1
+    for number, text in enumerate(lines, 1):
+        if BANNER.match(text):
+            found.append(f"{number}: no section banners: the member order says it")
+            continue
+        kind = member_kind(text)
+        if kind is None:
+            continue
+        if kind < last:
+            found.append(f"{number}: {MEMBER_ORDER[kind]} after {MEMBER_ORDER[last]} "
+                         f"(the order: {', '.join(MEMBER_ORDER)})")
+        last = max(last, kind)
+    return found
 
 
 def py_problems(path: str, source: str, added: set[int], new_file: bool) -> list[str]:
@@ -289,17 +317,21 @@ def comment_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
     first_code = next((i for i, line in enumerate(lines) if line.strip() and not line.lstrip().startswith(
         (mark, "@tool", "extends", "class_name", "/*", " *", "*/", '"""'))), len(lines))
     blocks: list[tuple[int, int, str]] = []
+    # In Python a # inside a string is no comment: ask the tokenizer which lines are comments.
+    real = python_comment_lines(lines) if kind == ".py" else None
     i = 0
     while i < len(lines):
         text = lines[i].strip()
-        if not text.startswith(mark) or (kind != ".gd" and text.startswith("#!")) or COMMENT_FURNITURE.match(text):
+        if not text.startswith(mark) or (real is not None and i + 1 not in real) \
+                or (kind != ".gd" and text.startswith("#!")) or COMMENT_FURNITURE.match(text):
             i += 1
             continue
         style = "doc" if kind == ".gd" and text.startswith("##") else "inline"
         start = i
         while i < len(lines):
             t = lines[i].strip()
-            same = t.startswith("##") if style == "doc" else (t.startswith(mark) and not t.startswith("##"))
+            same = t.startswith("##") if style == "doc" else (t.startswith(mark) and not t.startswith("##")
+                                                               and (real is None or i + 1 in real))
             if not same or COMMENT_FURNITURE.match(t):
                 break
             i += 1
@@ -317,14 +349,40 @@ def comment_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
                 found.append(f"{path}:{n}: a comment line of {columns(lines[n - 1])} columns "
                              f"(limit {COMMENT_COLUMNS}): use shorter sentences")
         if count > COMMENT_LIMITS[style] and not any(WAIVER in lines[n - 1] for n in range(start, start + count)):
-            found.append(f"{path}:{start}: a comment of {count} lines (limit {COMMENT_LIMITS[style]} for "
-                         f"{'a file comment' if style == 'file' else 'a doc comment' if style == 'doc' else 'a comment'}):"
-                         " say why in a line or two, put more in docs/")
+            found.append(
+                f"{path}:{start}: a comment of {count} lines (limit {COMMENT_LIMITS[style]} for "
+                f"{'a file comment' if style == 'file' else 'a doc comment' if style == 'doc' else 'a comment'}):"
+                " say why in a line or two, put more in docs/"
+            )
     if kind in CPP_SUFFIXES:
         for n in sorted(added):
             if n > 3 and "/*" in STRING.sub('""', lines[n - 1]) and WAIVER not in lines[n - 1]:
                 found.append(f"{path}:{n}: use // comments (/* */ only for the file comment)")
     return found
+
+
+def string_lines(lines: list[str]) -> set[int]:
+    """Line numbers (from 1) inside a GDScript or C++ triple-quoted or raw string, after its first line."""
+    inside = set()
+    open_quote = ""
+    for number, line in enumerate(lines, 1):
+        if open_quote:
+            inside.add(number)
+        for quote in re.findall(r'"""|R"\(|\)"', line):
+            if not open_quote and quote in ('"""', 'R"('):
+                open_quote = '"""' if quote == '"""' else ')"'
+            elif quote == open_quote:
+                open_quote = ""
+    return inside
+
+
+def python_comment_lines(lines: list[str]) -> set[int]:
+    """The line numbers that hold a Python comment (all of them, when the file does not tokenize)."""
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO("\n".join(lines)).readline)
+        return {t.start[0] for t in tokens if t.type == tokenize.COMMENT}
+    except (tokenize.TokenError, SyntaxError):
+        return set(range(1, len(lines) + 1))
 
 
 def docstring_problems(path: str, source: str, added: set[int]) -> list[str]:

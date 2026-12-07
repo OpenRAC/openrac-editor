@@ -38,6 +38,11 @@ class Lines(unittest.TestCase):
         self.assertTrue(c.line_problems("scene/gui/a.cpp", "    return 1;"))
         self.assertEqual(c.line_problems("scene/gui/a.cpp", "\t\treturn 1;"), [])
 
+    def test_block_comments_and_strings_keep_their_spaces(self):
+        self.assertEqual(c.line_problems("modules/openrac_x/a.h", " * more text */"), [])
+        self.assertEqual(c.line_problems("openrac/a.gd", "   text", in_string=True), [])
+        self.assertEqual(c.string_lines(['x = """a', "   b", 'c"""', "d"]), {2, 3})
+
     def test_width_counts_tabs_as_four(self):
         self.assertEqual(c.line_problems("openrac/project/a.gd", "\t" + "x" * 116), [])
         self.assertTrue(c.line_problems("openrac/project/a.gd", "\t" + "x" * 117))
@@ -56,7 +61,9 @@ class Lines(unittest.TestCase):
 
 class UiText(unittest.TestCase):
     def test_godot_words_in_shown_texts(self):
-        found = c.line_problems("openrac/project/addons/a/b.gd", '\tbutton.tooltip_text = "Pick a node in the Inspector"')
+        found = c.line_problems(
+            "openrac/project/addons/a/b.gd", '\tbutton.tooltip_text = "Pick a node in the Inspector"'
+        )
         self.assertEqual(found, ["words a fan does not know in a shown text: inspector, node"])
         self.assertTrue(c.line_problems("editor/gui/a.cpp", '\tset_title(TTR("Mesh Library"));'))
 
@@ -91,15 +98,19 @@ class GDScript(unittest.TestCase):
     def test_declarations_need_a_doc_comment(self):
         lines = ["extends Node", "## Documented.", "var a: int", "var b: int", "@export", "var c: int"]
         found = c.gd_problems("a.gd", lines, {3, 4, 6})
-        self.assertEqual(found, ["a.gd:4: var b has no ## comment above it", "a.gd:6: var c has no ## comment above it"])
+        self.assertEqual(
+            found, ["a.gd:4: var b has no ## comment above it", "a.gd:6: var c has no ## comment above it"]
+        )
 
     def test_engine_callbacks_need_none(self):
         self.assertEqual(c.gd_problems("a.gd", ["func _ready() -> void:", "\tpass"], {1}), [])
 
     def test_functions_type_their_arguments_and_return(self):
         lines = ["## Doc.", "func f(a, b: int, c := 2, d: Array = [1, 2]):", "\tpass"]
-        self.assertEqual(c.gd_problems("a.gd", lines, {2}),
-                         ["a.gd:2: argument 'a' has no type", "a.gd:2: no return type (-> void when it returns nothing)"])
+        self.assertEqual(
+            c.gd_problems("a.gd", lines, {2}),
+            ["a.gd:2: argument 'a' has no type", "a.gd:2: no return type (-> void when it returns nothing)"],
+        )
 
     def test_a_wrapped_signature(self):
         lines = ["## Doc.", "func f(a: int,", "\t\tb: String) -> void:", "\tpass"]
@@ -108,12 +119,29 @@ class GDScript(unittest.TestCase):
     def test_lambdas_are_not_declarations(self):
         self.assertEqual(c.gd_problems("a.gd", ["\tvar f := func(x): return x"], {1}), [])
 
-    def test_section_order(self):
-        bar = "# " + "=" * 20
-        good = [bar, "# VARIABLES", bar, bar, "# METHODS", bar]
-        bad = [bar, "# METHODS", bar, bar, "# VARIABLES", bar]
-        self.assertEqual(c.section_problems(good), [])
-        self.assertEqual(len(c.section_problems(bad)), 1)
+    def test_member_order(self):
+        good = [
+            "extends Node",
+            "@onready var a: Node = $A",
+            "var b := 1",
+            "const C := 2",
+            "signal d",
+            "func e() -> void:",
+            "\tvar local := 1",
+            "\tconst LOCAL := 2",
+        ]
+        self.assertEqual(c.order_problems(good), [])
+        bad = ["extends Node", "const C := 2", "var b := 1"]
+        self.assertEqual(c.order_problems(bad),
+                         ["3: variables after constants (the order: node references, variables, constants, signals, "
+                          "functions, inner classes)"])
+
+    def test_no_banners(self):
+        self.assertEqual(
+            c.order_problems(["# " + "=" * 30, "# VARIABLES", "# " + "=" * 30]),
+            ["1: no section banners: the member order says it", "3: no section banners: the member order says it"],
+        )
+        self.assertTrue(c.line_problems("openrac/tools/x.py", "# " + "=" * 30))
 
     def test_own_colours_are_advisories(self):
         self.assertTrue(c.advisories("openrac/project/addons/a/b.gd", '\tconst GOLD := Color("f5c040")'))
