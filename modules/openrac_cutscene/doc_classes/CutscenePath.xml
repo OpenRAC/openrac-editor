@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutscenePath" inherits="Path3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A path an actor walks along.
+	</brief_description>
+	<description>
+		Put it under an actor. Move its points in the 3D view.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

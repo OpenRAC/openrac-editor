@@ -47,6 +47,19 @@
 #include "scene/gui/menu_button.h"
 #include "scene/gui/tree.h"
 
+// OpenRAC Editor: the objects the game takes from a level: groups, paths and cutscenes. Models and
+// game objects come from the Assets panel, collision from the Collision panel.
+static bool _openrac_offers(const StringName &p_type) {
+	static const char *const types[] = { "Node3D", "Path3D", "Cutscene", "CutsceneActor", "CutsceneCamera", "CutsceneEvent",
+		"CutsceneLayer", "CutsceneMood", "CutscenePath", "CutsceneShake", "CutsceneSound", "CutsceneSubtitle" };
+	for (const char *type : types) {
+		if (p_type == type) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void CreateDialog::popup_create(bool p_dont_clear, bool p_replace_mode, const String &p_current_type, const String &p_current_name) {
 	_fill_type_list();
 
@@ -185,6 +198,12 @@ bool CreateDialog::_should_hide_type(const StringName &p_type) const {
 	if (ClassDB::class_exists(p_type)) {
 		if (!ClassDB::can_instantiate(p_type) || ClassDB::is_virtual(p_type)) {
 			return true; // Can't create abstract or virtual class.
+		}
+
+		// OpenRAC Editor: a new object offers only what the game takes from a level. Anything else
+		// would sit in the level and never reach the game.
+		if (is_base_type_node && !_openrac_offers(p_type)) {
+			return true;
 		}
 
 		if (!ClassDB::is_parent_class(p_type, base_type)) {
@@ -952,7 +971,8 @@ void CreateDialog::_load_favorites_and_history() {
 		while (!f->eof_reached()) {
 			String name = f->get_line().strip_edges();
 
-			if (EditorNode::get_editor_data().is_type_recognized(name) && !_is_class_disabled_by_feature_profile(name)) {
+			// OpenRAC Editor: a type this editor no longer offers drops out of the list.
+			if (EditorNode::get_editor_data().is_type_recognized(name) && !_should_hide_type(name)) {
 				recent->add_item(name, EditorNode::get_singleton()->get_class_icon(name));
 			}
 		}
@@ -963,7 +983,7 @@ void CreateDialog::_load_favorites_and_history() {
 		while (!f->eof_reached()) {
 			String name = f->get_line().strip_edges();
 
-			if (!name.is_empty()) {
+			if (!name.is_empty() && !_should_hide_type(name)) {
 				favorite_list.push_back(name);
 			}
 		}

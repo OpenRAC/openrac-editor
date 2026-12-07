@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneMood" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A mood on an actor's face.
+	</brief_description>
+	<description>
+		Put it under an actor. It fades in from its start time.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

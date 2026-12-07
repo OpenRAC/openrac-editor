@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Cutscene" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A cutscene: it starts in the level when the player walks into its area.
+	</brief_description>
+	<description>
+		Put the actors, the camera, texts and sounds under it. Its Keys (bottom panel) move them over time.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

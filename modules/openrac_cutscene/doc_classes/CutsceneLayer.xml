@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneLayer" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Hand-set joint turns on top of an actor's animation.
+	</brief_description>
+	<description>
+		Put it under an actor. Key each joint's turn and how much of the layer shows.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

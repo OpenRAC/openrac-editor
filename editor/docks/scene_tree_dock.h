@@ -93,7 +93,6 @@ class SceneTreeDock : public EditorDock {
 
 	Vector<ObjectID> subresources;
 
-	bool reset_create_dialog = false;
 
 	int current_option = 0;
 
@@ -312,7 +311,6 @@ public:
 
 
 
-	void open_add_child_dialog();
 	void open_instance_child_dialog();
 
 	List<Node *> paste_nodes(bool p_paste_as_sibling = false);

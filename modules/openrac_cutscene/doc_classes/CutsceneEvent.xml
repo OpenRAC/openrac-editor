@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneEvent" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Something the cutscene does to the level at a time.
+	</brief_description>
+	<description>
+		For example hide an object, set a mission flag, start another cutscene or travel to another planet.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
