@@ -31,7 +31,6 @@
 #include "material_3d_conversion_plugins.h"
 
 #include "editor/scene/material_editor_plugin.h"
-#include "scene/resources/3d/fog_material.h"
 #include "scene/resources/3d/sky_material.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -137,18 +136,5 @@ bool PhysicalSkyMaterialConversionPlugin::handles(const Ref<Resource> &p_resourc
 }
 
 Ref<Resource> PhysicalSkyMaterialConversionPlugin::convert(const Ref<Resource> &p_resource) const {
-	return MaterialEditor::make_shader_material(p_resource);
-}
-
-String FogMaterialConversionPlugin::converts_to() const {
-	return "ShaderMaterial";
-}
-
-bool FogMaterialConversionPlugin::handles(const Ref<Resource> &p_resource) const {
-	Ref<FogMaterial> mat = p_resource;
-	return mat.is_valid();
-}
-
-Ref<Resource> FogMaterialConversionPlugin::convert(const Ref<Resource> &p_resource) const {
 	return MaterialEditor::make_shader_material(p_resource);
 }

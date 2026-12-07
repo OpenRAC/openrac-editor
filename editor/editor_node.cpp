@@ -112,7 +112,6 @@
 #include "editor/scene/3d/root_motion_editor_plugin.h"
 #include "editor/scene/editor_scene_tabs.h"
 #include "editor/scene/material_editor_plugin.h"
-#include "editor/scene/particle_process_material_editor_plugin.h"
 #include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_feature_profile.h"
 #include "editor/settings/editor_layouts_dialog.h"
@@ -7423,10 +7422,6 @@ EditorNode::EditorNode() {
 		Ref<EditorInspectorRootMotionPlugin> rmp;
 		rmp.instantiate();
 		EditorInspector::add_inspector_plugin(rmp);
-
-		Ref<EditorInspectorParticleProcessMaterialPlugin> ppm;
-		ppm.instantiate();
-		EditorInspector::add_inspector_plugin(ppm);
 	}
 
 	editor_selection = memnew(EditorSelection);
@@ -8064,10 +8059,6 @@ EditorNode::EditorNode() {
 		blit_mat_convert.instantiate();
 		resource_conversion_plugins.push_back(blit_mat_convert);
 
-		Ref<ParticleProcessMaterialConversionPlugin> particles_mat_convert;
-		particles_mat_convert.instantiate();
-		resource_conversion_plugins.push_back(particles_mat_convert);
-
 		Ref<ProceduralSkyMaterialConversionPlugin> procedural_sky_mat_convert;
 		procedural_sky_mat_convert.instantiate();
 		resource_conversion_plugins.push_back(procedural_sky_mat_convert);
@@ -8079,10 +8070,6 @@ EditorNode::EditorNode() {
 		Ref<PhysicalSkyMaterialConversionPlugin> physical_sky_mat_convert;
 		physical_sky_mat_convert.instantiate();
 		resource_conversion_plugins.push_back(physical_sky_mat_convert);
-
-		Ref<FogMaterialConversionPlugin> fog_mat_convert;
-		fog_mat_convert.instantiate();
-		resource_conversion_plugins.push_back(fog_mat_convert);
 	}
 
 	update_spinner_step_msec = OS::get_singleton()->get_ticks_msec();

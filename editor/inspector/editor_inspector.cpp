@@ -408,13 +408,7 @@ void EditorProperty::_notification(int p_what) {
 				}
 
 				if (keying) {
-					Ref<Texture2D> key;
-
-					if (use_keying_next()) {
-						key = theme_cache.key_next_icon;
-					} else {
-						key = theme_cache.key_icon;
-					}
+					Ref<Texture2D> key = theme_cache.key_icon;
 
 					rect.size.x -= key->get_width() + half_padding + theme_cache.horizontal_separation;
 					if (is_layout_rtl()) {
@@ -662,13 +656,7 @@ void EditorProperty::_notification(int p_what) {
 			ofs -= right_container->get_minimum_size().x;
 
 			if (keying) {
-				Ref<Texture2D> key;
-
-				if (use_keying_next()) {
-					key = theme_cache.key_next_icon;
-				} else {
-					key = theme_cache.key_icon;
-				}
+				Ref<Texture2D> key = theme_cache.key_icon;
 
 				ofs -= key->get_width() + half_padding + theme_cache.horizontal_separation;
 				keying_rect = Rect2(ofs, 0, key->get_width() + padding, size.height);
@@ -972,19 +960,6 @@ void EditorProperty::update_editor_property_status() {
 	}
 }
 
-bool EditorProperty::use_keying_next() const {
-	List<PropertyInfo> plist;
-	object->get_property_list(&plist, true);
-
-	for (const PropertyInfo &p : plist) {
-		if (p.name == property) {
-			return (p.usage & PROPERTY_USAGE_KEYING_INCREMENTS);
-		}
-	}
-
-	return false;
-}
-
 void EditorProperty::set_draw_label(bool p_draw_label) {
 	draw_label = p_draw_label;
 	queue_redraw();
@@ -1184,26 +1159,7 @@ void EditorProperty::gui_input(const Ref<InputEvent> &p_event) {
 
 		if (keying_rect.has_point(mpos)) {
 			accept_event();
-			emit_signal(SNAME("property_keyed"), property, use_keying_next());
-
-			if (use_keying_next()) {
-				if (property == "frame_coords" && (object->is_class("Sprite2D") || object->is_class("Sprite3D"))) {
-					Vector2i new_coords = object->get(property);
-					new_coords.x++;
-					if (new_coords.x >= int64_t(object->get("hframes"))) {
-						new_coords.x = 0;
-						new_coords.y++;
-					}
-					if (new_coords.x < int64_t(object->get("hframes")) && new_coords.y < int64_t(object->get("vframes"))) {
-						callable_mp(this, &EditorProperty::emit_changed).call_deferred(property, new_coords, "", false);
-					}
-				} else {
-					if (int64_t(object->get(property)) + 1 < (int64_t(object->get("hframes")) * int64_t(object->get("vframes")))) {
-						callable_mp(this, &EditorProperty::emit_changed).call_deferred(property, object->get(property).operator int64_t() + 1, "", false);
-					}
-				}
-				callable_mp(this, &EditorProperty::update_property).call_deferred();
-			}
+			emit_signal(SNAME("property_keyed"), property, false);
 		}
 		if (delete_rect.has_point(mpos)) {
 			accept_event();
@@ -3933,7 +3889,6 @@ void EditorInspector::initialize_property_theme(EditorProperty::ThemeCache &p_ca
 	p_cache.hover = p_control->get_theme_stylebox(SceneStringName(hover), SceneStringName(FlatButton));
 
 	p_cache.key_icon = p_control->get_editor_theme_icon(SNAME("Key"));
-	p_cache.key_next_icon = p_control->get_editor_theme_icon(SNAME("KeyNext"));
 	p_cache.delete_icon = p_control->get_editor_theme_icon(SNAME("Close"));
 	p_cache.checked_icon = p_control->get_editor_theme_icon(SNAME("GuiChecked"));
 	p_cache.unchecked_icon = p_control->get_editor_theme_icon(SNAME("GuiUnchecked"));

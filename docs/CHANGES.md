@@ -26,6 +26,12 @@ These are deleted from the source:
   the Find in Files and orphan resource windows, the move/copy folder windows, new script and
   shader pickers, the FileSystem tooltips, and the editor plugin calls that only served them
   (tool menu items, autoloads, export and debugger plugins, 2D canvas hooks).
+- **Object types the game cannot use:** physics and navigation (their servers, bodies, shapes,
+  joints and ray casts), the 2D objects (only Node2D, Camera2D, AudioListener2D, CanvasGroup,
+  Line2D and VisibleOnScreenNotifier2D stay, the UI needs them), TileSet, 2D bones, particles
+  (2D and 3D), decals, fog volumes, reflection probes, LightmapGI, VoxelGI, Sprite3D, sprite frames,
+  Marker3D, RemoteTransform3D, 2D and 3D sound players, IK and bone constraints, spring bones.
+  Model import makes no collision or navigation meshes, and vertex snap snaps to model corners only.
 - **Libraries** in `thirdparty/` that only those used, the built-in TLS certificates and the
   fallback fonts for other scripts. `COPYRIGHT.txt` lists only what is left.
 - **Translations:** all editor and class reference translations. The editor is in English.
@@ -45,6 +51,8 @@ These are deleted from the source:
   visibility, a camera's zoom, a path's curve, the game values, OpenRAC's own sections and the
   cutscene types. Godot's node settings (process, physics, script) are hidden, and so are the game's
   bookkeeping values (indexes, ids, raw bits).
+- **Add Object** lists only what the game takes: groups (Node3D), paths (Path3D) and the cutscene
+  types.
 - Settings shows a short list: editor size and look, saving, and how the 3D view moves.
 
 ## Changed
@@ -65,8 +73,8 @@ These are deleted from the source:
 - **About window:** says what the editor is; Godot's authors and licenses stay.
 - **Its own name in texts:** menus, window titles, the system's app names (X11 class, Wayland app id,
   Windows app id), messages and the tools' output say OpenRAC Editor or "the engine" instead of
-  Godot. Kept: credits, licenses, the class reference, and Godot version numbers in migration
-  messages (Godot 3 to 4, glTF naming versions). The tools' `godot` command is now `projects`;
+  Godot. The class reference (the object descriptions) says OpenRAC Editor too. Kept: credits,
+  licenses, and Godot version numbers in migration messages (Godot 3 to 4, glTF naming versions). The tools' `godot` command is now `projects`;
   `godot` still works.
 - **Inspector buttons** (tool buttons) take the inspector's full width, so a row of them lines up.
 - **Version:** the editor shows its own version, `dev` for a local build or the release tag (such as

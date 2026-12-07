@@ -45,7 +45,6 @@
 #include "scene/main/viewport.h"
 #include "scene/resources/blit_material.h"
 #include "scene/resources/canvas_item_material.h"
-#include "scene/resources/particle_process_material.h"
 #include "scene/resources/sky.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -520,19 +519,6 @@ MaterialEditorPlugin::MaterialEditorPlugin() {
 	Ref<EditorInspectorPluginMaterial> plugin;
 	plugin.instantiate();
 	add_inspector_plugin(plugin);
-}
-
-String ParticleProcessMaterialConversionPlugin::converts_to() const {
-	return "ShaderMaterial";
-}
-
-bool ParticleProcessMaterialConversionPlugin::handles(const Ref<Resource> &p_resource) const {
-	Ref<ParticleProcessMaterial> mat = p_resource;
-	return mat.is_valid();
-}
-
-Ref<Resource> ParticleProcessMaterialConversionPlugin::convert(const Ref<Resource> &p_resource) const {
-	return MaterialEditor::make_shader_material(p_resource);
 }
 
 String CanvasItemMaterialConversionPlugin::converts_to() const {

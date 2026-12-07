@@ -126,11 +126,6 @@ void EditorColorMap::create() {
 	add_conversion_color_pair("#474747", "#d6d6d6"); // Background part
 	add_conversion_color_pair("#919191", "#6e6e6e"); // Border part
 
-	// TileSet editor icons
-	add_conversion_color_pair("#fce00e", "#aa8d24"); // New Single Tile
-	add_conversion_color_pair("#0e71fc", "#0350bd"); // New Autotile
-	add_conversion_color_pair("#c6ced4", "#828f9b"); // New Atlas
-
 	// Variant types
 	add_conversion_color_pair("#41ecad", "#25e3a0"); // Variant
 	add_conversion_color_pair("#6f91f0", "#6d8eeb"); // bool
@@ -195,21 +190,12 @@ void EditorColorMap::create() {
 	add_conversion_exception("MaterialPreviewLight2");
 
 	// Gizmo icons displayed in the 3D editor.
-	add_conversion_exception("Gizmo3DSamplePlayer");
 	add_conversion_exception("GizmoAreaLight");
 	add_conversion_exception("GizmoAudioListener3D");
 	add_conversion_exception("GizmoCamera3D");
-	add_conversion_exception("GizmoCPUParticles3D");
-	add_conversion_exception("GizmoDecal");
 	add_conversion_exception("GizmoDirectionalLight");
-	add_conversion_exception("GizmoFogVolume");
-	add_conversion_exception("GizmoGPUParticles3D");
 	add_conversion_exception("GizmoLight");
-	add_conversion_exception("GizmoLightmapGI");
-	add_conversion_exception("GizmoLightmapProbe");
-	add_conversion_exception("GizmoReflectionProbe");
 	add_conversion_exception("GizmoSpotLight");
-	add_conversion_exception("GizmoVoxelGI");
 
 	// GUI
 	add_conversion_exception("GuiChecked");

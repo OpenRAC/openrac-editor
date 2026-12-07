@@ -139,15 +139,6 @@ public:
 	MaterialEditorPlugin();
 };
 
-class ParticleProcessMaterialConversionPlugin : public EditorResourceConversionPlugin {
-	GDCLASS(ParticleProcessMaterialConversionPlugin, EditorResourceConversionPlugin);
-
-public:
-	virtual String converts_to() const override;
-	virtual bool handles(const Ref<Resource> &p_resource) const override;
-	virtual Ref<Resource> convert(const Ref<Resource> &p_resource) const override;
-};
-
 class CanvasItemMaterialConversionPlugin : public EditorResourceConversionPlugin {
 	GDCLASS(CanvasItemMaterialConversionPlugin, EditorResourceConversionPlugin);
 

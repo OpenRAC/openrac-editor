@@ -377,13 +377,6 @@ void SceneTreeDock::_perform_create_audio_stream_players(const Vector<String> &p
 	ERR_FAIL_NULL(p_parent);
 
 	StringName node_type = "AudioStreamPlayer";
-	if (Input::get_singleton()->is_key_pressed(Key::SHIFT)) {
-		if (Object::cast_to<Node2D>(p_parent)) {
-			node_type = "AudioStreamPlayer2D";
-		} else if (Object::cast_to<Node3D>(p_parent)) {
-			node_type = "AudioStreamPlayer3D";
-		}
-	}
 
 	Vector<Node *> nodes;
 	bool error = false;

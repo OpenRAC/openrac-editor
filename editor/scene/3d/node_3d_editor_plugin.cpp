@@ -53,39 +53,20 @@
 #include "editor/gui/editor_spin_slider.h"
 #include "editor/plugins/editor_plugin_list.h"
 #include "editor/scene/3d/gizmos/audio_listener_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/audio_stream_player_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/camera_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/chain_ik_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/cpu_particles_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/decal_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/fog_volume_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/geometry_instance_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/gpu_particles_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/gpu_particles_collision_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/label_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/light_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/lightmap_gi_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/lightmap_probe_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/marker_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/mesh_instance_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/occluder_instance_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/particles_3d_emission_shape_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/reflection_probe_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/spring_bone_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/sprite_base_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/two_bone_ik_3d_gizmo_plugin.h"
 #include "editor/scene/3d/gizmos/visible_on_screen_notifier_3d_gizmo_plugin.h"
-#include "editor/scene/3d/gizmos/voxel_gi_gizmo_plugin.h"
 #include "editor/scene/3d/node_3d_editor_gizmos.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/translations/editor_translation_preview_button.h"
 #include "editor/translations/editor_translation_preview_menu.h"
-#include "scene/3d/audio_stream_player_3d.h"
 #include "scene/3d/camera_3d.h"
-#include "scene/3d/decal.h"
 #include "scene/3d/light_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
-#include "scene/3d/sprite_3d.h"
 #include "scene/3d/visual_instance_3d.h"
 #include "scene/3d/world_environment.h"
 #include "scene/gui/check_box.h"
@@ -4454,13 +4435,6 @@ void Node3DEditorViewport::_menu_option(int p_option) {
 					xform.scale_basis(sp->get_scale());
 				}
 
-				if (Object::cast_to<Decal>(E)) {
-					// Adjust rotation to match Decal's default orientation.
-					// This makes the decal "look" in the same direction as the camera,
-					// rather than pointing down relative to the camera orientation.
-					xform.basis.rotate_local(Vector3(1, 0, 0), Math::TAU * 0.25);
-				}
-
 				Node3D *parent = sp->get_parent_node_3d();
 				Transform3D local_xform = parent ? parent->get_global_transform().affine_inverse() * xform : xform;
 				undo_redo->add_do_method(sp, "set_transform", local_xform);
@@ -4491,13 +4465,6 @@ void Node3DEditorViewport::_menu_option(int p_option) {
 				}
 
 				Basis basis = camera_transform.basis;
-
-				if (Object::cast_to<Decal>(E)) {
-					// Adjust rotation to match Decal's default orientation.
-					// This makes the decal "look" in the same direction as the camera,
-					// rather than pointing down relative to the camera orientation.
-					basis.rotate_local(Vector3(1, 0, 0), Math::TAU * 0.25);
-				}
 
 				undo_redo->add_do_method(sp, "set_rotation", basis.get_euler_normalized());
 				undo_redo->add_undo_method(sp, "set_rotation", sp->get_rotation());
@@ -5663,16 +5630,6 @@ void Node3DEditorViewport::_create_preview_node(const Vector<String> &files) con
 			preview_node->add_child(mesh_instance);
 			add_preview = true;
 		}
-
-		Ref<AudioStream> audio = res;
-		if (audio.is_valid()) {
-			Sprite3D *sprite = memnew(Sprite3D);
-			sprite->set_texture(get_editor_theme_icon(SNAME("Gizmo3DSamplePlayer")));
-			sprite->set_billboard_mode(StandardMaterial3D::BILLBOARD_ENABLED);
-			sprite->set_pixel_size(0.005);
-			preview_node->add_child(sprite);
-			add_preview = true;
-		}
 	}
 	if (add_preview) {
 		EditorNode::get_singleton()->get_scene_root()->add_child(preview_node);
@@ -5880,41 +5837,6 @@ bool Node3DEditorViewport::_create_instance(Node *p_parent, const String &p_path
 	return true;
 }
 
-bool Node3DEditorViewport::_create_audio_node(Node *p_parent, const String &p_path, const Point2 &p_point) {
-	Ref<AudioStream> audio = ResourceLoader::load(p_path);
-	ERR_FAIL_COND_V(audio.is_null(), false);
-
-	AudioStreamPlayer3D *audio_player = memnew(AudioStreamPlayer3D);
-	audio_player->set_stream(audio);
-
-	// Adjust casing according to project setting. The file name is expected to be in snake_case, but will work for others.
-	const String &node_name = Node::adjust_name_casing(p_path.get_file().get_basename());
-	if (!node_name.is_empty()) {
-		audio_player->set_name(node_name);
-	}
-
-	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-	undo_redo->add_do_method(p_parent, "add_child", audio_player, true);
-	undo_redo->add_do_method(audio_player, "set_owner", EditorNode::get_singleton()->get_edited_scene());
-	undo_redo->add_do_reference(audio_player);
-	undo_redo->add_undo_method(p_parent, "remove_child", audio_player);
-	undo_redo->add_do_method(editor_selection, "add_node", audio_player);
-
-	Transform3D parent_tf;
-	Node3D *parent_node3d = Object::cast_to<Node3D>(p_parent);
-	if (parent_node3d) {
-		parent_tf = parent_node3d->get_global_gizmo_transform();
-	}
-
-	Transform3D new_tf = audio_player->get_transform();
-	new_tf.origin = parent_tf.affine_inverse().xform(preview_node_pos + audio_player->get_position());
-	new_tf.basis = parent_tf.affine_inverse().basis * new_tf.basis;
-
-	undo_redo->add_do_method(audio_player, "set_transform", new_tf);
-
-	return true;
-}
-
 void Node3DEditorViewport::_perform_drop_data() {
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 	if (spatial_editor->get_preview_material_target().is_valid()) {
@@ -5954,13 +5876,6 @@ void Node3DEditorViewport::_perform_drop_data() {
 		Ref<Mesh> mesh = res;
 		if (mesh.is_valid() || scene.is_valid()) {
 			if (!_create_instance(target_node, path, drop_pos)) {
-				error_files.push_back(path.get_file());
-			}
-		}
-
-		Ref<AudioStream> audio = res;
-		if (audio.is_valid()) {
-			if (!_create_audio_node(target_node, path, drop_pos)) {
 				error_files.push_back(path.get_file());
 			}
 		}
@@ -6023,7 +5938,6 @@ bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant
 	enum {
 		SCENE = 1 << 0,
 		TEXTURE = 1 << 1,
-		AUDIO = 1 << 2,
 		MESH = 1 << 3,
 		MATERIAL = 1 << 4,
 	};
@@ -6039,9 +5953,8 @@ bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant
 		bool is_mesh = ClassDB::is_parent_class(res_type, "Mesh");
 		bool is_material = ClassDB::is_parent_class(res_type, "Material");
 		bool is_texture = ClassDB::is_parent_class(res_type, "Texture");
-		bool is_audio = ClassDB::is_parent_class(res_type, "AudioStream");
 
-		if (is_mesh || is_scene || is_material || is_texture || is_audio) {
+		if (is_mesh || is_scene || is_material || is_texture) {
 			Ref<Resource> res = ResourceLoader::load(files[i]);
 			if (res.is_null()) {
 				continue;
@@ -6050,7 +5963,6 @@ bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant
 			Ref<Mesh> mesh = res;
 			Ref<Material> mat = res;
 			Ref<Texture2D> tex = res;
-			Ref<AudioStream> audio = res;
 			if (scn.is_valid()) {
 				Node *instantiated_scene = scn->instantiate(PackedScene::GEN_EDIT_STATE_INSTANCE);
 				if (!instantiated_scene) {
@@ -6090,9 +6002,6 @@ bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant
 				is_other_valid = true;
 				instantiate_type |= TEXTURE;
 				continue;
-			} else if (!is_other_valid && audio.is_valid()) {
-				is_other_valid = true;
-				instantiate_type |= AUDIO;
 			} else {
 				continue;
 			}
@@ -6134,8 +6043,6 @@ bool Node3DEditorViewport::can_drop_data_fw(const Point2 &p_point, const Variant
 		title = TTR("Dropping a level part");
 	} else if (instantiate_type & MESH) {
 		title = TTR("Dropping a model");
-	} else if (instantiate_type & AUDIO) {
-		title = TTR("Dropping a sound");
 	} else if (instantiate_type & MATERIAL || instantiate_type & TEXTURE) {
 		title = TTR("Dropping a look");
 		desc = "[ul]";
@@ -9859,29 +9766,12 @@ void Node3DEditor::_node_removed(Node *p_node) {
 void Node3DEditor::_register_all_gizmos() {
 	add_gizmo_plugin(Ref<Camera3DGizmoPlugin>(memnew(Camera3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<Light3DGizmoPlugin>(memnew(Light3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<AudioStreamPlayer3DGizmoPlugin>(memnew(AudioStreamPlayer3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<AudioListener3DGizmoPlugin>(memnew(AudioListener3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<MeshInstance3DGizmoPlugin>(memnew(MeshInstance3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<OccluderInstance3DGizmoPlugin>(memnew(OccluderInstance3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<SpriteBase3DGizmoPlugin>(memnew(SpriteBase3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<Label3DGizmoPlugin>(memnew(Label3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<GeometryInstance3DGizmoPlugin>(memnew(GeometryInstance3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<Marker3DGizmoPlugin>(memnew(Marker3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<SpringBoneCollision3DGizmoPlugin>(memnew(SpringBoneCollision3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<SpringBoneSimulator3DGizmoPlugin>(memnew(SpringBoneSimulator3DGizmoPlugin)));
 	add_gizmo_plugin(Ref<VisibleOnScreenNotifier3DGizmoPlugin>(memnew(VisibleOnScreenNotifier3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<GPUParticles3DGizmoPlugin>(memnew(GPUParticles3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<GPUParticlesCollision3DGizmoPlugin>(memnew(GPUParticlesCollision3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<Particles3DEmissionShapeGizmoPlugin>(memnew(Particles3DEmissionShapeGizmoPlugin)));
-	add_gizmo_plugin(Ref<CPUParticles3DGizmoPlugin>(memnew(CPUParticles3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<ReflectionProbeGizmoPlugin>(memnew(ReflectionProbeGizmoPlugin)));
-	add_gizmo_plugin(Ref<DecalGizmoPlugin>(memnew(DecalGizmoPlugin)));
-	add_gizmo_plugin(Ref<VoxelGIGizmoPlugin>(memnew(VoxelGIGizmoPlugin)));
-	add_gizmo_plugin(Ref<LightmapGIGizmoPlugin>(memnew(LightmapGIGizmoPlugin)));
-	add_gizmo_plugin(Ref<LightmapProbeGizmoPlugin>(memnew(LightmapProbeGizmoPlugin)));
-	add_gizmo_plugin(Ref<FogVolumeGizmoPlugin>(memnew(FogVolumeGizmoPlugin)));
-	add_gizmo_plugin(Ref<TwoBoneIK3DGizmoPlugin>(memnew(TwoBoneIK3DGizmoPlugin)));
-	add_gizmo_plugin(Ref<ChainIK3DGizmoPlugin>(memnew(ChainIK3DGizmoPlugin)));
 }
 
 void Node3DEditor::_bind_methods() {
