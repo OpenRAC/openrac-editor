@@ -95,6 +95,8 @@ class EditorFileSystemImportFormatSupportQueryBlend : public EditorFileSystemImp
 	EditorFileDialog *browse_dialog = nullptr;
 	Label *path_status = nullptr;
 	bool confirmed = false;
+	// OpenRAC Editor: Cancel was pressed; .blend files wait until the next start.
+	bool skipped = false;
 
 	String auto_detected_path;
 	void _validate_path(String p_path);

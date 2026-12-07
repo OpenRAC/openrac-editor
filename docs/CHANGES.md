@@ -122,6 +122,11 @@ These are deleted from the source:
   the d-pad change it (LT fine, RT big steps, B puts it back); right on a list row steps onto its
   buttons (the eye); menus leave out their keyboard shortcuts while the pad is used.
   Tests: `openrac/tools/test_editor_gamepad.py`.
+- **Dropped models** (`openrac_collision/plugin.gd`): a model file dropped on the window goes into
+  the open level as scenery, where the mouse is in the 3D view. Add Model and drops take `.glb`,
+  `.gltf`, `.obj`, `.blend` and `.dae`; the last three are saved as a `.glb` first. Godot's own drop
+  (copy into the project) is gone. Blender's setup window has Cancel: it skips `.blend` files until
+  the editor starts again, with no restart, and the other files still import.
 - **Play Level** is one big gold button on the toolbar; Check Level is gone (Play checks the same
   edits first and lists the ones the game can't take).
 

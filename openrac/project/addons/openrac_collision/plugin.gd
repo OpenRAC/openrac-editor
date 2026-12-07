@@ -77,6 +77,12 @@ var is_bringing_model: bool = false
 ## Whether the shared model picker should create a spinning prop instead of static scenery.
 var animated_model_pick: bool = false
 
+## Model files dropped on the editor's window, waiting their turn to be brought in.
+var dropped_models: PackedStringArray = PackedStringArray()
+
+## Where the next model goes: a point in the world, or null for in front of the 3D view's camera.
+var drop_point: Variant = null
+
 # =============================================================================
 # CONSTANTS
 # =============================================================================
@@ -105,6 +111,18 @@ const REPORT_LINES: int = 12
 ## Must match openrac/tools/static_assets.py and port/scene/level.cpp.
 const MAX_RENDERED_INSTANCES: int = 2147483647
 
+## glTF models, placed as they are.
+const GLTF_TYPES: Array = ["glb", "gltf"]
+
+## Other model files: the editor imports them, then saves them as a .glb (the packer reads glTF).
+const CONVERTED_TYPES: Array = ["obj", "blend", "dae"]
+
+## The generator name the extractor writes in the game's own glTF files (z-up, front on +x).
+const GAME_GENERATOR: String = "OpenRAC editor"
+
+## How far in front of the 3D view's camera a model goes, at least, in the game's units.
+const PLACE_DISTANCE: float = 12.0
+
 # =============================================================================
 # METHODS
 # =============================================================================
@@ -124,9 +142,11 @@ func _enter_tree() -> void:
 	static_model_dialog.file_mode = EditorFileDialog.FILE_MODE_OPEN_FILE
 	# The editor has no file panel to bring a model in, so the picker reaches the whole computer.
 	static_model_dialog.access = EditorFileDialog.ACCESS_FILESYSTEM
-	static_model_dialog.add_filter("*.glb,*.gltf ; glTF model")
+	static_model_dialog.add_filter("*.glb,*.gltf,*.obj,*.blend,*.dae ; 3D model")
 	static_model_dialog.file_selected.connect(handle_static_model_selected)
 	add_child(static_model_dialog)
+	# A model dropped on the window comes in as Add Model would bring it.
+	get_tree().root.files_dropped.connect(handle_files_dropped)
 	scene_changed.connect(handle_scene_changed)
 	EditorInterface.get_selection().selection_changed.connect(handle_selection_changed)
 	get_undo_redo().version_changed.connect(handle_version_changed)
@@ -183,44 +203,140 @@ func popup_model_dialog() -> void:
 	static_model_dialog.popup_file_dialog()
 
 
+## Files dropped on the editor's window: each model goes into the level, one after the other, where
+## the mouse is in the 3D view (in front of its camera elsewhere).
+func handle_files_dropped(files: PackedStringArray) -> void:
+	var models: PackedStringArray = PackedStringArray()
+	for file in files:
+		if file.get_extension().to_lower() in GLTF_TYPES + CONVERTED_TYPES:
+			models.append(file)
+	# Nothing the editor can place: say what it takes.
+	if models.is_empty():
+		dock.show_report("Drop a 3D model: .glb, .gltf, .obj, .blend or .dae.")
+		return
+	if scene_root == null or faces == null:
+		dock.show_report("Open a level first.")
+		return
+	animated_model_pick = false
+	drop_point = point_under_mouse()
+	dropped_models.append_array(models)
+	# One already on its way takes the next when it is placed.
+	if not is_bringing_model:
+		bring_next_drop()
+
+
+## Brings the next dropped model in, if any is left.
+func bring_next_drop() -> void:
+	if dropped_models.is_empty():
+		drop_point = null
+		return
+	var path: String = dropped_models[0]
+	dropped_models.remove_at(0)
+	handle_static_model_selected(path)
+
+
+## The point in the world under the mouse in the 3D view, PLACE_DISTANCE from its camera, or null
+## when the mouse is not over the view.
+func point_under_mouse() -> Variant:
+	var view: SubViewport = EditorInterface.get_editor_viewport_3d(0)
+	var camera: Camera3D = view.get_camera_3d()
+	var mouse: Vector2 = view.get_mouse_position()
+	if camera == null or not Rect2(Vector2.ZERO, view.size).has_point(mouse):
+		return null
+	return camera.project_position(mouse, PLACE_DISTANCE)
+
+
 ## A model picked anywhere: one in the project is placed now; one from outside is copied into
-## res://models first (the packer reads project files only), imported, then placed.
+## res://models first (the packer reads project files only), imported, then placed. An .obj, .blend
+## or .dae is saved as a .glb beside it first.
 func handle_static_model_selected(path: String) -> void:
+	var extension: String = path.get_extension().to_lower()
+	if extension not in GLTF_TYPES + CONVERTED_TYPES:
+		dock.show_report("Choose a 3D model: .glb, .gltf, .obj, .blend or .dae.")
+		bring_next_drop()
+		return
 	var local: String = ProjectSettings.localize_path(path)
 	if local.begins_with("res://"):
-		place_model(local)
+		bring_in(local, path.get_file())
 		return
-	if path.get_extension().to_lower() not in ["glb", "gltf"]:
-		dock.show_report("Choose a .glb or .gltf model.")
-		return
-	var copied: Array = copy_model_in(path)
+	var copied: Array = copy_obj_in(path) if extension == "obj" else (copy_model_in(path) if extension in GLTF_TYPES
+		else copy_file_in(path))
 	if copied.is_empty():
+		bring_next_drop()
 		return
-	is_bringing_model = true
-	dock.show_report("Bringing %s in; it's placed when ready." % path.get_file())
 	EditorInterface.get_resource_filesystem().scan()
-	wait_for_model(copied[0], path.get_file(), 240)
+	bring_in(copied[0], path.get_file())
 
 
-## Places the model at TARGET once the editor has imported it, looking again every quarter second
-## up to TRIES times. A timer's signal, not an await: nothing is left waiting when the plugin is off.
-func wait_for_model(target: String, name: String, tries: int) -> void:
+## Places the project model at PATH once the editor has imported it; one that is not glTF is saved
+## as a .glb first, and that is placed.
+func bring_in(path: String, name: String) -> void:
+	is_bringing_model = true
+	dock.show_report("Bringing %s in; it's placed when ready." % name)
+	var then: Callable = place_model if path.get_extension().to_lower() in GLTF_TYPES else convert_model
+	wait_for_model(path, name, 240, then)
+
+
+## Places the model at TARGET (with THEN) once the editor has imported it, looking again every
+## quarter second up to TRIES times. A timer's signal, not an await: nothing is left waiting when
+## the plugin is off.
+func wait_for_model(target: String, name: String, tries: int, then: Callable) -> void:
 	var filesystem := EditorInterface.get_resource_filesystem()
-	if ResourceLoader.exists(target) and not filesystem.is_scanning() and not filesystem.get_file_type(target).is_empty():
-		is_bringing_model = false
-		place_model(target)
+	# Not while an import runs: its progress window lets timers run, and a second import then fails.
+	if ResourceLoader.exists(target) and not filesystem.is_scanning() and not filesystem.is_importing() \
+			and not filesystem.get_file_type(target).is_empty():
+		then.call(target)
 		return
 	if tries <= 0:
 		is_bringing_model = false
-		dock.show_report("Couldn't load %s." % name)
+		var why: String = " Opening .blend files needs Blender; or save it from Blender as .glb." \
+			if target.get_extension().to_lower() == "blend" else ""
+		dock.show_report("Couldn't load %s.%s" % [name, why])
+		bring_next_drop()
 		return
-	get_tree().create_timer(0.25).timeout.connect(wait_for_model.bind(target, name, tries - 1))
+	get_tree().create_timer(0.25).timeout.connect(wait_for_model.bind(target, name, tries - 1, then))
 
 
-## Copies the model file at PATH (outside the project) into a folder of its own under res://models,
-## with the files it names (textures, buffers) beside it, wherever they were (an extracted model's
-## textures sit in ../textures): [the copy's res:// path], or [] after saying why.
-func copy_model_in(path: String) -> Array:
+## Saves the imported model at PATH (an .obj's mesh, a .blend's or .dae's scene) as a .glb beside
+## it, then places that once it is imported.
+func convert_model(path: String) -> void:
+	var resource: Resource = ResourceLoader.load(path)
+	var root: Node = null
+	if resource is PackedScene:
+		root = (resource as PackedScene).instantiate()
+	elif resource is Mesh:
+		# An .obj comes in as one mesh: a node holds it for the glTF writer.
+		var holder := MeshInstance3D.new()
+		holder.mesh = resource
+		root = holder
+	if not root is Node3D:
+		if root != null:
+			root.free()
+		is_bringing_model = false
+		dock.show_report("Couldn't open %s." % path.get_file())
+		bring_next_drop()
+		return
+	root.name = path.get_file().get_basename().validate_node_name()
+	var target: String = path.get_basename() + ".glb"
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var error: Error = document.append_from_scene(root, state)
+	if error == OK:
+		error = document.write_to_filesystem(state, ProjectSettings.globalize_path(target))
+	root.free()
+	if error != OK:
+		is_bringing_model = false
+		dock.show_report("Couldn't save %s." % target)
+		bring_next_drop()
+		return
+	# A scan imports it in the editor's own time: an import started from here can run inside
+	# another one's progress window, which fails.
+	EditorInterface.get_resource_filesystem().scan()
+	wait_for_model(target, target.get_file(), 240, place_model)
+
+
+## A new folder of its own under res://models for the model file at PATH.
+func new_model_folder(path: String) -> String:
 	var base: String = path.get_file().get_basename().validate_filename().replace(" ", "_")
 	if base.is_empty():
 		base = "model"
@@ -229,6 +345,60 @@ func copy_model_in(path: String) -> Array:
 	while DirAccess.dir_exists_absolute(folder):
 		folder = "res://models/%s_%d" % [base, suffix]
 		suffix += 1
+	return folder
+
+
+## Copies the file at PATH (outside the project) into a folder of its own under res://models:
+## [the copy's res:// path], or [] after saying why.
+func copy_file_in(path: String) -> Array:
+	return copy_files_in(path, {path.get_file(): path})
+
+
+## Copies the .obj at PATH into a folder of its own under res://models, with the material files
+## (.mtl) it names and the pictures they name, all beside it: [the copy's res:// path], or [].
+func copy_obj_in(path: String) -> Array:
+	var copies: Dictionary = {path.get_file(): path}
+	for library in named_files(path, ["mtllib"]):
+		copies[library.get_file()] = library
+		for picture in named_files(library, ["map_Kd", "map_Ka", "map_Ks", "map_d", "map_bump", "bump", "norm"]):
+			copies[picture.get_file()] = picture
+	return copy_files_in(path, copies)
+
+
+## The files that lines starting with one of KEYS name in the text file at PATH (an .obj's
+## materials, a material's pictures), where they are: beside it, or at their own full path.
+## A file that is not there is left out: the model still comes in, without it.
+static func named_files(path: String, keys: Array) -> PackedStringArray:
+	var found: PackedStringArray = PackedStringArray()
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var words: PackedStringArray = line.strip_edges().split(" ", false)
+		if words.size() < 2 or not words[0] in keys:
+			continue
+		# The name is last: options such as -s 1 1 1 come before it.
+		var name: String = words[words.size() - 1].replace("\\", "/")
+		var file: String = name if name.is_absolute_path() else path.get_base_dir().path_join(name).simplify_path()
+		if FileAccess.file_exists(file):
+			found.append(file)
+	return found
+
+
+## Copies COPIES (name in the new folder: where it is now) into a new folder for MODEL under
+## res://models: [the model's copy, res://], or [] after saying why.
+func copy_files_in(model: String, copies: Dictionary) -> Array:
+	var folder: String = new_model_folder(model)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	for name in copies:
+		if DirAccess.copy_absolute(copies[name], ProjectSettings.globalize_path(folder.path_join(name))) != OK:
+			dock.show_report("Couldn't save %s." % folder.path_join(name))
+			return []
+	return [folder.path_join(model.get_file())]
+
+
+## Copies the model file at PATH (outside the project) into a folder of its own under res://models,
+## with the files it names (textures, buffers) beside it, wherever they were (an extracted model's
+## textures sit in ../textures): [the copy's res:// path], or [] after saying why.
+func copy_model_in(path: String) -> Array:
+	var folder: String = new_model_folder(path)
 	var is_glb: bool = path.get_extension().to_lower() == "glb"
 	var document: Dictionary = {}
 	if is_glb:
@@ -279,13 +449,21 @@ func copy_model_in(path: String) -> Array:
 	return [target]
 
 
-## Instances a project GLB/glTF below Game/StaticAssets as an undoable scene edit.
+## Places the model brought in at PATH, then brings the next dropped one in.
 func place_model(path: String) -> void:
+	is_bringing_model = false
+	add_model(path)
+	bring_next_drop()
+
+
+## Instances a project GLB/glTF below Game/StaticAssets as an undoable scene edit, standing in
+## front of the 3D view's camera (or where it was dropped), turned to it.
+func add_model(path: String) -> void:
 	# The level may have been closed while the model was brought in.
 	if scene_root == null or not is_instance_valid(scene_root) or faces == null:
 		dock.show_report("Open a level first.")
 		return
-	if not path.begins_with("res://") or path.get_extension().to_lower() not in ["glb", "gltf"]:
+	if not path.begins_with("res://") or path.get_extension().to_lower() not in GLTF_TYPES:
 		dock.show_report("Choose a .glb or .gltf model in this project.")
 		return
 	var packed_scene := ResourceLoader.load(path) as PackedScene
@@ -326,6 +504,7 @@ func place_model(path: String) -> void:
 		undo_redo.add_do_reference(group)
 	undo_redo.add_do_method(group, "add_child", instance)
 	undo_redo.add_do_property(instance, "owner", scene_root)
+	undo_redo.add_do_property(instance, "global_transform", model_place(path, instance as Node3D, game))
 	if animated_model_pick:
 		undo_redo.add_do_method(instance, "set_meta", "rc1_spin_x", 0.0)
 		undo_redo.add_do_method(instance, "set_meta", "rc1_spin_y", 0.0)
@@ -349,6 +528,54 @@ func place_model(path: String) -> void:
 	EditorInterface.get_selection().add_node(instance)
 	var kind := "spinning prop" if animated_model_pick else "static model"
 	dock.show_report("Added %s %s. Move it in the 3D view, then Play Level." % [kind, node_name])
+
+
+## Where a new MODEL (of the file at PATH) goes under GAME: at the drop point, or in front of the
+## 3D view's camera, far enough to see it whole; standing up and turned to the camera.
+func model_place(path: String, model: Node3D, game: Node3D) -> Transform3D:
+	var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
+	var size: float = model_bounds(model).get_longest_axis_size()
+	# The game's own models are z-up like the level, so Game's turn stands them up; a glTF from
+	# anywhere else is y-up, like the 3D view.
+	var up: Basis = game.global_basis.orthonormalized() if is_game_model(path) else Basis.IDENTITY
+	if camera == null:
+		return Transform3D(up, game.global_position)
+	var at: Vector3 = drop_point if drop_point != null else \
+		camera.global_position - camera.global_basis.z * maxf(PLACE_DISTANCE, size * 2.0)
+	var to_camera := Vector3(camera.global_position.x - at.x, 0, camera.global_position.z - at.z)
+	# Straight below or above the camera: no side to turn to.
+	if to_camera.is_zero_approx():
+		return Transform3D(up, at)
+	# The front of a model is +x in the game's files, +z in glTF.
+	var front: Vector3 = up * (Vector3(1, 0, 0) if is_game_model(path) else Vector3(0, 0, 1))
+	var flat_front := Vector3(front.x, 0, front.z)
+	if flat_front.is_zero_approx():
+		return Transform3D(up, at)
+	return Transform3D(Basis(Vector3.UP, flat_front.normalized().signed_angle_to(to_camera.normalized(), Vector3.UP)) * up, at)
+
+
+## Whether the glTF file at PATH is one of the game's own models, which the extractor writes.
+static func is_game_model(path: String) -> bool:
+	var json: Variant = Library.read_glb(FileAccess.get_file_as_bytes(path)).get("json") \
+		if path.get_extension().to_lower() == "glb" else JSON.parse_string(FileAccess.get_file_as_string(path))
+	return json is Dictionary and String(json.get("asset", {}).get("generator", "")) == GAME_GENERATOR
+
+
+## The bounds of every mesh under NODE, in NODE's own space.
+static func model_bounds(node: Node3D) -> AABB:
+	var bounds := AABB()
+	for child in node.find_children("*", "VisualInstance3D", true, false) + ([node] if node is VisualInstance3D else []):
+		var visual := child as VisualInstance3D
+		var transform: Transform3D = Transform3D.IDENTITY
+		var walk: Node = visual
+		# Its transform up to NODE: NODE is not in the tree yet.
+		while walk != node:
+			if walk is Node3D:
+				transform = (walk as Node3D).transform * transform
+			walk = walk.get_parent()
+		var box: AABB = transform * visual.get_aabb()
+		bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
+	return bounds
 
 
 ## Removes the overlay from the scene it was in.
@@ -1065,6 +1292,7 @@ func _forward_3d_force_draw_over_viewport(viewport_control: Control) -> void:
 func _exit_tree() -> void:
 	EditorInterface.get_selection().selection_changed.disconnect(handle_selection_changed)
 	get_undo_redo().version_changed.disconnect(handle_version_changed)
+	get_tree().root.files_dropped.disconnect(handle_files_dropped)
 	if is_instance_valid(static_model_dialog):
 		static_model_dialog.file_selected.disconnect(handle_static_model_selected)
 		static_model_dialog.queue_free()

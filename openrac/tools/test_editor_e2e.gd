@@ -19,7 +19,7 @@ const SCENARIOS: PackedStringArray = ["stand_up", "dock_lists", "search", "typin
 	"drag_onto_a_selected_node", "drag_cancelled", "copies_left_alone", "foreign_switch", "previews",
 	"class_menu_names", "keyboard", "many_adds", "new_group", "broken_assets", "odd_clicks", "refresh_click",
 	"layout", "looks", "ui_sizes", "planet_settings", "no_level", "closed_while_importing", "plugin_off_and_on", "speed",
-	"check_and_play", "model_from_outside", "level_list"]
+	"check_and_play", "model_from_outside", "model_dropped", "level_list"]
 
 ## The dock's narrowest sensible width at 100%: a dock column a person has not widened (narrow()
 ## gives it at the editor's display scale).
@@ -1289,14 +1289,7 @@ func check_and_play() -> void:
 ## Add Model in the Collision panel takes a model from anywhere on the computer: there is no file
 ## panel to bring one into the project, so it is copied under res://models, imported and placed.
 func model_from_outside() -> void:
-	var collision: EditorPlugin = null
-
-	for node in EditorInterface.get_base_control().find_children("*", "", true, false):
-		var script: Script = node.get_script()
-
-		if script != null and String(script.resource_path).ends_with("openrac_collision/dock.gd"):
-			collision = node.plugin
-
+	var collision: EditorPlugin = collision_plugin()
 	check("the Collision panel is there", collision != null)
 
 	if collision == null:
@@ -1337,6 +1330,95 @@ func model_from_outside() -> void:
 	game().remove_child(layer)
 	layer.free()
 	collision.open_scene(scene())
+
+
+## A model file dropped on the editor's window goes into the level. An .obj (here without normals,
+## with a material file) comes in as a mesh, is saved as a .glb the packer reads, and is placed
+## standing up. A .blend while Blender is not set up is skipped; the files beside it still import.
+func model_dropped() -> void:
+	var collision: EditorPlugin = collision_plugin()
+	check("the Collision panel is there", collision != null)
+
+	if collision == null:
+		return
+
+	var layer := Node3D.new()
+	layer.name = "Collision"
+	layer.set_meta("rc1_collision", true)
+	game().add_child(layer)
+	collision.open_scene(scene())
+	var outside: String = ProjectSettings.globalize_path("res://").get_base_dir().get_base_dir().path_join("dropped")
+	DirAccess.make_dir_recursive_absolute(outside)
+	var obj := FileAccess.open(outside.path_join("box.obj"), FileAccess.WRITE)
+	obj.store_string("mtllib box.mtl\nv 0 0 0\nv 1 0 0\nv 1 2 0\nv 0 2 0\nv 0 0 1\nv 1 0 1\nv 1 2 1\nv 0 2 1\n"
+		+ "usemtl grey\nf 1 2 3 4\nf 5 8 7 6\nf 1 5 6 2\nf 2 6 7 3\nf 3 7 8 4\nf 4 8 5 1\n")
+	obj.close()
+	var mtl := FileAccess.open(outside.path_join("box.mtl"), FileAccess.WRITE)
+	mtl.store_string("newmtl grey\nKd 0.5 0.5 0.5\n")
+	mtl.close()
+	collision.handle_files_dropped(PackedStringArray([outside.path_join("notes.txt")]))
+	check("a file that is no model is refused, saying why", String(collision.dock.report_label.text).contains(".obj"),
+		collision.dock.report_label.text)
+	collision.handle_files_dropped(PackedStringArray([outside.path_join("box.obj")]))
+	var placed: Node3D = null
+
+	for _i in range(600):
+		await frame()
+		placed = game().get_node_or_null("StaticAssets/box") as Node3D
+
+		if placed != null:
+			break
+
+	check("the .obj and its material are copied in", FileAccess.file_exists("res://models/box/box.obj")
+		and FileAccess.file_exists("res://models/box/box.mtl"), collision.dock.report_label.text)
+	check("it imports as a mesh a MeshInstance3D takes", load("res://models/box/box.obj") is Mesh)
+	check("and is saved as a .glb", FileAccess.file_exists("res://models/box/box.glb"))
+	check("then placed as static scenery", placed != null and placed.scene_file_path == "res://models/box/box.glb",
+		collision.dock.report_label.text)
+
+	if placed != null:
+		# A one-mesh file's root is the mesh itself.
+		var meshes: Array[Node] = placed.find_children("*", "MeshInstance3D", true, false)
+		meshes.append(placed)
+		meshes = meshes.filter(func(node: Node) -> bool: return node is MeshInstance3D)
+		var mesh: Mesh = (meshes[0] as MeshInstance3D).mesh if not meshes.is_empty() else null
+		check("with normals made for it", mesh != null and mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_NORMAL != 0, meshes)
+		check("standing up, as in the file", placed.global_basis.y.normalized().dot(Vector3.UP) > 0.99, placed.global_basis)
+		var camera: Camera3D = EditorInterface.get_editor_viewport_3d(0).get_camera_3d()
+		check("in front of the camera", camera == null or camera.is_position_in_frustum(placed.global_position))
+
+	check("as one undo step", history()[-1] == "Add Model", history())
+	await undo()
+	check("Ctrl+Z takes it away", game().get_node_or_null("StaticAssets/box") == null)
+	# A .blend with nobody to set Blender up: skipped, and the scan imports the file beside it.
+	DirAccess.make_dir_recursive_absolute("res://models/skipped")
+	FileAccess.open("res://models/skipped/house.blend", FileAccess.WRITE).store_string("not set up")
+	for name in ["box.obj", "box.mtl"]:
+		DirAccess.copy_absolute(ProjectSettings.globalize_path("res://models/box/" + name),
+			ProjectSettings.globalize_path("res://models/skipped/" + name))
+	EditorInterface.get_resource_filesystem().scan()
+
+	for _i in range(600):
+		await frame()
+
+		if not EditorInterface.get_resource_filesystem().is_scanning() and ResourceLoader.exists("res://models/skipped/box.obj"):
+			break
+
+	check("a skipped .blend does not stop the rest", load("res://models/skipped/box.obj") is Mesh)
+	game().remove_child(layer)
+	layer.free()
+	collision.open_scene(scene())
+
+
+## The Collision panel's plugin, or null.
+func collision_plugin() -> EditorPlugin:
+	for node in EditorInterface.get_base_control().find_children("*", "", true, false):
+		var script: Script = node.get_script()
+
+		if script != null and String(script.resource_path).ends_with("openrac_collision/dock.gd"):
+			return node.plugin
+
+	return null
 
 
 func planet_settings() -> void:

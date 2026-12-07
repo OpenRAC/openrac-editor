@@ -857,7 +857,8 @@ void EditorNode::_notification(int p_what) {
 				DisplayServer::get_singleton()->window_set_mode(DisplayServerEnums::WINDOW_MODE_FULLSCREEN);
 			}
 #endif
-			get_tree()->get_root()->connect("files_dropped", callable_mp(this, &EditorNode::_dropped_files));
+			// OpenRAC Editor: files dropped on the window go to the Collision panel's Add Model
+			// (openrac_collision/plugin.gd), which brings a model in and places it in the level.
 
 			command_palette->register_shortcuts_as_command();
 
@@ -6096,53 +6097,6 @@ Dictionary EditorNode::drag_files_and_dirs(const Vector<String> &p_paths, Contro
 
 PopupMenu *EditorNode::get_export_as_menu() {
 	return export_as_menu;
-}
-
-void EditorNode::_dropped_files(const Vector<String> &p_files) {
-	const String to_path = ProjectSettings::get_singleton()->globalize_path("res://");
-
-	_add_dropped_files_recursive(p_files, to_path);
-
-	EditorFileSystem::get_singleton()->scan_changes();
-}
-
-void EditorNode::_add_dropped_files_recursive(const Vector<String> &p_files, String to_path) {
-	Ref<DirAccess> dir = DirAccess::create(DirAccess::ACCESS_FILESYSTEM);
-	ERR_FAIL_COND(dir.is_null());
-
-	for (int i = 0; i < p_files.size(); i++) {
-		const String &from = p_files[i];
-		String to = to_path.path_join(from.get_file());
-
-		if (dir->dir_exists(from)) {
-			Vector<String> sub_files;
-
-			Ref<DirAccess> sub_dir = DirAccess::open(from);
-			ERR_FAIL_COND(sub_dir.is_null());
-
-			sub_dir->list_dir_begin();
-
-			String next_file = sub_dir->get_next();
-			while (!next_file.is_empty()) {
-				if (next_file == "." || next_file == "..") {
-					next_file = sub_dir->get_next();
-					continue;
-				}
-
-				sub_files.push_back(from.path_join(next_file));
-				next_file = sub_dir->get_next();
-			}
-
-			if (!sub_files.is_empty()) {
-				dir->make_dir(to);
-				_add_dropped_files_recursive(sub_files, to);
-			}
-
-			continue;
-		}
-
-		dir->copy(from, to);
-	}
 }
 
 void EditorNode::_file_access_close_error_notify(const String &p_str) {

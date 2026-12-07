@@ -812,7 +812,7 @@ Vector<String> EditorFileSystem::_get_import_dest_paths(const String &p_path) {
 	return dest_paths;
 }
 
-bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
+bool EditorFileSystem::_scan_import_support(Vector<String> &r_reimports) {
 	if (import_support_queries.is_empty()) {
 		return false;
 	}
@@ -833,8 +833,8 @@ bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
 		return false; //well nothing to do
 	}
 
-	for (int i = 0; i < reimports.size(); i++) {
-		HashMap<String, int>::Iterator E = import_support_test.find(reimports[i].get_extension().to_lower());
+	for (int i = 0; i < r_reimports.size(); i++) {
+		HashMap<String, int>::Iterator E = import_support_test.find(r_reimports[i].get_extension().to_lower());
 		if (E) {
 			import_support_tested.write[E->value] = true;
 		}
@@ -844,6 +844,17 @@ bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
 		if (import_support_tested[i]) {
 			if (import_support_queries.write[i]->query()) {
 				return true;
+			}
+
+			// OpenRAC Editor: still not set up means the person said not now: skip those files this
+			// scan instead of failing their import. The other files still import.
+			if (import_support_queries[i]->is_active()) {
+				const Vector<String> extensions = import_support_queries[i]->get_file_extensions();
+				for (int j = r_reimports.size() - 1; j >= 0; j--) {
+					if (extensions.has(r_reimports[j].get_extension().to_lower())) {
+						r_reimports.remove_at(j);
+					}
+				}
 			}
 		}
 	}
@@ -1040,11 +1051,12 @@ bool EditorFileSystem::_update_scan_actions() {
 		}
 	}
 
-	if (!reimports.is_empty()) {
-		if (_scan_import_support(reimports)) {
-			return true;
-		}
+	if (!reimports.is_empty() && _scan_import_support(reimports)) {
+		return true;
+	}
 
+	// OpenRAC Editor: _scan_import_support() may take out the files the person skipped.
+	if (!reimports.is_empty()) {
 		reimport_files(reimports);
 	} else {
 		//reimport files will update the uid cache file so if nothing was reimported, update it manually
