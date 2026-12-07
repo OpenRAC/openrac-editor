@@ -548,6 +548,20 @@ class GameData(unittest.TestCase):
         self.assertEqual((problems, [c for c in changes if "light" in c]), ([], []))
         self.assertEqual(out, self.g)
 
+    def test_a_zone_with_odd_floats_packs_to_nothing(self):
+        # Like a real level's zone (Veldin): its floats do not come back exactly from the scene's text.
+        f32 = [struct.unpack("<f", struct.pack("<f", v))[0] for v in (87.31234, 100.67491, 39.12341, 81.0, 43.0, 29.0)]
+        centre, size = f32[:3], f32[3:]
+        scale = [struct.unpack("<f", struct.pack("<f", 1 / v))[0] for v in size]
+        matrix = [scale[0], 0.0, 0.0, 0.0, 0.0, scale[1], 0.0, 0.0, 0.0, 0.0, scale[2], 0.0,
+                  *(struct.unpack("<f", struct.pack("<f", -c * k))[0] for c, k in zip(centre, scale)), 1.0]
+        zone = dict(ZONE, circle=[*centre, 612.3456420898438], matrix=matrix)
+        at, data = gp.offset(self.g, gd.LIGHT_ZONES), gd.write_light_zones(self.g, [zone])
+        self.g = self.g[:at] + data + self.g[at + len(data):]
+        out, changes, problems = self.pack(scene_text(self.g))
+        self.assertEqual((problems, changes), ([], []))
+        self.assertEqual(out, self.g)
+
     def test_a_light_zone_edited_and_one_added(self):
         text = edit(self.text, "LightZone_0000", "metadata/rc1_colour_a", "[10, 12, 14]")
         text = edit(text, "LightZone_0000", "metadata/rc1_set_a", "3")

@@ -1221,6 +1221,13 @@ def pack_light_zones(original: bytes, nodes: dict, sections: dict, changes: list
                 and all(abs(a - b) < 1e-4 for a, b in zip(base["circle"][:2], t[9:11])):
             r2 = base["circle"][3]
         z["circle"] = [t[9], t[10], t[11], r2]
+        # The scene writes floats to about 7 digits: a zone left where it was keeps its own bytes, or
+        # every level would pack (and be checked) again on each Play.
+        if base is not None:
+            from pack import near
+            z["circle"] = [b if near(a, b) else a for a, b in zip(z["circle"], base["circle"])]
+            if all(near(a, b) for a, b in zip(z["matrix"], base["matrix"])):
+                z["matrix"] = list(base["matrix"])
         zones.append(z)
     if failed:
         return      # one zone left out would move the others' places: none is packed
