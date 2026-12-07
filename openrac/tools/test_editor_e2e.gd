@@ -1412,7 +1412,7 @@ func play_steps_and_stop() -> void:
 	# A build that breaks: the panel stays with why and the whole log.
 	await build(play, "import sys; print('openrac-progress: pack 1/19 0'); sys.exit('openrac_editor: the disc is gone')")
 	check("a failure stays in the panel", panel.visible and panel.close_button.visible and not panel.stop_button.visible
-		and panel.step.text == "the disc is gone", panel.step.text)
+		and panel.step.text == "The disc is gone", panel.step.text)
 	# A headless editor has no clipboard.
 	if DisplayServer.get_name() != "headless":
 		panel.copy_log()

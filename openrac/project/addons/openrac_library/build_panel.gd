@@ -1,17 +1,20 @@
 @tool
 extends PanelContainer
 ## The build's status in the middle of the editor (play.gd shows it while Play Level or Fix runs):
-## what it does now, a bar, and every line the build writes, each with the seconds since it began.
-## When the build fails it stays, so the log can be copied and sent; Close puts it away.
+## what it does now, a bar, the time so far, and every line the build writes (under Details).
+## When the build fails it stays with its log open, so the log can be copied and sent; Close puts it away.
 ## It takes no clicks outside its own box, so the level can still be looked at.
 
 # =============================================================================
 # VARIABLES
 # =============================================================================
 
+var icon: TextureRect
 var title: Label
+var time_label: Label
 var step: Label
 var bar: ProgressBar
+var details_button: Button
 var log_view: TextEdit
 var stop_button: Button
 var copy_button: Button
@@ -40,6 +43,21 @@ const STEP_WORDS: Dictionary = {
 ## A counted step: "pack 3/19 5" (the step, done of all, the level last done).
 static var COUNTED := RegEx.create_from_string("^([a-z]+) (\\d+)/(\\d+)(?: (\\d+))?$")
 
+## The launcher's colours: warm coal, off-white text, the Play button's gold.
+const COAL := Color("24221e")
+const COAL_DEEP := Color("1b1a17")
+const COAL_LIGHT := Color("34312b")
+const TEXT := Color("e6e6eb")
+const MUTED := Color("a9a59c")
+const GOLD := Color("f5c040")
+const RED := Color("e5735f")
+
+## Sizes at 100% scale.
+const WIDTH := 560
+const LOG_HEIGHT := 220
+const MARGIN := 24
+const GAP := 12
+
 # =============================================================================
 # SIGNALS
 # =============================================================================
@@ -55,25 +73,48 @@ func _init() -> void:
 	name = "OpenRACBuildPanel"
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_process(false)
 	var box := VBoxContainer.new()
 	add_child(box)
+
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	icon = TextureRect.new()
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	head.add_child(icon)
 	title = Label.new()
-	box.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	time_label = Label.new()
+	time_label.tooltip_text = "Time since the build began."
+	head.add_child(time_label)
+
 	step = Label.new()
-	step.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	step.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(step)
 	bar = ProgressBar.new()
 	bar.show_percentage = false
 	box.add_child(bar)
+
 	log_view = TextEdit.new()
 	log_view.editable = false
+	log_view.visible = false
 	log_view.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	log_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	log_view.tooltip_text = "Everything the build wrote. Select and copy, or press Copy Log."
 	box.add_child(log_view)
+
 	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_END
 	box.add_child(buttons)
+	details_button = Button.new()
+	details_button.toggle_mode = true
+	details_button.flat = true
+	details_button.tooltip_text = "Shows everything the build writes."
+	details_button.toggled.connect(show_details)
+	buttons.add_child(details_button)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(gap)
 	copy_button = Button.new()
 	copy_button.text = "Copy Log"
 	copy_button.tooltip_text = "Copies the whole log, to paste in a message when asking for help."
@@ -90,28 +131,102 @@ func _init() -> void:
 	buttons.add_child(close_button)
 
 
-## Shows the panel for a new build named TITLE ("Building your level"), its log empty.
+## Shows the panel for a new build named WHAT ("Building your level"), its log empty and folded.
 func open(what: String) -> void:
-	var scale: float = EditorInterface.get_editor_scale()
-	custom_minimum_size = Vector2(640, 360) * scale
-	var theme: Theme = EditorInterface.get_editor_theme()
-	title.add_theme_font_override("font", theme.get_font("bold", "EditorFonts"))
-	# A window's own solid look: over the level it must not show the view through.
-	var look := theme.get_stylebox("panel", "PopupPanel").duplicate() as StyleBox
-	look.set_content_margin_all(16 * scale)
-	if look is StyleBoxFlat:
-		look.bg_color.a = 1.0
-	add_theme_stylebox_override("panel", look)
+	dress()
 	began = Time.get_ticks_msec()
+	icon.texture = EditorInterface.get_editor_theme().get_icon("Play", "EditorIcons")
+	icon.modulate = GOLD
 	title.text = what
 	step.text = "Starting…"
+	step.add_theme_color_override("font_color", MUTED)
+	bar.visible = true
 	bar.indeterminate = true
 	log_view.text = ""
+	details_button.set_pressed_no_signal(false)
+	show_details(false)
 	stop_button.visible = true
 	close_button.visible = false
+	time_label.text = ""
+	tick()
+	set_process(true)
 	place()
 	move_to_front()     # over the first steps card and anything else the editor shows
 	show()
+
+
+## The look, made again on each open so it follows the editor's scale.
+func dress() -> void:
+	var theme: Theme = EditorInterface.get_editor_theme()
+	var scale: float = EditorInterface.get_editor_scale()
+	var main_size: int = theme.get_font_size("main_size", "EditorFonts")
+	var look := StyleBoxFlat.new()
+	look.bg_color = COAL
+	look.set_corner_radius_all(roundi(12 * scale))
+	look.set_content_margin_all(MARGIN * scale)
+	look.shadow_color = Color(0, 0, 0, 0.45)
+	look.shadow_size = roundi(24 * scale)
+	look.shadow_offset = Vector2(0, 6 * scale)
+	look.anti_aliasing = true
+	add_theme_stylebox_override("panel", look)
+	custom_minimum_size = Vector2(WIDTH * scale, 0)
+	var box := get_child(0) as VBoxContainer
+	box.add_theme_constant_override("separation", roundi(GAP * scale))
+	box.get_child(0).add_theme_constant_override("separation", roundi(10 * scale))
+	box.get_child(box.get_child_count() - 1).add_theme_constant_override("separation", roundi(8 * scale))
+
+	title.add_theme_font_override("font", theme.get_font("bold", "EditorFonts"))
+	title.add_theme_font_size_override("font_size", roundi(main_size * 1.35))
+	title.add_theme_color_override("font_color", TEXT)
+	time_label.add_theme_color_override("font_color", MUTED)
+	step.add_theme_font_size_override("font_size", roundi(main_size * 1.1))
+
+	bar.custom_minimum_size = Vector2(0, 8 * scale)
+	var track := StyleBoxFlat.new()
+	track.bg_color = COAL_LIGHT
+	track.set_corner_radius_all(roundi(4 * scale))
+	bar.add_theme_stylebox_override("background", track)
+	var fill := track.duplicate() as StyleBoxFlat
+	fill.bg_color = GOLD
+	bar.add_theme_stylebox_override("fill", fill)
+
+	var well := StyleBoxFlat.new()
+	well.bg_color = COAL_DEEP
+	well.set_corner_radius_all(roundi(8 * scale))
+	well.set_content_margin_all(12 * scale)
+	for state in ["normal", "read_only", "focus"]:
+		log_view.add_theme_stylebox_override(state, well)
+	log_view.add_theme_font_override("font", theme.get_font("source", "EditorFonts"))
+	log_view.add_theme_font_size_override("font_size", roundi(main_size * 0.9))
+	log_view.add_theme_color_override("font_readonly_color", MUTED)
+	log_view.custom_minimum_size = Vector2(0, LOG_HEIGHT * scale)
+
+	details_button.add_theme_color_override("font_color", MUTED)
+	details_button.add_theme_color_override("icon_normal_color", MUTED)
+	var looks := {"normal": COAL_LIGHT, "hover": COAL_LIGHT.lightened(0.12), "pressed": COAL_LIGHT.darkened(0.15),
+		"focus": COAL_LIGHT.lightened(0.12)}
+	for button in [copy_button, stop_button, close_button]:
+		for state in looks:
+			var face := StyleBoxFlat.new()
+			face.bg_color = looks[state]
+			face.set_corner_radius_all(roundi(6 * scale))
+			face.content_margin_left = 16 * scale
+			face.content_margin_right = 16 * scale
+			face.content_margin_top = 6 * scale
+			face.content_margin_bottom = 6 * scale
+			button.add_theme_stylebox_override(state, face)
+		button.add_theme_color_override("font_color", TEXT)
+		button.add_theme_color_override("font_hover_color", TEXT)
+
+
+## Folds or unfolds the log.
+func show_details(shown: bool) -> void:
+	var theme: Theme = EditorInterface.get_editor_theme()
+	log_view.visible = shown
+	details_button.text = "Hide Details" if shown else "Show Details"
+	details_button.icon = theme.get_icon("GuiTreeArrowDown" if shown else "GuiTreeArrowRight", "EditorIcons")
+	# The boxes learn the log's new size only on the next frame.
+	place.call_deferred()
 
 
 ## Puts the panel in the middle of the editor's window.
@@ -121,13 +236,13 @@ func place() -> void:
 	if parent == null:
 		return
 
-	size = get_combined_minimum_size()
+	reset_size()
 	position = ((parent.size - size) / 2).round()
 
 
 ## One line the build wrote: added to the log, and when it says a step, shown above the bar.
 func add_line(line: String) -> void:
-	log_view.text += ("\n" if not log_view.text.is_empty() else "") + "[%5.1f s] %s" % [
+	log_view.text += ("\n" if not log_view.text.is_empty() else "") + "%6.1f s   %s" % [
 		(Time.get_ticks_msec() - began) / 1000.0, line]
 	log_view.scroll_vertical = log_view.get_line_count()
 
@@ -152,16 +267,20 @@ func show_step(said: String) -> void:
 	bar.value = done
 
 
-## The build ended badly: WHY above the log, which stays to be copied.
+## The build ended badly: WHY under the title, the log open to be copied.
 func failed(why: String) -> void:
+	set_process(false)
+	icon.texture = EditorInterface.get_editor_theme().get_icon("StatusError", "EditorIcons")
+	icon.modulate = Color.WHITE
 	title.text = "The build stopped"
-	step.text = why
-	bar.indeterminate = false
-	bar.value = 0
+	step.text = why.left(1).to_upper() + why.substr(1)
+	step.add_theme_color_override("font_color", RED)
+	bar.visible = false
 	stop_button.visible = false
 	close_button.visible = true
-	place()
-	move_to_front()     # over the first steps card and anything else the editor shows
+	details_button.set_pressed_no_signal(true)
+	show_details(true)
+	move_to_front()
 	show()
 
 
@@ -177,6 +296,23 @@ func copy_log() -> void:
 	get_tree().create_timer(2.0).timeout.connect(func() -> void:
 		if is_instance_valid(copy_button):
 			copy_button.text = "Copy Log")
+
+
+## The time so far, as m:ss; written only when it changes.
+func tick() -> void:
+	var seconds: int = (Time.get_ticks_msec() - began) / 1000
+	var text := "%d:%02d" % [seconds / 60, seconds % 60]
+
+	if time_label.text != text:
+		time_label.text = text
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		set_process(false)
+		return
+
+	tick()
 
 
 func _notification(what: int) -> void:
