@@ -324,16 +324,22 @@ class Ground:
 
 
 def buckets(tris: np.ndarray) -> dict:
-    out: dict = {}
+    """The triangles over each CELL square, by cell: {(i, j): indices in rising order}."""
     if len(tris) == 0:
-        return out
+        return {}
     lo = np.floor(tris[:, :, :2].min(1) / CELL).astype(int)
     hi = np.floor(tris[:, :, :2].max(1) / CELL).astype(int)
-    for t in range(len(tris)):
-        for i in range(lo[t, 0], hi[t, 0] + 1):
-            for j in range(lo[t, 1], hi[t, 1] + 1):
-                out.setdefault((i, j), []).append(t)
-    return {k: np.array(v) for k, v in out.items()}
+    # One row per (triangle, cell it covers), then grouped by cell: no Python loop per triangle.
+    wide, deep = hi[:, 0] - lo[:, 0] + 1, hi[:, 1] - lo[:, 1] + 1
+    count = wide * deep
+    t = np.repeat(np.arange(len(tris)), count)
+    k = np.arange(len(t)) - np.repeat(np.cumsum(count) - count, count)
+    i, j = lo[t, 0] + k // deep[t], lo[t, 1] + k % deep[t]
+    order = np.lexsort((t, j, i))
+    i, j, t = i[order], j[order], t[order]
+    starts = np.flatnonzero(np.r_[True, (i[1:] != i[:-1]) | (j[1:] != j[:-1])])
+    ends = np.r_[starts[1:], len(t)]
+    return {(int(i[a]), int(j[a])): t[a:b] for a, b in zip(starts, ends)}
 
 
 def tri_box(T: np.ndarray, h: np.ndarray) -> np.ndarray:
@@ -354,7 +360,19 @@ def tri_box(T: np.ndarray, h: np.ndarray) -> np.ndarray:
 def level_ground(project: Path, text: str, drawn_only: bool = False) -> Ground:
     """The level's ground: its terrain, its static models, its own collision (Game/Collision), its
     ties (rocks, platforms, buildings) and its still mobys (crates stand on crates), as the scene
-    places them. DRAWN_ONLY leaves the collision out: nothing may stand on ground nobody sees."""
+    places them. DRAWN_ONLY leaves the collision out: nothing may stand on ground nobody sees.
+    The last one is kept: a map check asks again for the same scene."""
+    key = (str(project), text, drawn_only)
+    if key not in _grounds:
+        _grounds.clear()
+        _grounds[key] = _level_ground(project, text, drawn_only)
+    return _grounds[key]
+
+
+_grounds: dict = {}
+
+
+def _level_ground(project: Path, text: str, drawn_only: bool) -> Ground:
     ids = {}
     tris, owners = [], []
     current = None
