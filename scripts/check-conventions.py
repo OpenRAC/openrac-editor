@@ -66,18 +66,21 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = []
     hunks, added, created = changes(base)
     for path in sorted(added):
-        if path in RULE_FILES or not conventions.is_read(path) or not (ROOT / path).is_file():
+        if not conventions.is_read(path) or not (ROOT / path).is_file():
             continue
         text = (ROOT / path).read_text(encoding="utf-8", errors="replace")
         lines = text.split("\n")
-        for number, line in sorted(added[path].items()):
+        # The rule files name what the line rules forbid, so only the other rules read them.
+        for number, line in sorted(added[path].items()) if path not in RULE_FILES else []:
             problems += [f"{path}:{number}: {p}" for p in conventions.line_problems(path, line)]
             notes += [f"{path}:{number}: {p}" for p in conventions.advisories(path, line)]
         problems += conventions.marker_problems(path, lines, hunks.get(path, []))
+        problems += conventions.comment_problems(path, lines, set(added[path]))
         if path.endswith(".gd"):
             problems += conventions.gd_problems(path, lines, set(added[path]))
         elif path.endswith(".py") or path in ("SConstruct",) or path.endswith("SCsub"):
             problems += conventions.py_problems(path, text, set(added[path]), path in created)
+            problems += conventions.docstring_problems(path, text, set(added[path]))
     for sha in git("rev-list", "--reverse", f"{base}..HEAD").split():
         message = git("log", "-1", "--format=%B", sha)
         problems += [f"commit {sha[:10]}: {p}" for p in conventions.message_problems(message)]

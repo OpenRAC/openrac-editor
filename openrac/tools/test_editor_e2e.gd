@@ -1383,9 +1383,8 @@ func check_and_play() -> void:
 	EditorInterface.get_selection().clear()
 
 
-## A build that runs long (a player said Play Level built forever): its steps show in a panel in
-## the middle of the editor, with every line it writes, and Stop ends the build at once. A build
-## that fails leaves the panel up, its log there to copy.
+## Play Level shows its steps in a panel in the middle, and Stop ends the build at once.
+## A failed build keeps the panel open with its log.
 func play_steps_and_stop() -> void:
 	var play: Node = plugin.get("play")
 	var panel: Node = play.panel

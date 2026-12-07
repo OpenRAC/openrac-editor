@@ -385,8 +385,7 @@ Button *AcceptDialog::add_button(const String &p_text, bool p_right, const Strin
 	Button *button = memnew(Button);
 	button->set_text(p_text);
 
-	// OpenRAC Editor: every button sits together on the right (the first child is the one spacer
-	// that stretches); the others only keep a small gap.
+	// OpenRAC Editor: keep all buttons together on the right.
 	button->set_theme_type_variation("DialogButton");
 	Control *bound_spacer;
 	if (p_right) {
@@ -545,8 +544,7 @@ AcceptDialog::AcceptDialog() {
 	ok_button = memnew(Button);
 	set_default_ok_text(ETR("OK"));
 	buttons_hbox->add_child(ok_button);
-	// OpenRAC Editor: OK is the main button (accent colour); the spacer after it does not stretch, so
-	// the buttons stay together on the right.
+	// OpenRAC Editor: OK is the main button, in gold. Its spacer does not stretch.
 	ok_button->set_theme_type_variation("DialogButtonMain");
 	// Ensure hiding OK button will hide one of the initial spacers.
 	Control *bound_spacer = buttons_hbox->add_spacer();

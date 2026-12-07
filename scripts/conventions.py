@@ -46,6 +46,14 @@ UI_GD = re.compile(r"\b(?:text|tooltip_text|title|placeholder_text|dialog_text|o
 UI_CPP = re.compile(r"\bTTRC?\(")
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
+# Rule 7: the comment forms and how long a comment may be (lines). Longer text goes in docs/.
+COMMENT_LIMITS = {"inline": 2, "doc": 3, "file": 8}
+# A comment line is narrower than code: short sentences read better than a full-width wall.
+COMMENT_COLUMNS = 100
+DOCSTRING_LIMITS = {"function": 4, "file": 12}
+# Comment lines that are not prose: shebangs, section bars and captions, editor regions.
+COMMENT_FURNITURE = re.compile(r"^(?:#!|# ?=+$|# --- .* ---$|#(?:end)?region\b|// ?[=*/-]{4,})")
+
 # GDScript: the section order of docs/GDSCRIPT_CONVENTIONS.md.
 SECTIONS = ["NODE REFERENCES", "VARIABLES", "CONSTANTS", "SIGNALS", "METHODS", "INNER CLASSES"]
 SECTION_RE = re.compile(r"^# ([A-Z][A-Z ]+)$")
@@ -148,7 +156,7 @@ def marker_problems(path: str, lines: list[str], hunks: list[tuple[int, int]]) -
     found = []
     for start, count in hunks:
         block = lines[start - 1:start - 1 + count]
-        # Blank lines left by a removal, includes, and lines whose names say openrac explain themselves.
+        # Blank lines, includes and lines naming openrac explain themselves.
         if all(not line.strip() or line.lstrip().startswith("#include") or "openrac" in line.lower()
                for line in block):
             continue
@@ -267,6 +275,77 @@ def py_problems(path: str, source: str, added: set[int], new_file: bool) -> list
             found.append(f"{where}: arguments with no type: {', '.join(untyped)}")
         if node.returns is None:
             found.append(f"{where} has no return type (-> None when it returns nothing)")
+    return found
+
+
+def comment_problems(path: str, lines: list[str], added: set[int]) -> list[str]:
+    """Rule 7 on each comment block holding an added line: its form (a space after # or //, no /* */
+    in C++ past the file comment) and its length (COMMENT_LIMITS)."""
+    kind = suffix(path)
+    if kind not in {".gd", ".py"} | CPP_SUFFIXES:
+        return []
+    mark = "//" if kind in CPP_SUFFIXES else "#"
+    found = []
+    first_code = next((i for i, line in enumerate(lines) if line.strip() and not line.lstrip().startswith(
+        (mark, "@tool", "extends", "class_name", "/*", " *", "*/", '"""'))), len(lines))
+    blocks: list[tuple[int, int, str]] = []
+    i = 0
+    while i < len(lines):
+        text = lines[i].strip()
+        if not text.startswith(mark) or (kind != ".gd" and text.startswith("#!")) or COMMENT_FURNITURE.match(text):
+            i += 1
+            continue
+        style = "doc" if kind == ".gd" and text.startswith("##") else "inline"
+        start = i
+        while i < len(lines):
+            t = lines[i].strip()
+            same = t.startswith("##") if style == "doc" else (t.startswith(mark) and not t.startswith("##"))
+            if not same or COMMENT_FURNITURE.match(t):
+                break
+            i += 1
+        blocks.append((start + 1, i - start, "file" if start < first_code and style == "doc" else style))
+    for start, count, style in blocks:
+        touched = [n for n in range(start, start + count) if n in added]
+        if not touched:
+            continue
+        for n in touched:
+            text = lines[n - 1].strip()
+            body = text[2:] if text.startswith(("##", "//")) else text[1:]
+            if body and not body.startswith(" ") and WAIVER not in text:
+                found.append(f"{path}:{n}: put a space after '{text[:len(text) - len(body)]}'")
+            if columns(lines[n - 1]) > COMMENT_COLUMNS and WAIVER not in text:
+                found.append(f"{path}:{n}: a comment line of {columns(lines[n - 1])} columns "
+                             f"(limit {COMMENT_COLUMNS}): use shorter sentences")
+        if count > COMMENT_LIMITS[style] and not any(WAIVER in lines[n - 1] for n in range(start, start + count)):
+            found.append(f"{path}:{start}: a comment of {count} lines (limit {COMMENT_LIMITS[style]} for "
+                         f"{'a file comment' if style == 'file' else 'a doc comment' if style == 'doc' else 'a comment'}):"
+                         " say why in a line or two, put more in docs/")
+    if kind in CPP_SUFFIXES:
+        for n in sorted(added):
+            if n > 3 and "/*" in STRING.sub('""', lines[n - 1]) and WAIVER not in lines[n - 1]:
+                found.append(f"{path}:{n}: use // comments (/* */ only for the file comment)")
+    return found
+
+
+def docstring_problems(path: str, source: str, added: set[int]) -> list[str]:
+    """Rule 7 on Python docstrings holding an added line: a function's at most 6 lines, a file's 15."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) or not node.body:
+            continue
+        first = node.body[0]
+        if not (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)):
+            continue
+        span = range(first.lineno, (first.end_lineno or first.lineno) + 1)
+        limit = DOCSTRING_LIMITS["file" if isinstance(node, ast.Module) else "function"]
+        if added.intersection(span) and len(span) > limit:
+            found.append(f"{path}:{first.lineno}: a docstring of {len(span)} lines (limit {limit}): "
+                         "keep what it is and how to use it, put more in docs/")
     return found
 
 

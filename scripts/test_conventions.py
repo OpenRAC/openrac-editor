@@ -136,6 +136,35 @@ class Python(unittest.TestCase):
                          ["x.py: a new file starts with a docstring saying what it is and how to run it"])
 
 
+class Comments(unittest.TestCase):
+    def test_short_comments_pass(self):
+        lines = ["## A doc line.", "func f() -> void:", "\t# Why, in one line.", "\tpass"]
+        self.assertEqual(c.comment_problems("a.gd", lines, {1, 3}), [])
+
+    def test_long_blocks_fail(self):
+        lines = ["extends Node", "var a := 1", "## One.", "## Two.", "## Three.", "## Four.", "var b := 2"]
+        self.assertEqual(len(c.comment_problems("a.gd", lines, {3})), 1)
+        lines = ["x = 1", "# One.", "# Two.", "# Three.", "y = 2"]
+        self.assertEqual(len(c.comment_problems("a.py", lines, {2})), 1)
+
+    def test_old_blocks_are_left_alone(self):
+        lines = ["x = 1", "# One.", "# Two.", "# Three.", "y = 2"]
+        self.assertEqual(c.comment_problems("a.py", lines, {5}), [])
+
+    def test_the_form(self):
+        self.assertTrue(c.comment_problems("a.py", ["x = 1", "#No space.", "y = 2"], {2}))
+        self.assertTrue(c.comment_problems("a.cpp", ["", "", "", "", "\t/* old style */"], {5}))
+        self.assertEqual(c.comment_problems("a.gd", ["# " + "=" * 30, "# VARIABLES", "# " + "=" * 30], {1, 2, 3}), [])
+
+    def test_wide_comment_lines(self):
+        self.assertTrue(c.comment_problems("a.py", ["x = 1", "# " + "w" * 99, "y = 2"], {2}))
+
+    def test_long_docstrings(self):
+        source = 'def f() -> None:\n    """One.\n\n    Two.\n    Three.\n    Four.\n    """\n'
+        self.assertEqual(len(c.docstring_problems("a.py", source, {2})), 1)
+        self.assertEqual(c.docstring_problems("a.py", 'def f() -> None:\n    """One."""\n', {2}), [])
+
+
 class Messages(unittest.TestCase):
     def test_dashes_in_messages(self):
         self.assertTrue(c.message_problems(f"feat: a {EM} b"))

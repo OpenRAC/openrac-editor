@@ -324,8 +324,7 @@ func finish(code: int, lines: PackedStringArray, fixing: bool = false) -> void:
 		if code != 0:
 			lines.append("openrac-map-problems")
 
-	# Edits to click, or a map to fix: the dialog lists them. Any other failure stays in the panel,
-	# its log there to copy.
+	# Problems to click go to the dialog. Any other failure stays in the panel.
 	if code != 0 and not lists_problems(lines):
 		panel.failed(failure(lines))
 		return
@@ -352,8 +351,7 @@ static func lists_problems(lines: PackedStringArray) -> bool:
 	return false
 
 
-## Why a build failed, from its LINES: the tool's own sentence (openrac_editor: ...), else its last
-## line (a Python error ends with what went wrong).
+## Why the build failed: the tool's own message, or else its last line.
 static func failure(lines: PackedStringArray) -> String:
 	for line in lines:
 		if line.begins_with("openrac_editor: "):

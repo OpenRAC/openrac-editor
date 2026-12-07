@@ -45,7 +45,7 @@ The list at the end ([section 11](#11-self-check)) is the count.
 
 | Tool | What it checks | Where it runs | Fails CI |
 |---|---|---|---|
-| [`scripts/check-conventions.py`](../scripts/check-conventions.py) | the lines a change adds: dashes, layout, width, ticket numbers, Godot words in shown texts, the `OpenRAC Editor:` marks, GDScript and Python docs and types, the GDScript section order, commit messages | the `conventions` workflow, and you before you commit | yes |
+| [`scripts/check-conventions.py`](../scripts/check-conventions.py) | the lines a change adds: dashes, layout, width, ticket numbers, Godot words in shown texts, the `OpenRAC Editor:` marks, GDScript and Python docs and types, comment forms and sizes, the GDScript section order, commit messages | the `conventions` workflow, and you before you commit | yes |
 | [`scripts/check-ai.py`](../scripts/check-ai.py) | commit subjects and the AI rules of [CONTRIBUTING.md](../CONTRIBUTING.md) | the `ai-rules` workflow | yes |
 | `openrac/tools` unit tests, editor e2e, cutscene tests | behaviour | the `editor-e2e` workflow | yes |
 
@@ -77,7 +77,8 @@ A new file counts once git knows it (`git add -N`). A line that has to name what
 6. **No em dashes and no en dashes, anywhere.** Not in code, comments, strings, Markdown, commit
    messages or pull requests. Use a comma, a colon, a full stop or brackets. `bits 0-14` is fine.
 7. **A comment says why, in a line or two.** It never repeats the code. Every branch (`if`,
-   `elif`, a `match` arm, a guard) says why it is there, unless a name just above says it.
+   `elif`, a `match` arm, a guard) says why it is there, unless a name just above says it. The
+   forms and sizes of [section 5](#5-comments-and-documentation) hold.
 8. **No issue or pull request numbers in code.** They move; write the reason instead.
 9. **Shown texts are plain English for fans** ([section 6](#6-texts-the-player-reads)). No node,
    Inspector, mesh, moby, instance, resource, gizmo or Godot in them.
@@ -106,7 +107,22 @@ we add there still use tabs. Wrap long lines inside brackets, with the continuat
 - A doc comment says what a thing is (GDScript `##`, a Python docstring, a C++ comment above).
   One line is often enough.
 - An inline comment says why, not what. If deleting it loses nothing, delete it.
-- Plain, short sentences in simple English. No filler, no marketing tone.
+- Plain, short sentences in simple English. No filler, no marketing tone, no long chains of
+  colons and brackets.
+
+The forms and sizes (the checker counts them on every comment a change touches):
+
+| Comment | Form | At most |
+|---|---|---|
+| Inline, in GDScript or Python | `# Why.` | 2 lines |
+| Inline, in C++ | `// Why.` (`/* */` only for the file comment) | 2 lines |
+| GDScript doc of a member or function | `## What it is.` | 3 lines |
+| GDScript file comment (under `extends`) | `## What the script is for.` | 8 lines |
+| Python function docstring | `"""What it does."""` | 4 lines |
+| Python file docstring | what the file is and how to run it | 12 lines |
+| Any comment line | | 100 columns |
+
+A space follows `#`, `##` and `//`. More than that belongs in `docs/`, with a link.
 - Docs pages (`docs/`, READMEs, pull request texts) follow the same voice: short and plain.
 - Do not rewrite a correct comment you did not break.
 
@@ -171,9 +187,10 @@ are `unittest`, beside the tool (`test_<tool>.py`).
 Before you say the work is done:
 
 1. `python3 scripts/check-conventions.py` prints 0 problems.
-2. Every Godot change has its `OpenRAC Editor:` comment (rule 3).
-3. Every new declaration has its doc and its types (rules 4, 5).
-4. No dash, no ticket number, no Godot word in a shown text (rules 6, 8, 9).
-5. Our panels take theme colours and scaled sizes (rule 10).
-6. Nothing dead is left behind (rule 2).
-7. The tests of what you touched pass, and the pull request says what was not tested (rule 14).
+2. Every comment you wrote is short, plain and says why (rule 7).
+3. Every Godot change has its `OpenRAC Editor:` comment (rule 3).
+4. Every new declaration has its doc and its types (rules 4, 5).
+5. No dash, no ticket number, no Godot word in a shown text (rules 6, 8, 9).
+6. Our panels take theme colours and scaled sizes (rule 10).
+7. Nothing dead is left behind (rule 2).
+8. The tests of what you touched pass, and the pull request says what was not tested (rule 14).

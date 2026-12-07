@@ -549,7 +549,7 @@ class GameData(unittest.TestCase):
         self.assertEqual(out, self.g)
 
     def test_a_zone_with_odd_floats_packs_to_nothing(self):
-        # Like a real level's zone (Veldin): its floats do not come back exactly from the scene's text.
+        # Floats like a real level's zone: they do not come back exactly from the scene text.
         f32 = [struct.unpack("<f", struct.pack("<f", v))[0] for v in (87.31234, 100.67491, 39.12341, 81.0, 43.0, 29.0)]
         centre, size = f32[:3], f32[3:]
         scale = [struct.unpack("<f", struct.pack("<f", 1 / v))[0] for v in size]

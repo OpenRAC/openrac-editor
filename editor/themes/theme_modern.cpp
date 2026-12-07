@@ -357,8 +357,7 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 				p_config.popup_panel_style->set_border_color(p_config.extra_border_color_2);
 			}
 
-			// OpenRAC Editor: a window inside the editor (one-window mode, the Steam Deck) is one
-			// rounded card with a soft shadow, its title bar in the card's own colour.
+			// OpenRAC Editor: in one-window mode a dialog is a rounded card with a soft shadow.
 			p_config.window_style = p_config.base_style->duplicate();
 			p_config.window_style->set_bg_color(p_config.base_color);
 			p_config.window_style->set_content_margin_all(p_config.popup_margin);
@@ -374,7 +373,7 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 			p_config.window_complex_style = p_config.window_style->duplicate();
 			p_config.window_complex_style->set_bg_color(p_config.surface_lowest_color);
 
-			// OpenRAC Editor: dialogs as the build panel: the base colour and roomy, even margins.
+			// OpenRAC Editor: dialogs look like the build panel, with even 24 px margins.
 			p_config.dialog_style = p_config.base_style->duplicate();
 			p_config.dialog_style->set_bg_color(p_config.base_color);
 			p_config.dialog_style->set_content_margin_all(24 * EDSCALE);
@@ -1036,8 +1035,7 @@ void ThemeModern::populate_standard_styles(const Ref<EditorTheme> &p_theme, Edit
 		p_theme->set_constant("buttons_min_width", "AcceptDialog", p_config.dialogs_buttons_min_size.x * EDSCALE);
 		p_theme->set_constant("buttons_min_height", "AcceptDialog", p_config.dialogs_buttons_min_size.y * EDSCALE);
 
-		// OpenRAC Editor: dialog buttons as the build panel's: filled and round, no edges; the main
-		// one (OK) in the accent colour, like Play Level. A key or pad focus shows a thin ring.
+		// OpenRAC Editor: dialog buttons look like the build panel's. The main one is gold.
 		{
 			const Color face = p_config.button_normal_color;
 			const Color main_font = Color(0.114, 0.086, 0.031);

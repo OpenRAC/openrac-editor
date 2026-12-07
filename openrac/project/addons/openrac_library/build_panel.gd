@@ -1,9 +1,7 @@
 @tool
 extends PanelContainer
-## The build's status in the middle of the editor (play.gd shows it while Play Level or Fix runs):
-## what it does now, a bar, the time so far, and every line the build writes (under Details).
-## When the build fails it stays with its log open, so the log can be copied and sent; Close puts it away.
-## It takes no clicks outside its own box, so the level can still be looked at.
+## The build's status in the middle of the editor: its step, a bar, the time and the log.
+## After a failure it stays open, so the log can be copied.
 
 # =============================================================================
 # VARIABLES
