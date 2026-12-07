@@ -32,6 +32,8 @@ else at the end of the core data (the class header's +0x10 is an offset from the
 loader turns into a pointer, so the blob can be anywhere in the core). Standard library only.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import hashlib
 import json
@@ -39,6 +41,7 @@ import math
 import re
 import struct
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import collision as col
 import collision_scene as cs
@@ -46,6 +49,11 @@ from formats import FormatError
 import gltf_read
 import moby_collision as mc
 from util import cross, f32
+
+if TYPE_CHECKING:
+    from godot import Raw
+    from level import Level
+    from levelwrite import Scene
 
 FORMAT = 1
 ALPHA = 0.55
@@ -97,17 +105,20 @@ def joint_positions(core: bytes, start: int) -> list[tuple[float, float, float]]
 
 
 def joint_at(joints: list, j: int) -> tuple:
+    """Joint J's place, or the origin when there is no such joint."""
     return joints[j] if 0 <= j < len(joints) else (0.0, 0.0, 0.0)
 
 
 # --- Export ---
 
 def number(x: float) -> str:
+    """X as the scene's text writes it."""
     from godot import number as n
     return n(x)
 
 
-def raw(text: str):
+def raw(text: str) -> Raw:
+    """TEXT written into the scene as it is."""
     from godot import Raw
     return Raw(text)
 
@@ -159,7 +170,8 @@ def primitive_shape(p: mc.Primitive, joints: list) -> tuple[str, dict, list[floa
     return "CapsuleMesh", {"radius": r, "height": length + 2 * r}, column_major(basis, middle)
 
 
-def material(scene, kind: int, cache: dict):
+def material(scene: Scene, kind: int, cache: dict) -> str:
+    """The material of collision KIND in SCENE, made once."""
     if kind not in cache:
         red, green, blue = col.colour(kind)
         cache[kind] = scene.subresource("StandardMaterial3D", f"collision_{kind:02x}", transparency=1, shading_mode=0,
@@ -169,6 +181,7 @@ def material(scene, kind: int, cache: dict):
 
 
 def node_metadata(p: mc.Primitive, index: int) -> dict:
+    """The metadata of a collision primitive's node."""
     meta = {"metadata__rc1_collision_kind": p.name, "metadata__rc1_surface": mc.NO_SURFACE,
             "metadata__rc1_index": index, "metadata__rc1_queries": p.queries}
     if p.kind == mc.JOINT_SPHERE:
@@ -178,7 +191,7 @@ def node_metadata(p: mc.Primitive, index: int) -> dict:
     return meta
 
 
-def add_class_collision_nodes(scene, blob: mc.Blob | None, joints: list, class_scale: float, class_id: int,
+def add_class_collision_nodes(scene: Scene, blob: mc.Blob | None, joints: list, class_scale: float, class_id: int,
                               level_dir: Path, res: str) -> dict:
     """Adds the Collision node and its children to a class scene (godot.Scene) and writes the mesh
     part's glTF files under LEVEL_DIR/mobys/collision; returns what was written, for level.json."""
@@ -233,7 +246,8 @@ def write_manifest(level_dir: Path, scenes: dict[int, str], files: dict[str, str
 
 # --- Reading a class scene back ---
 
-def meta(node: dict, key: str):
+def meta(node: dict, key: str) -> object:
+    """NODE's metadata rc1_KEY, or None."""
     value = node["properties"].get(f"metadata/rc1_{key}")
     if value is None:
         return None
@@ -247,6 +261,7 @@ def meta(node: dict, key: str):
 
 
 def collision_layer(nodes: list[dict]) -> dict | None:
+    """The class scene's Collision node, or None when it has none."""
     return next((n for n in nodes if n["name"] == "Collision" and n["parent"] == "."
                  and "metadata/rc1_collision_format" in n["properties"]), None)
 
@@ -267,10 +282,12 @@ def columns(t: tuple) -> list[tuple]:
 
 
 def length(v: tuple) -> float:
+    """The length of vector V."""
     return math.sqrt(sum(c * c for c in v))
 
 
 def mesh_properties(sub: dict, node: dict) -> tuple[str, dict]:
+    """The mesh resource of NODE and its properties."""
     ref = re.search(r'SubResource\("([^"]+)"\)', node["properties"].get("mesh", ""))
     if not ref or ref.group(1) not in sub:
         raise FormatError(f"{node['name']}: a MeshInstance3D without a mesh of its own")
@@ -337,6 +354,7 @@ def node_primitive(node: dict, sub: dict, joints: list) -> mc.Primitive:
 
 
 def close(a: float, b: float) -> bool:
+    """Whether A and B are the same number as the scene stores it."""
     return abs(a - b) <= 1e-3 + 1e-5 * max(abs(a), abs(b))
 
 
@@ -479,6 +497,7 @@ def replace_in_scene(path: Path, blob: mc.Blob) -> None:
         prefix = "new_" + prefix
 
     def renamed(b: str) -> str:
+        """B with its collision_ ids given this class's prefix."""
         return re.sub(r'(id="|Resource\(")collision_', lambda m: m.group(1) + prefix, b)
 
     resources = [renamed(r) for r in part.resources]
@@ -513,11 +532,12 @@ def unchanged_scenes(level_dir: Path) -> bool:
     return not extra
 
 
-def class_starts(level) -> dict[int, int]:
+def class_starts(level: Level) -> dict[int, int]:
+    """Where each class's collision starts in the level's core."""
     return {struct.unpack_from("<i", e, 4)[0]: struct.unpack_from("<i", e)[0] for e in level.table(0x18, 32)}
 
 
-def pack_classes(level, project: Path, level_dir: Path) -> tuple[dict[int, bytes | None], list[str], list[str]]:
+def pack_classes(level: Level, project: Path, level_dir: Path) -> tuple[dict[int, bytes | None], list[str], list[str]]:
     """The classes whose collision the level's class scenes changed: class -> its new blob (None:
     the class loses its collision), what changed, what could not be packed."""
     if unchanged_scenes(level_dir):
@@ -559,7 +579,7 @@ def pack_classes(level, project: Path, level_dir: Path) -> tuple[dict[int, bytes
 
 
 def core_with_classes(
-    core: bytes, index: bytes, level, edits: dict[int, bytes | None]
+    core: bytes, index: bytes, level: Level, edits: dict[int, bytes | None]
 ) -> tuple[bytes, bytes, list[str]]:
     """The core data and index with each edited class's blob: in its place when it fits (the rest
     of that room zeroed); else at the end of the core data (16-byte aligned, as the disc's), its old

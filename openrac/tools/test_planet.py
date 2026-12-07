@@ -2,7 +2,10 @@
 hand-built projects with the packer stood in for (no disc), and on the PAL disc when
 OPENRAC_RAC1_PAL_DISC names it."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Callable
 import json
 import os
 import re
@@ -83,9 +86,10 @@ def level_project(root: Path, level: int = 2, heroes: int = 1, ship: bool = True
     return project
 
 
-def fake_pack(refuse: str = ""):
+def fake_pack(refuse: str = "") -> Callable:
     """pack.pack's stand-in: one level's gameplay file and the report pack.py writes."""
-    def pack(_disc, _survey, project, out, _names):
+    def pack(_disc: object, _survey: dict, project: Path, out: Path, _names: dict) -> tuple:
+        """Writes the level's gameplay file and report into OUT."""
         level = planet.level_of(project)
         prefix = f"level_{level:02}"
         (out / prefix).mkdir()
@@ -207,7 +211,8 @@ class Names(unittest.TestCase):
 
 
 class AddPlanet(unittest.TestCase):
-    def add(self, project: Path, into: Path, refuse: str = "", disc=PAL) -> dict:
+    def add(self, project: Path, into: Path, refuse: str = "", disc: str = PAL) -> dict:
+        """PROJECT's planet added into INTO, with packing faked."""
         with patch("pack.pack", fake_pack(refuse)):
             return planet.add_planet(disc, {}, project, into)
 

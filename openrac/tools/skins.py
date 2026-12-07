@@ -17,6 +17,8 @@ The node's metadata: rc1_skin (res:// path of the model), rc1_skin_scale, rc1_sk
 list of animation numbers) and rc1_skin_asset (game/disc/level_NN/mobys/class, where it came from).
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import re
@@ -27,7 +29,7 @@ import static_assets
 from pack import scene_mobys, sharing
 
 
-def res_path(project: Path, value) -> Path:
+def res_path(project: Path, value: object) -> Path:
     """The file of a res:// path in PROJECT."""
     text = str(value).strip().strip('"')
     if not text.startswith("res://"):
@@ -38,7 +40,7 @@ def res_path(project: Path, value) -> Path:
     return path
 
 
-def numbers(value) -> list[int]:
+def numbers(value: object) -> list[int]:
     """rc1_skin_animations as a list of ints (Godot writes [1, 2] or PackedInt32Array(1, 2))."""
     if value is None:
         return []

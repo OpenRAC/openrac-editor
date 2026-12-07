@@ -1,6 +1,9 @@
 """pack.pack_level on a made-up gameplay file and scene."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Callable
 import math
 from pathlib import Path
 import tempfile
@@ -24,6 +27,7 @@ from pack import (
 
 
 def gameplay(records: list[dict]) -> bytes:
+    """A gameplay file whose moby table holds RECORDS."""
     start = 0x100
     out = bytearray(start + 0x10 + len(records) * SIZE)
     struct.pack_into("<I", out, POINTER, start)
@@ -36,7 +40,7 @@ def gameplay(records: list[dict]) -> bytes:
     return bytes(out)
 
 
-def scene(data: bytes, edit=None) -> str:
+def scene(data: bytes, edit: Callable | None = None) -> str:
     """The moby nodes as the extractor writes them; EDIT changes the lines of one node."""
     lines = ['[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_500.tscn" id="moby_500"]',
              '[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_7.tscn" id="moby_7"]', ""]
@@ -66,7 +70,8 @@ class ExpandedRam(unittest.TestCase):
 class TerrainNames(unittest.TestCase):
     # The port hides Terrain_MMM whenever the game culls its fragment MMM: a new island named
     # Terrain_000 blinked out.
-    def glb(self, folder, name, size):
+    def glb(self, folder: Path, name: str, size: float) -> Path:
+        """A box model of SIZE written as FOLDER/NAME.glb."""
         from gltf import Gltf
         from mesh import Mesh
         g = Gltf()
@@ -102,7 +107,8 @@ class PackLevel(unittest.TestCase):
     def test_godots_own_saving_changes_nothing(self):
         """Godot adds a type and a unique_id to the node, writes rc1_class on each instance and
         rounds floats its own way."""
-        def as_godot(index, node):
+        def as_godot(index: int, node: list) -> list:
+            """The node as Godot saves it (a type and a unique id)."""
             node[0] = (
                 node[0].replace(' parent=', ' type="Node3D" parent=').replace(" instance=", " unique_id=77 instance=")
             )
@@ -113,7 +119,8 @@ class PackLevel(unittest.TestCase):
         self.assertEqual((out, changes, problems), (self.data, [], []))
 
     def test_a_moved_moby_changes_only_its_record(self):
-        def move(index, node):
+        def move(index: int, node: list) -> list:
+            """Moves moby 1."""
             if index == 1:
                 node[2] = "transform = Transform3D(0, -3, 0, 3, 0, 0, 0, 0, 3, 7, 8, 9)"
             return node
@@ -128,7 +135,8 @@ class PackLevel(unittest.TestCase):
         self.assertEqual(after[1]["fields"], before[1]["fields"])
 
     def test_values_and_class(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Gives moby 2 another class."""
             if index == 2:
                 node[0] = node[0].replace("moby_500", "moby_7")
                 node = [line.replace("rc1_spawn_id = 2", "rc1_spawn_id = 99") for line in node]
@@ -143,7 +151,8 @@ class PackLevel(unittest.TestCase):
 
     def test_an_imported_mobys_look_is_no_value(self):
         # The editor draws a moby of another level from this file (plugin.gd show_foreign_look).
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Gives moby 2 a foreign look."""
             return node + ['metadata/rc1_foreign_look = "res://library/skins/x.glb"'] if index == 2 else node
         out, changes, problems = pack_level(0, self.data, scene(self.data, edit))
         self.assertEqual(problems, [])
@@ -159,6 +168,7 @@ def level() -> bytes:
     struct.pack_into("<i", out, 0x100 + 4, 7)
 
     def section(pointer: int, data: bytes) -> None:
+        """Appends DATA as the section at POINTER."""
         out.extend(bytes(-len(out) % 16))
         struct.pack_into("<i", out, pointer, len(out))
         out.extend(data)
@@ -178,10 +188,12 @@ class AddAndDelete(unittest.TestCase):
         self.data = level()
 
     def pvar(self, data: bytes, index: int) -> tuple:
+        """The words of moby INDEX's pvar block in DATA."""
         at, size = gp.pvar_table(data, index + 1)[index]
         return struct.unpack_from(f"<{size // 4}i", data, gp.offset(data, gp.DATA) + at)
 
     def reclass(self, data: bytes, index: int, class_id: int) -> bytes:
+        """DATA with moby INDEX's class set to CLASS_ID."""
         out = bytearray(data)
         at = 0x100 + 0x10 + index * SIZE
         record = dict(zip(FIELDS, RECORD.unpack_from(out, at)))
@@ -192,7 +204,8 @@ class AddAndDelete(unittest.TestCase):
     def test_a_class_change_takes_a_copy_of_the_new_classes_pvars(self):
         # Moby 1 is of class 7 with a pvar block; moby 0 becomes class 7 and gets its own copy.
         data = self.reclass(self.data, 1, 7)
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Gives moby 0 another class."""
             return [node[0].replace("moby_500", "moby_7")] + node[1:] if index == 0 else node
         out, changes, problems = pack_level(0, data, scene(data, edit))
         self.assertEqual(problems, [])
@@ -203,14 +216,16 @@ class AddAndDelete(unittest.TestCase):
         self.assertEqual(self.pvar(out, moved)[1:], self.pvar(out, 1)[1:])
 
     def test_a_class_change_with_old_pvars_and_no_donor_is_refused(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Gives moby 1 another class."""
             return [node[0].replace("moby_500", "moby_7")] + node[1:] if index == 1 else node
         out, changes, problems = pack_level(0, self.data, scene(self.data, edit))
         self.assertTrue(any("class is not changed" in p for p in problems), problems)
         self.assertEqual(moby_instances(out)[1]["class_id"], 500)
 
     def test_a_copy_is_a_new_moby_with_a_spawn_number_pvars_and_a_place_in_its_group(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Edits moby 1."""
             if index != 1:
                 return node
             copy = [node[0].replace("Moby_0001", "Moby_0003")] + node[1:]
@@ -432,7 +447,8 @@ class PackDisc(unittest.TestCase):
         survey = {"levels": [{"id": 0, "ranges": {"gameplay_ntsc": {"lba": 100, "sectors": sectors},
                                                   "gameplay_pal": {"lba": 200, "sectors": sectors}}}]}
 
-        def move(index, node):
+        def move(index: int, node: list) -> list:
+            """Moves moby 1."""
             if index == 1:
                 node[2] = "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6, 7)"
             return node
@@ -442,7 +458,8 @@ class PackDisc(unittest.TestCase):
             image = Disc()
             image.version = version
             reads = []
-            def read(first, count):
+            def read(first: int, count: int) -> bytes:
+                """The fake disc's sectors."""
                 reads.append(first)
                 payload = {100: stored, 200: alternate}[first]
                 return payload + bytes(count * disc.SECTOR - len(payload))
@@ -503,11 +520,13 @@ class PackDisc(unittest.TestCase):
         class Disc:
             version = disc.NTSC
 
-            def sectors(self, first, count):
+            def sectors(self, first: int, count: int) -> bytes:
+                """The level's sectors."""
                 testcase.assertEqual((first, count), (100, 1))
                 return stored
 
-            def read(self, offset, size):
+            def read(self, offset: int, size: int) -> bytes:
+                """The level header."""
                 testcase.assertEqual((offset, size), (50 * disc.SECTOR, disc.LEVEL_HEADER_SIZE))
                 return header
 
@@ -701,7 +720,8 @@ class PackCutscenes(unittest.TestCase):
         class Disc:
             version = disc.NTSC
 
-            def sectors(self, first, count):
+            def sectors(self, first: int, count: int) -> bytes:
+                """The level's sectors, padded."""
                 return stored + bytes(count * disc.SECTOR - len(stored))
         with tempfile.TemporaryDirectory() as tmp:
             project, out = Path(tmp) / "levels", Path(tmp) / "packed"

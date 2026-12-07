@@ -1,8 +1,11 @@
 """openrac_editor.py: the launcher writes the Godot projects into its own data folder again and
 again, keeping every edit, and says how far along it is (progress_line, carried levels)."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import io
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
@@ -17,12 +20,14 @@ import progress_line
 
 
 def said(out: str) -> list[dict]:
+    """The progress lines in OUT."""
     return [p for p in (progress_line.parse(line) for line in out.splitlines()) if p is not None]
 
 
-def fake_godot(schema: int, split: bool = True, gameplay_source=None):
+def fake_godot(schema: int, split: bool = True, gameplay_source: str | None = None) -> Callable:
     """An exporter shaped as godot(): a project per level (or one for all) with its level.json."""
     def export(out: Path, levels: list[int]) -> None:
+        """Writes a fake project for each of LEVELS into OUT."""
         for i in levels:
             project = out / f"level_{i:02}" if split else out
             level = project / "levels" / f"level_{i:02}"
@@ -63,6 +68,7 @@ class SecondExportTests(unittest.TestCase):
         self.assertEqual(self.scene(dest, 0).read_text(encoding="utf-8"), "new 60 Hz scene with intended edits")
 
     def scene(self, dest: Path, i: int, split: bool = True) -> Path:
+        """The scene of level I in DEST."""
         project = dest / f"level_{i:02}" if split else dest
         return project / "levels" / f"level_{i:02}" / f"level_{i:02}.tscn"
 
@@ -125,6 +131,7 @@ class ToolsSayIt(unittest.TestCase):
         self.temp.cleanup()
 
     def scene(self, i: int) -> Path:
+        """The scene of level I."""
         return self.dest / f"level_{i:02}" / "levels" / f"level_{i:02}" / f"level_{i:02}.tscn"
 
     def test_again_backs_up_every_level_and_carries_each_with_a_count(self):
@@ -133,7 +140,8 @@ class ToolsSayIt(unittest.TestCase):
         self.scene(1).write_text("[gd_scene format=3]\n; moved a crate\n")
         carried = []
 
-        def carry(i, old, new, backup):
+        def carry(i: int, old: Path, new: Path, backup: Path) -> dict:
+            """Notes level I and carries nothing."""
             carried.append(i)
             return {"level": i, "carried": [], "not_carried": [], "mobys": 0, "failed": False, "backup": str(backup)}
         out = io.StringIO()

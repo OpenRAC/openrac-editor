@@ -9,6 +9,8 @@ Level 0 (Veldin) is the one tested: players reported it, and it is the first a n
 About two and a half minutes a disc, most of it the levels the game draws.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -31,6 +33,7 @@ DISCS = {
 
 
 def find_disc(version: str) -> Path | None:
+    """The disc image of VERSION, from its variable or the usual place, or None."""
     variable, name = DISCS[version]
     if os.environ.get(variable):
         return Path(os.environ[variable])
@@ -41,6 +44,7 @@ def find_disc(version: str) -> Path | None:
 
 
 def run(*args: str) -> subprocess.CompletedProcess:
+    """Runs a Python script of the repo with ARGS."""
     return subprocess.run([sys.executable, *args], cwd=ROOT, capture_output=True, text=True,
                           env={**os.environ, "OPENRAC_ROOT": str(ROOT)})
 
@@ -66,7 +70,8 @@ def first_node(scene: Path, pattern: str) -> str:
 
 
 class RoundTrip(unittest.TestCase):
-    def check_version(self, version: str):
+    def check_version(self, version: str) -> None:
+        """Extracts, packs and compares the disc of VERSION, or skips when there is none."""
         disc = find_disc(version)
         if disc is None:
             self.skipTest(f"no {version} disc image (set {DISCS[version][0]})")

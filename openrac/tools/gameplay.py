@@ -22,6 +22,8 @@ that does not goes to the end of the file with its header word changed, so every
 stays where its own offsets expect it. Standard library only.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import struct
 
@@ -33,6 +35,7 @@ MOBYS, GROUPS, SHARED, LINKS, TABLE, DATA, POINTERS = 0x44, 0x48, 0x4C, 0x50, 0x
 
 
 def offset(g: bytes, pointer: int) -> int:
+    """The offset the gameplay file's header holds at POINTER."""
     return struct.unpack_from("<i", g, pointer)[0]
 
 
@@ -45,6 +48,7 @@ def extent(g: bytes, pointer: int) -> tuple[int, int]:
 
 
 def records(g: bytes) -> list[bytes]:
+    """The moby records of the gameplay file G."""
     start = offset(g, MOBYS)
     if start <= 0:
         return []
@@ -85,6 +89,7 @@ def groups(g: bytes) -> list[list[int] | None]:
 
 
 def write_groups(items: list[list[int] | None]) -> bytes:
+    """The groups section from ITEMS (each a group's mobys, or None)."""
     offsets, members = [], []
     for group in items:
         if not group:
@@ -112,6 +117,7 @@ def fixups(g: bytes, pointer: int) -> list[tuple[int, int]]:
 
 
 def write_fixups(items: list[tuple[int, int]]) -> bytes:
+    """The fixups section from ITEMS (pvar, offset)."""
     return b"".join(struct.pack("<2i", *item) for item in items) + struct.pack("<2i", -1, -1)
 
 
@@ -126,6 +132,7 @@ def shared(g: bytes) -> tuple[bytes, list[tuple[int, int, int]]]:
 
 
 def write_shared(blob: bytes, items: list[tuple[int, int, int]]) -> bytes:
+    """The shared pvar section: BLOB and its ITEMS."""
     return struct.pack("<2i8x", len(blob), len(items)) + blob + b"".join(struct.pack("<2Hi", *i) for i in items)
 
 
@@ -139,6 +146,7 @@ def pvar_count(g: bytes, used: list[int]) -> int:
 
 
 def pvar_table(g: bytes, count: int) -> list[tuple[int, int]]:
+    """The first COUNT entries of the pvar table: (offset, size)."""
     start = offset(g, TABLE)
     return [struct.unpack_from("<2i", g, start + 8 * i) for i in range(count)]
 

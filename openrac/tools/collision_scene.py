@@ -44,8 +44,12 @@ removed from every cell holding it, what is new goes into every cell it touches,
 cell keeps its bytes (collision.edit). Standard library only.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import hashlib
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 import json
 import re
 import struct
@@ -55,6 +59,9 @@ import collision as col
 from collision import SCALE, FormatError
 from gltf import Gltf
 import gltf_read
+
+if TYPE_CHECKING:
+    from levelwrite import Scene
 
 FORMAT = 1                        # the layout above (Game/Collision's rc1_collision)
 TILE = 64 * SCALE                 # a tile's side in model units (64 game units)
@@ -68,6 +75,7 @@ EDITS = ("rc1_removed", "rc1_added", "rc1_hero_removed")  # the plugin's metadat
 # --- Export ---
 
 def tile_of(p: tuple) -> tuple[int, int]:
+    """The collision tile a face P (its three corners) falls in."""
     return (sum(q[0] for q in p) // 3 // TILE, sum(q[1] for q in p) // 3 // TILE)
 
 
@@ -120,7 +128,7 @@ def export(level_dir: Path, block: bytes) -> dict:
     return manifest
 
 
-def add_collision_nodes(scene, res: str, manifest: dict) -> None:
+def add_collision_nodes(scene: Scene, res: str, manifest: dict) -> None:
     """Adds the level's collision to SCENE (a godot.Scene) as nodes, in the layout above
     (moby_collision_scene.add_class_collision_nodes does it for a class's collision, and
     pack.read_scene_nodes reads a level scene's placements back)."""
@@ -176,6 +184,7 @@ def read_scene(text: str) -> tuple[dict, dict, list[dict]]:
 
 
 def numbers(value: str) -> list[float]:
+    """The numbers inside the brackets of a scene value like Vector3(1, 2, 3)."""
     inner = re.search(r"\((.*)\)", value)
     return [float(v) for v in inner.group(1).split(",")] if inner and inner.group(1).strip() else []
 
@@ -193,7 +202,7 @@ def transform_of(node: dict) -> tuple:
     return tuple(floats)
 
 
-def apply(t: tuple, p) -> tuple[float, float, float]:
+def apply(t: tuple, p: tuple) -> tuple[float, float, float]:
     """A scene transform (basis rows, then the origin) on a point."""
     return tuple(t[r * 3] * p[0] + t[r * 3 + 1] * p[1] + t[r * 3 + 2] * p[2] + t[9 + r] for r in range(3))
 
@@ -231,6 +240,7 @@ def layer_nodes(nodes: list[dict], roots: tuple[str, ...] = PARENTS) -> list[dic
 
 
 def surface_of(node: dict) -> int | None:
+    """NODE's surface type, or None when it has none."""
     value = node["properties"].get("metadata/rc1_surface")
     if value is None:
         return None
@@ -241,6 +251,7 @@ def surface_of(node: dict) -> int | None:
 
 
 def resolve(project: Path, path: str) -> Path:
+    """The file of the project that res:// PATH names."""
     if not path.startswith("res://"):
         raise FormatError(f"{path}: not a res:// path of the project")
     return project / path[len("res://"):]
@@ -362,6 +373,7 @@ def layer_edits(layer: dict) -> dict[str, list[tuple[int, ...]]]:
 
 
 def corners(record: tuple[int, ...]) -> tuple:
+    """A face record's three corners."""
     return (record[0:3], record[3:6], record[6:9])
 
 
@@ -528,6 +540,7 @@ def requires_expanded_collision(block: bytes) -> bool:
 
 
 def tile_name(key: tuple) -> str:
+    """The node name of the tile KEY falls in."""
     x, y = tile_of(key)
     return f"Tile_{x:02}_{y:02}"
 
@@ -561,7 +574,7 @@ def core_with(core: bytes, index: bytes, at: int, room: int, block: bytes) -> tu
 
 
 def level_data_patches(
-    data: bytes, core: bytes, index: bytes, original_index: bytes, compress
+    data: bytes, core: bytes, index: bytes, original_index: bytes, compress: Callable
 ) -> list[tuple[int, bytes]]:
     """The level data's changed byte runs, (offset in the data, bytes) whole sectors, for a new core
     (compressed into the room of the disc's core stream, padded with zeros) and index. DATA is the
@@ -586,7 +599,7 @@ def level_data_patches(
     return out
 
 
-def expanded_level_data(data: bytes, core: bytes, index: bytes, original_index: bytes, compress,
+def expanded_level_data(data: bytes, core: bytes, index: bytes, original_index: bytes, compress: Callable,
                         force: bool = False) -> bytes | None:
     """Build a virtual level-data container when the compressed core outgrows its slot or force is set.
 

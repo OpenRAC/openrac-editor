@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 the OpenRAC contributors
 """Shared maps: a planet pack as parts of the player's own files, made back byte for byte."""
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -34,6 +36,7 @@ def build(parts: list, sources: list[bytes], own: bytes) -> bytes:
 
 
 def read_sources(manifest: dict, disc: bytes, levels: Path) -> list[bytes]:
+    """The bytes of every source of MANIFEST, read from DISC and LEVELS."""
     found: list[bytes] = []
     for spec in manifest["sources"]:
         if "port" in spec:
@@ -54,6 +57,7 @@ class FakeDisc:
         self.data = data
 
     def sectors(self, first: int, count: int) -> bytes:
+        """COUNT sectors of the disc from FIRST."""
         return self.data[first * SECTOR:(first + count) * SECTOR]
 
 

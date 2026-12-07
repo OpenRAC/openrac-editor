@@ -6,6 +6,8 @@ the library headless in Godot, so only when told where Godot is (no disc needed)
     OPENRAC_GODOT=/path/to/godot python3 -m unittest test_library_dock
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -27,6 +29,7 @@ HERE = Path(__file__).parent
 def png() -> bytes:
     """A 1x1 white PNG."""
     def chunk(kind: bytes, data: bytes) -> bytes:
+        """A PNG chunk."""
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff")) + chunk(b"IEND", b""))

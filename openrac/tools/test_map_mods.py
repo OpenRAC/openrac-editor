@@ -1,5 +1,7 @@
 """Named map packs: validated starts, one active map, atomic stack updates and removal."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 from pathlib import Path
@@ -12,7 +14,8 @@ import map_mod
 from test_overrides import glb
 
 
-def manifest(**settings):
+def manifest(**settings) -> dict:
+    """A map pack's manifest with SETTINGS added to its map."""
     return {"format": overrides.MAP_PACK_FORMAT, "game": "rac1", "version": "pal", "name": "A new arena",
             "map": {"level": 0, "spawn": [20.0, 30.0, 4.0], **settings}}
 

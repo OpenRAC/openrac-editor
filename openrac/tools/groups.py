@@ -16,6 +16,8 @@ the pvars is worked out by the C compiler (clang), from the code's own types. A 
 words read anywhere in its update and the functions it calls. Standard library and clang.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import re
 import subprocess
@@ -72,6 +74,7 @@ def strip(text: str) -> str:
 
 
 def balanced(text: str) -> bool:
+    """Whether TEXT's brackets close."""
     depth = 0
     for c in text:
         depth += c == "("
@@ -102,6 +105,7 @@ def is_base(found: dict, callers: dict, function: str, name: str, memo: dict, de
     f = found[function]
 
     def holds(where: str, text: str) -> bool:
+        """Whether TEXT at WHERE holds a moby group."""
         core = strip(text)
         if PVARS.fullmatch(core):
             return True
@@ -146,6 +150,7 @@ def assigned(body: str, name: str) -> list[str]:
 
 
 def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = None) -> int:
+    """Writes the groups table from the decomp's generated code GEN; returns its row count."""
     found = spawns.functions(gen)
     sinks: list[tuple[str, str]] = []
     # The group tables (one a level): a table whose entry, read into a local, is walked as a

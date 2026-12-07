@@ -25,7 +25,10 @@ gives type 62, mode 2 (spark_texture; Rilgar: 33). Each point also carries a big
 that one is not drawn.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Callable
 from formats import FormatError, Texture, overlay_sections, unpack
 from level import Level, decoded
 
@@ -115,6 +118,7 @@ def find_ball(program: bytes, sections: list[dict]) -> int | None:
 
 
 def _on_ball(program: bytes, at: int) -> bool:
+    """Whether the vector at AT in PROGRAM lies on the effect ball."""
     x, y, z, w = unpack("<4f", program, at)
     return w == 1.0 and abs((x * x + y * y + z * z) ** 0.5 - BALL_RADIUS) < 1e-3
 
@@ -134,9 +138,11 @@ def nanotech(level: Level) -> dict | None:
         return None
 
     def vectors(start: int, count: int) -> list:
+        """COUNT vectors (x, y, z) at START of the effect's data."""
         return [list(unpack("<3f", program, at + start + 16 * i)) for i in range(count)]
 
     def quads(start: int, count: int) -> list:
+        """COUNT quads of four shorts at START of the effect's data."""
         return [list(unpack("<4h", program, at + start + 8 * i)) for i in range(count)]
 
     colours = unpack(f"<{BALL_VERTICES}I", program, at + COLOURS)
@@ -165,7 +171,7 @@ GATE_ADDRESSES = {"ntsc": {"uvs": 0x0020B740, "outer": 0x0020B760, "inner": 0x00
 GATE_LEVEL = 5
 
 
-def program_reader(level: Level):
+def program_reader(level: Level) -> Callable | None:
     """A function reading N bytes at an address of the level's program, None outside its
     sections; None when the level has no program."""
     raw = level.stored.get("overlay")
@@ -178,6 +184,7 @@ def program_reader(level: Level):
         return None
 
     def read(address: int, size: int) -> bytes | None:
+        """SIZE bytes of the program at ADDRESS, or None outside its sections."""
         for section in sections:
             if section["address"] <= address and address + size <= section["address"] + section["bytes"]:
                 at = section["offset"] + address - section["address"]
@@ -198,6 +205,7 @@ def electric_gate(level: Level) -> dict | None:
         return None
 
     def corners(data: bytes) -> list:
+        """The four corners in DATA."""
         return [list(unpack("<3f", data, 16 * i)) for i in range(4)]
 
     colours = [[c & 0xFF, c >> 8 & 0xFF, c >> 16 & 0xFF, c >> 24] for c in unpack("<4I", parts["colours"], 0)]

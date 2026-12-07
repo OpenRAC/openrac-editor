@@ -13,12 +13,16 @@ classes run the new planet, and the original planet stays as it is.
 from __future__ import annotations
 
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from typing import TYPE_CHECKING
 import re
 import secrets
 import tempfile
 from pathlib import Path
 
 import overrides
+
+if TYPE_CHECKING:
+    from wads import WadDisc
 
 # project.godot's section and keys (the editor's plugin registers the same:
 # openrac_library/plugin.gd).
@@ -172,7 +176,7 @@ def map_note(project: Path) -> tuple[str, str]:
     return found.get("map/author", "").strip(), found.get("map/about", "").strip()
 
 
-def make_planet(disc, survey: dict, project: Path, out: Path, keep_problems: bool = False) -> dict:
+def make_planet(disc: WadDisc, survey: dict, project: Path, out: Path, keep_problems: bool = False) -> dict:
     """Packs PROJECT's level and exports it as a new planet's pack into the folder OUT: what was
     done, for the report. A level with problems a player would see (map_check.py) is refused,
     unless KEEP_PROBLEMS."""
@@ -209,7 +213,7 @@ def make_planet(disc, survey: dict, project: Path, out: Path, keep_problems: boo
             "spawn": manifest["map"]["spawn"]}
 
 
-def add_planet(disc, survey: dict, project: Path, into: Path, keep_problems: bool = False) -> dict:
+def add_planet(disc: WadDisc, survey: dict, project: Path, into: Path, keep_problems: bool = False) -> dict:
     """Makes PROJECT's planet (make_planet) and installs it in the launcher's packs folder INTO:
     what was done, for the report."""
     with tempfile.TemporaryDirectory(prefix=".openrac-planet-") as temp:

@@ -13,6 +13,8 @@ from the packed level (after_pack): the packed table's order differs from the di
 are added or deleted, so each entry also names its moby's node.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import argparse
 import json
@@ -89,6 +91,7 @@ def after_pack(program: Path, data: Path, levels: Path, packed: Path, project: P
 
 
 def main() -> None:
+    """The moby states command line: writes each packed moby's start state."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("project", type=Path)
     parser.add_argument("--data", type=Path, required=True, help="the port's game data")

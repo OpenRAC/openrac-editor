@@ -1,5 +1,7 @@
 """skins.py: a moby drawn as another level's or game's model, written beside the packed level."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import tempfile
@@ -11,6 +13,7 @@ from test_library_dock import glb, png
 
 
 def scene(skin: str, animations: str = "[2, -1]") -> str:
+    """A level scene with one moby wearing SKIN."""
     return ('[gd_scene format=3]\n\n'
             '[ext_resource type="PackedScene" path="res://levels/level_05/mobys/moby_10.tscn" id="1_v"]\n'
             f'[ext_resource type="PackedScene" path="{skin}" id="2_s"]\n\n'

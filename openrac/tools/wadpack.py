@@ -17,6 +17,8 @@ the retail compressor, which is what matters for a file that has to be read
 into the room the game has for it.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 from formats import FormatError
 
@@ -104,9 +106,11 @@ class _Writer:
         self.after_literals = False
 
     def room(self) -> int:
+        """The bytes left in the current block."""
         return BLOCK - (len(self.out) - HEADER) % BLOCK
 
     def skip(self) -> None:
+        """Pads to the next block with a skip packet."""
         self.out += SKIP
         self.out += bytes((BLOCK - (len(self.out) - HEADER) % BLOCK) % BLOCK)
         self.trail, self.after_literals = None, False
@@ -117,6 +121,7 @@ class _Writer:
             self.skip()
 
     def literals(self, data: bytes) -> None:
+        """DATA as literal packets."""
         # The stream opens with an ordinary literal packet, as every retail one does (0x00, 0x06,
         # 0x0a on the PAL disc's gameplay files): LZO's opening byte, a literal count plus 0x11,
         # is a match to the port's decoder (port/assets/disc/wad.cpp), with nothing to copy from.
@@ -150,6 +155,7 @@ class _Writer:
             self.after_literals, self.trail, data = True, None, data[take:]
 
     def match(self, length: int, distance: int) -> None:
+        """A match of LENGTH bytes DISTANCE back."""
         for packet in _match(length, distance):
             self.fit(len(packet))
             self.trail = len(self.out) + len(packet) - 2

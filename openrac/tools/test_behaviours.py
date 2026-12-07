@@ -1,5 +1,7 @@
 """behaviours.py: simple movements given to mobys, written beside the packed level for the mod."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -16,6 +18,7 @@ HERE = Path(__file__).parent
 
 
 def scene(meta: str) -> str:
+    """A level scene with one moby whose metadata is META."""
     return ('[gd_scene format=3]\n\n'
             '[ext_resource type="PackedScene" path="res://levels/level_05/mobys/moby_10.tscn" id="1_v"]\n\n'
             '[node name="Level" type="Node3D"]\n\n[node name="Game" type="Node3D" parent="."]\n\n'

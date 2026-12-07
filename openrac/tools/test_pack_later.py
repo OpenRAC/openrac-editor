@@ -1,7 +1,10 @@
 """pack_later.pack_level on a made-up Going Commando gameplay file and scene."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import math
+from collections.abc import Callable
 import struct
 import unittest
 
@@ -15,6 +18,7 @@ RECORD = struct.Struct(GC.moby.layout)
 
 
 def gameplay(records: list[dict]) -> bytes:
+    """A Going Commando gameplay file whose moby table holds RECORDS."""
     start, size = 0x100, GC.moby.size
     out = bytearray(start + 0x10 + len(records) * size)
     struct.pack_into("<I", out, GC.mobys, start)
@@ -27,7 +31,7 @@ def gameplay(records: list[dict]) -> bytes:
     return bytes(out)
 
 
-def scene(data: bytes, edit=None, skip=()) -> str:
+def scene(data: bytes, edit: Callable | None = None, skip: tuple = ()) -> str:
     """The moby nodes as the extractor writes them; EDIT changes the lines of one node, SKIP leaves nodes out."""
     lines = ['[ext_resource type="PackedScene" path="res://levels/level_00/mobys/moby_500.tscn" id="moby_500"]', ""]
     for p in moby_instances(data, GC):
@@ -52,7 +56,8 @@ class PackLater(unittest.TestCase):
         self.assertEqual(pack_level(self.data, scene(self.data), GC), (self.data, [], []))
 
     def test_a_moved_moby_changes_only_its_record(self):
-        def move(index, node):
+        def move(index: int, node: list) -> list:
+            """Moves moby 1."""
             if index == 1:
                 node[2] = "transform = Transform3D(0, -3, 0, 3, 0, 0, 0, 0, 3, 7, 8, 9)"
             return node
@@ -65,14 +70,16 @@ class PackLater(unittest.TestCase):
         self.assertEqual(after[1]["fields"], before[1]["fields"])
 
     def test_a_changed_value(self):
-        def mission(index, node):
+        def mission(index: int, node: list) -> list:
+            """Changes every moby's mission."""
             return [line.replace("rc1_mission = 4", "rc1_mission = 9") for line in node]
         out, changes, _ = pack_level(self.data, scene(self.data, mission), GC)
         self.assertEqual(changes, ["Moby_0001: values"])
         self.assertEqual(moby_instances(out, GC)[1]["fields"]["mission"], 9)
 
     def test_adding_deleting_and_a_class_change_are_listed_not_packed(self):
-        def reclass(index, node):
+        def reclass(index: int, node: list) -> list:
+            """Gives moby 0 another class."""
             if index == 0:
                 node[0] = node[0].replace('"moby_500"', '"moby_7"')
                 node.insert(0, '[ext_resource type="PackedScene" path="res://x/moby_7.tscn" id="moby_7"]')

@@ -9,6 +9,8 @@ PROGRAM is the build's (bin/godot.<platform>.editor.<arch>[.exe]); on macOS it g
 application bundle misc/dist/macos_tools.app.
 """
 
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
@@ -40,6 +42,7 @@ def wanted(rel: Path) -> bool:
 
 
 def put(archive: zipfile.ZipFile, name: str, data: bytes, executable: bool = False) -> None:
+    """Adds NAME with DATA to ARCHIVE, with a fixed date (and the executable bit when asked)."""
     info = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))
     info.compress_type = zipfile.ZIP_DEFLATED
     info.external_attr = (0o100755 if executable else 0o100644) << 16
@@ -70,6 +73,7 @@ def vendored(system: str) -> list[tuple[str, bytes]]:
 
 
 def package(program: Path, system: str, version: str, out: Path) -> None:
+    """Writes the release zip of PROGRAM for SYSTEM into OUT."""
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest["version"] = version
     at = manifest["program"][system]
@@ -101,6 +105,7 @@ def package(program: Path, system: str, version: str, out: Path) -> None:
 
 
 def main() -> int:
+    """package.py PROGRAM SYSTEM VERSION OUT: writes one release zip."""
     if len(sys.argv) != 5 or sys.argv[2] not in ("linux", "windows", "macos"):
         print(__doc__, file=sys.stderr)
         return 2

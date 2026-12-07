@@ -1,5 +1,7 @@
 """The GLB writer, scene text and project files; synthetic meshes only."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 from pathlib import Path
 import random
@@ -24,6 +26,7 @@ from mesh import Mesh
 
 
 def triangle() -> Mesh:
+    """A one-triangle tie mesh."""
     mesh = Mesh("tie_7", [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 0), (1, 0), (0, 1)])
     mesh.add_face(("tie", 3), (0, 1, 2))
     return mesh

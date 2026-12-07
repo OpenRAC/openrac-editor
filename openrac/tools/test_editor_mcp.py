@@ -6,6 +6,8 @@ line, checks it, undoes, and follows a job to its end:
     OPENRAC_GODOT=/path/to/godot python3 -m unittest test_editor_mcp -v
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import math
@@ -29,6 +31,7 @@ TOKEN = "test-token-0123456789"
 
 
 def free_port() -> int:
+    """A free local TCP port."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
@@ -59,6 +62,7 @@ class Editor:
         self.next_id = 0
 
     def rpc(self, method: str, params: dict | None = None, timeout: float = 30) -> dict:
+        """Calls METHOD on the editor's MCP server; returns the answer."""
         self.next_id += 1
         body = json.dumps({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params or {}}).encode()
         request = urllib.request.Request(f"http://127.0.0.1:{self.port}/mcp", body, {
@@ -97,16 +101,19 @@ class Editor:
             return {"text": content["text"]}
 
     def error(self, name: str, arguments: dict | None = None) -> str:
+        """Calls tool NAME, which must fail; returns its message."""
         result = self.rpc("tools/call", {"name": name, "arguments": arguments or {}})["result"]
         assert result.get("isError"), f"{name} should fail: {result}"
         return result["content"][0]["text"]
 
     def text(self) -> str:
+        """What the editor printed so far."""
         self.log.flush()
         self.log.seek(0)
         return self.log.read()
 
     def close(self) -> None:
+        """Stops the editor."""
         self.process.terminate()
         try:
             self.process.wait(10)

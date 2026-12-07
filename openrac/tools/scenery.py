@@ -13,13 +13,19 @@ tables and the level's collision stay the disc's, so a tie that was moved is dra
 place and is still walked on in its old one, and a new one is walked through.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from typing import TYPE_CHECKING
 from formats import FormatError
 from lighting import light_bank, light_shrub_instance, light_tie_instance
 from pack import read_scene_nodes, same, same_value, scene_transform
 from port import FORMAT, placement
 from shrubs import shrub_class_normals, shrub_classes, shrub_instances
 from ties import tie_classes, tie_instances, tie_slot_normals
+
+if TYPE_CHECKING:
+    from level import Level
 
 # A family's list in placements.json, its nodes' parent in the scene, and what a node may set.
 FAMILIES = (("ties", "Ties", ("draw_distance", "occlusion_index", "directional_lights", "uid")),
@@ -33,13 +39,14 @@ def matrix_of(t: tuple) -> list[float]:
 
 
 def pack_family(
-    nodes: list[dict], originals: list[dict], classes, values: tuple
+    nodes: list[dict], originals: list[dict], classes: dict, values: tuple
 ) -> tuple[list[dict] | None, list[str], list[str]]:
     """The family's instances as the scene has them (None when it has them as the disc does),
     what changed, and what could not be packed."""
     changes, problems = [], []
 
     def index_of(node: dict) -> int | None:
+        """NODE's place in the disc's table, or None when it has none."""
         index = node["meta"].get("index")
         return index if isinstance(index, int) and 0 <= index < len(originals) else None
 
@@ -108,7 +115,7 @@ def edited(gameplay: bytes, scene: str) -> bool:
     return False
 
 
-def pack_scenery(level, scene: str) -> tuple[dict | None, list[str], list[str]]:
+def pack_scenery(level: Level, scene: str) -> tuple[dict | None, list[str], list[str]]:
     """What goes into the level's placements.json for the port (None: nothing changed), what
     changed, and what could not be packed."""
     bank = light_bank(level.gameplay)

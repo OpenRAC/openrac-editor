@@ -30,15 +30,18 @@ ROUNDS = 4
 
 
 def dot(a: list[float], b: list[float]) -> float:
+    """The dot product of A and B."""
     return sum(x * y for x, y in zip(a, b))
 
 
 def normalised(v: list[float]) -> list[float]:
+    """V at length 1."""
     n = math.sqrt(dot(v, v)) or 1.0
     return [x / n for x in v]
 
 
 def centre(vectors: list[list[float]]) -> list[float]:
+    """The mean of VECTORS, at length 1."""
     total = [0.0] * len(vectors[0])
     for v in vectors:
         for i, x in enumerate(v):

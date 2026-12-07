@@ -1,5 +1,7 @@
 """moby_states.py: the packed levels' moby start states, by node name (after_pack)."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -23,6 +25,7 @@ json.dump({{"format": 1, "level": int(args[args.index("--level") + 1]), "ticks":
 
 
 def level(project: Path, number: int) -> Path:
+    """The level folder of level NUMBER in PROJECT, made."""
     folder = project / f"level_{number:02}" / "levels" / f"level_{number:02}"
     folder.mkdir(parents=True)
     (folder / "level.json").write_text(json.dumps({"level": number, "version": "ntsc"}))

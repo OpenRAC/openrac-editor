@@ -77,7 +77,8 @@ def scene_records(header: bytes) -> list[dict]:
         values = struct.unpack_from(f"<6i{SCENE_SLOTS}i{SCENE_SLOTS}i", header, at)
         speech, ntsc, pal = list(values[:6]), values[6:6 + SCENE_SLOTS], values[6 + SCENE_SLOTS:]
 
-        def leading(sectors):
+        def leading(sectors: list) -> list:
+            """The leading sectors up to the first empty one."""
             out_ = []
             for s in sectors:
                 if s <= 0:
@@ -339,6 +340,7 @@ def export_level(disc: Disc, level: int, out: Path, only: int | None = None) -> 
 
 
 def main(argv: list[str]) -> int:
+    """The game scenes command line: lists the disc's cutscenes as JSON."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("disc", type=Path)
     parser.add_argument("--level", type=int, required=True)

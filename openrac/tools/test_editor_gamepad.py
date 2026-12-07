@@ -6,6 +6,8 @@ d-pad and its repeat, the next panel, tabs, the menu, the right-click menu, text
     OPENRAC_GODOT=/path/to/editor python3 -m unittest test_editor_gamepad -v
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import os
@@ -29,6 +31,7 @@ EXPECTED_ERRORS: list[str] = ["were leaked at exit"]
 
 
 def project(root: Path) -> Path:
+    """A Rilgar project with a vendor, under ROOT."""
     here = level_project(root, "rac1", "ntsc", 5, "Ratchet & Clank: Rilgar (USA)", {11: ("vendor", 0.25)}, [1000])
     (here / "levels" / "level_05" / "level_05.tscn").write_text(LEVEL)
     addon = here / "addons" / "openrac_gamepad_test"

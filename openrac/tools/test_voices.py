@@ -7,8 +7,11 @@ processes (the worker, voice_lab.py) end to end.
     python3 -m unittest test_voices
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import array
+from collections.abc import Callable
 import hashlib
 import io
 import json
@@ -28,11 +31,13 @@ KEY = "0123456789abcdef"
 
 
 def tone(seconds: float, rate: int = 16000, pitch: float = 220.0, loud: float = 0.3) -> array.array:
+    """A sine of SECONDS at PITCH, as 16-bit samples."""
     count = int(seconds * rate)
     return array.array("h", (int(32767 * loud * math.sin(2 * math.pi * pitch * i / rate)) for i in range(count)))
 
 
 def card(vram: float, backend: str = "cuda", unified: bool = False) -> dict:
+    """A graphics card as hardware.detect() reports one."""
     found = {"vendor": "nvidia", "name": "card", "vram_gb": vram, "backend": backend}
     if unified:
         found["unified"] = True
@@ -207,7 +212,8 @@ class Models(unittest.TestCase):
         self.assertTrue(any("pl" in r["missing"] for r in rows))
 
     def test_a_broken_catalogue_is_refused(self):
-        def changed(edit):
+        def changed(edit: Callable) -> dict:
+            """The data with EDIT applied, as the lab reads it back."""
             data = json.loads(json.dumps(self.data))
             edit(data)
             return data
@@ -278,7 +284,8 @@ class Environments(unittest.TestCase):
             home = envs.Home(Path(tmp))
             ran = []
 
-            def runner(command, report):
+            def runner(command: list, report: Callable) -> None:
+                """Notes COMMAND and makes what it would make."""
                 ran.append(command)
                 if command[1] == "venv":
                     python = envs.python_in(Path(command[-1]))
@@ -291,7 +298,8 @@ class Environments(unittest.TestCase):
                 self.assertTrue(state["complete"])
                 self.assertEqual(home.env_state("m")["packages"], ["x==1"])
                 # A failure halfway leaves an environment the dock counts as missing.
-                def failing(command, report):
+                def failing(command: list, report: Callable) -> None:
+                    """The runner, failing at pip."""
                     runner(command, report)
                     if command[1] == "pip":
                         raise RuntimeError("Installing failed")
@@ -315,6 +323,7 @@ class Environments(unittest.TestCase):
                 self.assertIsNone(home.env_state("m"), text)
 
     def fake_release(self, name: str, program: str, body: bytes) -> bytes:
+        """A uv release archive NAME holding PROGRAM with BODY."""
         buffer = io.BytesIO()
         if name.endswith(".zip"):
             with zipfile.ZipFile(buffer, "w") as archive:
@@ -332,8 +341,10 @@ class Environments(unittest.TestCase):
         archive = self.fake_release(envs.uv_archive(), program, b"#!uv")
         digest = hashlib.sha256(archive).hexdigest()
 
-        def opener_for(sha: str):
-            def opener(url, timeout=0):
+        def opener_for(sha: str) -> Callable:
+            """An opener that serves the archive and its checksum SHA."""
+            def opener(url: str, timeout: float = 0) -> io.BytesIO:
+                """Serves URL from the fake release."""
                 self.assertTrue(url.startswith(f"{envs.UV_RELEASES}/{envs.UV_VERSION}/"))
                 return io.BytesIO(f"{sha}  {envs.uv_archive()}\n".encode() if url.endswith(".sha256") else archive)
             return opener
@@ -384,10 +395,12 @@ class FakeDisc:
         self.size = len(data)
 
     def read(self, offset: int, size: int) -> bytes:
+        """SIZE bytes of the fake disc at OFFSET."""
         return self.data[offset:offset + size]
 
 
 def vag(name: str, rate: int = 22050, blocks: int = 64) -> bytes:
+    """A VAG sound file of NAME with BLOCKS silent blocks."""
     head = b"VAGp" + (32).to_bytes(4, "big") + bytes(4) + (blocks * 16).to_bytes(4, "big") + rate.to_bytes(4, "big")
     head = head.ljust(0x20, b"\0") + name.encode("latin-1")[:16].ljust(16, b"\0")
     return head + bytes(blocks * 16)
@@ -477,21 +490,25 @@ class Files(unittest.TestCase):
 
 
 def line(ident: str, start: float, end: float, text: str = "", **extra) -> dict:
+    """A line of the lines file."""
     return {"id": ident, "start": start, "end": end, "text": text, "text_source": "", "voice": None,
             "character": None, "character_source": "", **extra}
 
 
 def disc_data(clips: list[dict]) -> dict:
+    """A lines file holding CLIPS."""
     return {"format": 1, "game": "rac1", "version": "ntsc", "clips": clips, "disc": "/nowhere.iso"}
 
 
 def clip_of(key: str, language: str, lines: list[dict], name: str = "scene", group: str = "Scenes",
             seconds: float = 10.0, rate: int = 16000) -> dict:
+    """A clip of the lines file."""
     return {"key": key, "lba": 1, "rate": rate, "seconds": seconds, "group": group, "name": name, "base": name,
             "levels": [1], "language": language, "lines": lines}
 
 
 def around(centre: list[float], spread: float, rng: random.Random) -> list[float]:
+    """CENTRE moved a little at random (a voice print near a speaker's)."""
     return [c + rng.gauss(0, spread) for c in centre]
 
 
@@ -504,7 +521,8 @@ class Voices(unittest.TestCase):
             v = [rng.gauss(0, 1) for _ in range(192)]
             self.centres.append(speakers.normalised(v))
 
-    def items(self, counts, spread=0.025, seconds=3.0):
+    def items(self, counts: list[int], spread: float = 0.025, seconds: float = 3.0) -> list:
+        """Lines of voices with COUNTS lines each, their prints SPREAD round each voice's."""
         out = []
         for k, count in enumerate(counts):
             for n in range(count):
@@ -541,6 +559,7 @@ class Voices(unittest.TestCase):
         self.assertEqual(len(set(numbers.values())), 1)
 
     def two_languages(self) -> dict:
+        """The same scenes in English and French."""
         clips = []
         for language, offset in (("en", 0), ("fr", 1)):
             for n in range(4):
@@ -682,6 +701,7 @@ class Work(unittest.TestCase):
         self.tmp.cleanup()
 
     def take(self, line_id: str, number: int, seconds: float) -> None:
+        """A take NUMBER of LINE_ID, SECONDS long."""
         folder = self.space.takes(line_id)
         write_wav(folder / f"{number}.wav", lab.pcm_of(tone(seconds, pitch=440.0, loud=0.5)), 16000)
         write_json(folder / f"{number}.json", {"text": "x", "seconds": seconds})
@@ -729,6 +749,7 @@ class Work(unittest.TestCase):
         self.assertEqual(self.space.characters()["chosen"], {})
 
     def build(self, out: Path) -> dict:
+        """The pack built into OUT, the disc's audio faked."""
         with mock.patch.object(lab, "clip_audio", return_value=(array.array("h", [1000] * 6 * 16000), 16000)):
             return lab.build_pack(self.space, self.data, out)
 
@@ -796,7 +817,8 @@ class Work(unittest.TestCase):
             def __init__(self):
                 self.asked = []
 
-            def request(self, op, on_event=None, **fields):
+            def request(self, op: str, on_event: Callable | None = None, **fields) -> dict:
+                """Answers OP as the worker would."""
                 self.asked.append((op, len(fields["files"])))
                 results = []
                 for path in fields["files"]:

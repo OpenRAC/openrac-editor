@@ -23,6 +23,7 @@ import hashlib
 import io
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 import platform
 import re
@@ -67,6 +68,7 @@ def uv_target(system: str = sys.platform, machine: str | None = None) -> str:
 
 
 def uv_archive(system: str = sys.platform, machine: str | None = None) -> str:
+    """The name of uv's release archive for this computer."""
     target = uv_target(system, machine)
     return f"uv-{target}.zip" if system == "win32" else f"uv-{target}.tar.gz"
 
@@ -93,13 +95,16 @@ class Home:
 
     @property
     def envs(self) -> Path:
+        """The folder of the environments."""
         return self.root / "envs"
 
     @property
     def weights(self) -> Path:
+        """The folder of the downloaded model weights."""
         return self.root / "models"
 
     def env(self, ident: str) -> Path:
+        """The folder of environment IDENT; raises on a name that is not one."""
         if not ident or any(c in ident for c in "/\\:") or ident.startswith("."):
             raise ValueError(f"{ident!r} is not an environment's name")
         return self.envs / ident
@@ -140,6 +145,7 @@ class Home:
     # --- Uv ---
 
     def own_uv(self, system: str = sys.platform) -> Path:
+        """Where the uv we fetch is kept."""
         return self.root / "uv" / ("uv.exe" if system == "win32" else "uv")
 
     def find_uv(self) -> Path | None:
@@ -150,7 +156,7 @@ class Home:
         own = self.own_uv()
         return own if own.is_file() else None
 
-    def fetch_uv(self, report=lambda text: None, opener=urllib.request.urlopen) -> Path:
+    def fetch_uv(self, report: Callable = lambda text: None, opener: Callable = urllib.request.urlopen) -> Path:
         """Fetches uv's release for this computer, checks it against its published SHA-256 and
         keeps its program in voices/uv."""
         name = uv_archive()
@@ -185,7 +191,8 @@ class Home:
         os.replace(temporary, target)
         return target
 
-    def uv(self, report=lambda text: None) -> Path:
+    def uv(self, report: Callable = lambda text: None) -> Path:
+        """uv: ours, one on the PATH, or fetched now."""
         return self.find_uv() or self.fetch_uv(report)
 
     # --- Environments ---
@@ -202,13 +209,14 @@ class Home:
                 install + list(packages) + [p for p in WORKER_PACKAGES if package_name(p) not in pinned]]
 
     def free_gb(self) -> float:
+        """The free space, in GB, on the disk the voices folder is on."""
         probe = self.root
         while not probe.exists() and probe.parent != probe:
             probe = probe.parent
         return shutil.disk_usage(probe).free / 1024 ** 3
 
     def install(self, ident: str, python: str, packages: list[str], backend: str | None, need_gb: float,
-                report=lambda text: None, runner=None) -> dict:
+                report: Callable = lambda text: None, runner: Callable | None = None) -> dict:
         """Makes environment IDENT afresh (a half-made one is thrown away first) and returns its
         state. REPORT gets each line uv prints; RUNNER runs one command (tests replace it)."""
         free = self.free_gb()
@@ -228,7 +236,7 @@ class Home:
         (env / ENV_FILE).write_text(json.dumps(state, indent=1) + "\n", encoding="utf-8")
         return state
 
-    def run(self, command: list[str], report) -> None:
+    def run(self, command: list[str], report: Callable) -> None:
         """Runs a uv command, handing each line it prints to REPORT; a failure keeps its last lines."""
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                    encoding="utf-8", errors="replace", env=self.uv_env(),
@@ -244,6 +252,7 @@ class Home:
             raise RuntimeError("Installing failed:\n" + "\n".join(tail))
 
     def remove(self, ident: str) -> bool:
+        """Removes environment or model IDENT; False when it was not there."""
         env = self.env(ident)
         if not env.exists():
             return False

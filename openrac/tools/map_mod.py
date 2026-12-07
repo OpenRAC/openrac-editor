@@ -7,6 +7,8 @@ Arrival defaults to Ratchet's placement. Omit --destination for a standalone map
 Add the resulting folder (or a zip of its contents) in the launcher's Mods tab.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import argparse
 import json
@@ -182,7 +184,8 @@ def export_map(packed: Path, project: Path, out: Path, name: str, level: int,
     return manifest
 
 
-def main(argv=None) -> int:
+def main(argv: list | None = None) -> int:
+    """The map mod command line: packs a map into a mod."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--packed", type=Path, required=True)
     parser.add_argument("--project", type=Path, required=True)

@@ -1,6 +1,8 @@
 """Collision editing: the block model's exact round trip, edits, limits, and the scene's way back.
 Hand-built blocks; no disc data."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import struct
@@ -14,7 +16,7 @@ from formats import FormatError
 from godot import Scene
 
 
-def cell_point(cell, dx, dy, dz):
+def cell_point(cell: tuple, dx: int, dy: int, dz: int) -> tuple:
     """A point near a cell's centre, in model units (1/64), on the leaves' grid."""
     return ((4 * cell[0] + 2) * 64 + 4 * dx, (4 * cell[1] + 2) * 64 + 4 * dy, (4 * cell[2] + 2) * 64 + dz)
 
@@ -161,7 +163,8 @@ class SceneTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def read(self, text):
+    def read(self, text: str) -> dict:
+        """The collision of the scene TEXT."""
         return cs.scene_collision(self.project, self.level_dir, text)
 
     def test_export(self):
@@ -295,21 +298,25 @@ class DockEditTests(SceneTests):
     packed and decoded: exactly the edit, and nothing else."""
 
     def edited(self, **edits) -> str:
+        """The scene with Game/Collision's metadata set to EDITS."""
         lines = [f"metadata/{key} = PackedInt32Array({', '.join(str(v) for r in records for v in r)})"
                  for key, records in edits.items()]
         return self.text.replace("metadata/rc1_collision = 1", "\n".join(["metadata/rc1_collision = 1", *lines]))
 
     def packed(self, text: str) -> tuple[set, list[str], list[str], bytes]:
+        """The block packed from TEXT: (its faces, changes, problems, its bytes)."""
         new, changes, problems = cs.pack_block(self.block, self.read(text))
         self.assertIsNotNone(new)
         return {(col.canonical(t[:3]), t[3]) for t in col.decode(new).triangles}, changes, problems, new
 
     @staticmethod
     def record(key: tuple, kind: int, turn: int = 0) -> tuple:
+        """A face record of KEY's corners, starting from corner TURN."""
         points = key[turn:] + key[:turn]
         return (*(c for p in points for c in p), kind)
 
     def faces(self) -> list[tuple]:
+        """The sample block's triangles, sorted."""
         return sorted(col.block_triangles(sample()))
 
     def test_no_edits_pack_nothing(self):

@@ -9,6 +9,7 @@ it printed, so the dock can show why.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 import queue
 import subprocess
 import sys
@@ -37,6 +38,7 @@ class Worker:
             reader.start()
 
     def _read(self) -> None:
+        """Hands each answer line of the worker to its request."""
         assert self.process.stdout is not None
         for line in self.process.stdout:
             line = line.strip()
@@ -49,6 +51,7 @@ class Worker:
         self.answers.put(None)
 
     def _read_errors(self) -> None:
+        """Keeps the worker's error lines."""
         assert self.process.stderr is not None
         for line in self.process.stderr:
             line = line.rstrip()
@@ -57,9 +60,10 @@ class Worker:
                 self.errors = (self.errors + [line.split("\r")[-1]])[-40:]
 
     def last_words(self, count: int = 8) -> str:
+        """The worker's last COUNT error lines."""
         return "\n".join(self.errors[-count:])
 
-    def request(self, op: str, timeout: float | None = None, on_event=None, **fields) -> dict:
+    def request(self, op: str, timeout: float | None = None, on_event: Callable | None = None, **fields) -> dict:
         """Sends one request and waits for its answer; ON_EVENT gets its progress lines."""
         self.next_id += 1
         ident = self.next_id
@@ -89,6 +93,7 @@ class Worker:
             return reply
 
     def close(self, kill: bool = False) -> None:
+        """Stops the worker: asks it first, or kills it (KILL)."""
         if self.process.poll() is None:
             if not kill:
                 try:

@@ -75,6 +75,7 @@ class Block:
 
     @property
     def path(self) -> str | None:
+        """The node's path in the scene (parent/name), or None when it is no node."""
         node = self.node
         if node is None:
             return None
@@ -82,9 +83,11 @@ class Block:
         return "." if parent is None else (name if parent == "." else f"{parent}/{name}")
 
     def get(self, key: str) -> str | None:
+        """The value of property KEY, or None."""
         return next((v for k, v in self.props if k == key), None)
 
     def set(self, key: str, value: str) -> None:
+        """Sets property KEY to VALUE (the block's text is made again)."""
         for i, (k, _) in enumerate(self.props):
             if k == key:
                 self.props[i] = (key, value)
@@ -94,6 +97,7 @@ class Block:
         self.changed = True
 
     def render(self) -> str:
+        """The block as text, its own when nothing changed."""
         if not self.changed and self.text is not None:
             return self.text
         lines = [self.head] + [f"{k} = {v}" for k, v in self.props] + self.extra + ([""] if self.blank else [])
@@ -108,7 +112,8 @@ def read(text: str) -> list[Block]:
     lines = text.splitlines()
     i = 0
 
-    def close():
+    def close() -> None:
+        """Ends the block being read."""
         if current is not None:
             current.text = "\n".join(raw) + "\n"
             current.blank = bool(raw) and raw[-1] == ""
@@ -158,11 +163,13 @@ def ext_resources(blocks: list[Block]) -> dict[str, str]:
 
 
 def class_of(path: str | None) -> int | None:
+    """The moby class a class scene PATH names, or None."""
     found = pack.CLASS_SCENE.search(path or "")
     return int(found.group(2)) if found and found.group(1) == "moby" else None
 
 
 def index_of(block: Block) -> int | None:
+    """The node's place in the disc's table, or None."""
     value = block.get("metadata/rc1_index")
     try:
         return int(value) if value is not None else None

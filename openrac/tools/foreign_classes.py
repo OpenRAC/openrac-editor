@@ -17,7 +17,10 @@ into any other: only its level's data is swapped in for the call, and every leve
 below every level's program end.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from typing import TYPE_CHECKING
 from dataclasses import dataclass, field
 import math
 import os
@@ -29,6 +32,10 @@ import groups as group_words
 import positions
 from mobys import FIELDS, RECORD, moby_instances
 from pack import scene_mobys
+
+if TYPE_CHECKING:
+    from level import Level
+    from wads import WadDisc
 
 LEVELS = 19
 DISCS = ("ntsc", "pal", "pal1", "jp")   # the port runs them on each (rac1_version.h, RAC1_FOREIGN_CLASSES)
@@ -111,7 +118,7 @@ def level_list(levels: list[int]) -> str:
     return ", ".join(out)
 
 
-def levels_with_room(disc, survey: dict, classes: set[int], here: int) -> list[int]:
+def levels_with_room(disc: WadDisc, survey: dict, classes: set[int], here: int) -> list[int]:
     """The levels (not HERE) whose free class slots hold all of CLASSES they lack."""
     from level import load_level
     out = []
@@ -204,7 +211,7 @@ def linked(level: int, gameplay: bytes, first: Donor) -> list[Donor]:
     return out
 
 
-def class_blob(level, class_id: int) -> bytes:
+def class_blob(level: Level, class_id: int) -> bytes:
     """CLASS_ID's data in LEVEL's core (a level.Level), as the level's loader registers it: empty
     for a class with none (a controller or trigger with no model), which the game registers so."""
     for entry in level.table(0x18, 32):
@@ -276,10 +283,12 @@ class Move:
         return Move(turn, here["x"] - x, here["y"] - y, here["z"] - there["z"])
 
     def vector(self, x: float, y: float, z: float) -> tuple[float, float, float]:
+        """The vector (X, Y, Z) turned by the move."""
         c, s = math.cos(self.turn), math.sin(self.turn)
         return x * c - y * s, x * s + y * c, z
 
     def point(self, x: float, y: float, z: float) -> tuple[float, float, float]:
+        """The point (X, Y, Z) turned and moved."""
         x, y, z = self.vector(x, y, z)
         return x + self.dx, y + self.dy, z + self.dz
 
@@ -348,15 +357,18 @@ def world(gameplay: bytes, move: Move) -> tuple[list[int], list[tuple[int, int, 
     head = struct.unpack_from(f"<{gp.SECTIONS}i", gameplay, 0)
 
     def word(pointer: int) -> int:
+        """The header word at POINTER."""
         return head[pointer // 4]
 
     def put(piece: bytes) -> int:
+        """Appends PIECE, 16-byte aligned; returns where it starts."""
         data.extend(bytes(-len(data) % 16))
         at = len(data)
         data.extend(piece)
         return at
 
     def table(global_: int, at: int | None, count: int) -> None:
+        """Adds the relocation of a table of COUNT entries at AT."""
         sets.append((global_, 0, 0 if at is None else at, 0 if at is None else 1))
         sets.append((global_ + 1, 0, count, 0))
 

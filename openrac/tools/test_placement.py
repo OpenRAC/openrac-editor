@@ -1,5 +1,7 @@
 """placement: things set down on made-up ground (a flat field, a slope, a wall, water)."""
 
+from __future__ import annotations
+
 import json
 import math
 import struct
@@ -12,7 +14,7 @@ import numpy as np
 import placement
 
 
-def write_glb(path: Path, tris, animated: bool = False) -> None:
+def write_glb(path: Path, tris: list, animated: bool = False) -> None:
     """A glb of triangles (N, 3, 3): positions and indices only."""
     P = np.asarray(tris, np.float32).reshape(-1, 3)
     idx = np.arange(len(P), dtype=np.uint32)
@@ -35,7 +37,7 @@ def write_glb(path: Path, tris, animated: bool = False) -> None:
                      + struct.pack("<I", len(text)) + b"JSON" + text + struct.pack("<I", len(blob)) + b"BIN\0" + blob)
 
 
-def box(lo, hi):
+def box(lo: tuple, hi: tuple) -> list:
     """A closed box's triangles."""
     x0, y0, z0 = lo
     x1, y1, z1 = hi
@@ -57,11 +59,12 @@ def box(lo, hi):
     return [[c[a], c[b], c[d]] for a, b, d in faces]
 
 
-def quad(p0, p1, p2, p3):
+def quad(p0: tuple, p1: tuple, p2: tuple, p3: tuple) -> list:
+    """The two triangles of the quad P0 P1 P2 P3."""
     return [[p0, p1, p2], [p0, p2, p3]]
 
 
-def ground():
+def ground() -> list:
     """Flat at z 0 for x < 10; a 45 degree slope up from x 10 to 14; flat again at z 4 beyond; a
     wall (a block 2 wide, 1.5 tall) at x 20..22."""
     tris = quad((-20, -20, 0), (10, -20, 0), (10, 20, 0), (-20, 20, 0))
@@ -71,7 +74,8 @@ def ground():
     return tris
 
 
-def transform(x, y, z, yaw=0.0, basis=None):
+def transform(x: float, y: float, z: float, yaw: float = 0.0, basis: np.ndarray | None = None) -> str:
+    """A Transform3D text at (X, Y, Z), turned by YAW degrees or BASIS."""
     if basis is None:
         c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         basis = [c, -s, 0, s, c, 0, 0, 0, 1]
@@ -101,7 +105,7 @@ class Placement(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def write(self, things, saved: bool = False):
+    def write(self, things: list, saved: bool = False) -> None:
         """THINGS: (name, kind, class, transform text). SAVED writes the heads as the editor saves
         them: uid=, unique_id= and groups= added."""
         files = [("terrain", "levels/level_00/terrain.glb")]
@@ -128,12 +132,14 @@ class Placement(unittest.TestCase):
             ]
         self.scene.write_text("\n".join(lines), encoding="utf-8")
 
-    def placed(self, **kw):
+    def placed(self, **kw) -> dict:
+        """The things set down in the scene file, which is rewritten; their reports by name."""
         text, report = placement.place_scene(self.project, self.scene.read_text(), **kw)
         self.scene.write_text(text, encoding="utf-8")
         return {r["node"]: r for r in report}
 
-    def origin(self, name):
+    def origin(self, name: str) -> np.ndarray:
+        """The origin of thing NAME in the scene file."""
         text = self.scene.read_text()
         start = text.index(f'name="{name}"')
         line = text[start:].split("transform = Transform3D(", 1)[1].split(")", 1)[0]

@@ -28,11 +28,16 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from formats import FormatError, wad
 from wadpack import compress
 
 import planet
+
+if TYPE_CHECKING:
+    import gltf_read
+    from wads import WadDisc
 
 FORMAT = "openrac-map"
 VERSION = 2
@@ -48,10 +53,12 @@ class MapError(ValueError):
 
 
 def sha(data: bytes) -> str:
+    """The SHA-256 of DATA in hex."""
     return hashlib.sha256(data).hexdigest()
 
 
-def matrix_hex(m) -> str:
+def matrix_hex(m: list) -> str:
+    """The matrix M as big-endian doubles in hex (an exact key)."""
     return "".join(struct.pack(">d", float(v)).hex() for v in m)
 
 
@@ -64,6 +71,7 @@ class Sources:
         self.by_key: dict[str, int] = {}
 
     def add(self, spec: dict, data: bytes) -> int:
+        """The index of the part SPEC with DATA, added once."""
         key = json.dumps(spec, sort_keys=True)
         if key not in self.by_key:
             self.by_key[key] = len(self.list)
@@ -89,12 +97,14 @@ def diff(target: bytes, bases: list[tuple[int, bytes]], own: bytearray) -> list[
     pending = bytearray()
     p, last_end = 0, -1
 
-    def flush():
+    def flush() -> None:
+        """Writes the bytes waiting as our own part."""
         if pending:
             parts.append(["data", *_own(own, bytes(pending))])
             pending.clear()
 
-    def copy(start: int, length: int):
+    def copy(start: int, length: int) -> None:
+        """Copies LENGTH bytes from START of the bases, a part per base it crosses."""
         # A run may cross from one base into the next: one copy for each.
         while length:
             which = max(i for i, s in enumerate(starts) if s <= start)
@@ -153,6 +163,7 @@ def diff(target: bytes, bases: list[tuple[int, bytes]], own: bytearray) -> list[
 
 
 def _own(own: bytearray, data: bytes) -> tuple[int, int]:
+    """Appends DATA to OWN; returns where it starts and its length."""
     at = len(own)
     own.extend(data)
     return at, len(data)
@@ -257,7 +268,8 @@ def static_parts(project: Path, levels: Path, sources: Sources) -> list[tuple[by
     return found
 
 
-def _raw(document, index: int) -> bytes:
+def _raw(document: gltf_read.Document, index: int) -> bytes:
+    """The bytes of accessor INDEX."""
     a = document.list("accessors")[index]
     data, _ = document.view_bytes(a["bufferView"])
     width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
@@ -268,7 +280,7 @@ def _raw(document, index: int) -> bytes:
 
 # --- The map ---
 
-def make(planet: Path, out: Path, about: dict, disc, survey: dict, levels: Path, project: Path) -> dict:
+def make(planet: Path, out: Path, about: dict, disc: WadDisc, survey: dict, levels: Path, project: Path) -> dict:
     """Writes OUT, the map of the planet pack PLANET (Add as Planet's), whose game bytes come from
     DISC (an extractor Disc) and the extracted LEVELS. ABOUT: id, name, author, about, credits, made,
     disc. What went in, for the report."""
@@ -279,6 +291,7 @@ def make(planet: Path, out: Path, about: dict, disc, survey: dict, levels: Path,
             port.setdefault(path.stat().st_size, []).append(path)
 
     def same_in_levels(data: bytes) -> str | None:
+        """The port's file that holds DATA, or None."""
         for path in port.get(len(data), []):
             if path.read_bytes() == data:
                 return path.relative_to(levels).as_posix()
@@ -325,7 +338,7 @@ def make(planet: Path, out: Path, about: dict, disc, survey: dict, levels: Path,
     return report
 
 
-def _donor_cores(disc, survey: dict, project: Path, sources: Sources) -> list[tuple[int, bytes]]:
+def _donor_cores(disc: WadDisc, survey: dict, project: Path, sources: Sources) -> list[tuple[int, bytes]]:
     """The unpacked cores of the disc's levels the project brings things from (imported classes),
     which a packed core may copy."""
     import re
@@ -368,7 +381,18 @@ def _streams(data: bytes) -> list[tuple[int, bytes]]:
     return found
 
 
-def _file_parts(rel, data, replaces, disc, sources, levels, donors, statics, own) -> list[list]:
+def _file_parts(
+    rel: str,
+    data: bytes,
+    replaces: dict,
+    disc: WadDisc,
+    sources: Sources,
+    levels: Path,
+    donors: list,
+    statics: list,
+    own: bytearray,
+) -> list[list]:
+    """How file REL of the map is made: copies of bytes the player has, and bytes of our own."""
     bases: list[tuple[int, bytes]] = []
     spans: list[tuple[int, int, list]] = []
     if rel in replaces:
@@ -457,7 +481,8 @@ def export(project: Path, out: Path, levels: Path | None = None, author: str = "
     return {**report, **note, "out": out, "level": made["level"]}
 
 
-def main(argv=None) -> int:
+def main(argv: list | None = None) -> int:
+    """The map command line: writes a planet pack's map."""
     parser = argparse.ArgumentParser(prog="openrac_editor.py map", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)

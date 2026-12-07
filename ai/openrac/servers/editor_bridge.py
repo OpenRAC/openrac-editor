@@ -4,6 +4,8 @@ JSON-RPC line on stdin goes to the running editor (its address and token from mc
 editor's settings folder, read again for each message, so a restarted editor is found) and its
 answer comes back on stdout. Python's standard library only."""
 
+from __future__ import annotations
+
 import json
 import os
 import sys
@@ -41,6 +43,8 @@ def forward(body: bytes) -> bytes | None:
 
 
 def main() -> int:
+    """Passes JSON-RPC lines from stdin to the editor's MCP server and its answers back to stdout.
+    """
     for line in sys.stdin:
         if not line.strip():
             continue

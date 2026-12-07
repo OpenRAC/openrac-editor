@@ -31,7 +31,7 @@ NAME = "DrawnGround"
 FILE = "drawn_ground.glb"
 
 
-def surface(level: mc.Level, water: float | None):
+def surface(level: mc.Level, water: float | None) -> tuple:
     """The drawn ground's top over the hero's reach: (x0, y0, heights (rows, columns), mask of
     the samples to keep). NaN where nothing of the map's own terrain is."""
     made = [m for m in level.drawn if m.kind == "terrain" and np.abs(m.tris).max() < mc.FAR]
@@ -53,7 +53,7 @@ def surface(level: mc.Level, water: float | None):
     return float(lo[0]), float(lo[1]), Z.reshape(X.shape)
 
 
-def old_collision(level: mc.Level):
+def old_collision(level: mc.Level) -> list:
     """Each node of Game/Collision: (name, triangles (N, 3, 3) in game units, type bytes (N,))."""
     import collision_scene as cs
     _ext, sub, nodes = cs.read_scene(level.text)
@@ -290,7 +290,7 @@ def follow(before: mc.Level, after_text: str) -> tuple[str, int]:
     return text, total
 
 
-def added_nodes(level: mc.Level, text: str):
+def added_nodes(level: mc.Level, text: str) -> list:
     """The added collision nodes of TEXT (not the disc's tiles, not DrawnGround) with their
     triangles in level units and type bytes: [(name, (N, 3, 3), [kind])]."""
     import json

@@ -33,6 +33,8 @@ the blob shares the units of the class's mesh (model units x 1024).
 Standard library only.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import argparse
 from dataclasses import dataclass, field
@@ -79,6 +81,7 @@ class Primitive:
 
     @property
     def name(self) -> str:
+        """The primitive's kind as a word."""
         return KIND_NAMES.get(self.kind, f"kind_{self.kind}")
 
 
@@ -95,10 +98,12 @@ class Blob:
 
 
 def unused(kind: int) -> tuple:
+    """The bytes of KIND's record that the game does not read."""
     return UNUSED.get(kind, UNKNOWN_UNUSED)
 
 
 def parse_primitive(record: bytes) -> Primitive:
+    """One primitive of a blob from its RECORD."""
     kind, tag, mask = struct.unpack_from("<bBH", record)
     p = Primitive(kind, queries=mask & 0x7fff, end=bool(mask & END), tag=tag,
                   spare=b"".join(record[a:b] for a, b in unused(kind)))
@@ -115,6 +120,7 @@ def parse_primitive(record: bytes) -> Primitive:
 
 
 def encode_primitive(p: Primitive) -> bytes:
+    """Primitive P as a blob record."""
     out = bytearray(PRIMITIVE)
     struct.pack_into("<bBH", out, 0, p.kind, p.tag, (p.queries & 0x7fff) | (END if p.end else 0))
     if p.kind == SPHERE:
@@ -220,6 +226,7 @@ def finish(blob: Blob) -> Blob:
 
 
 def finite(*values: float) -> bool:
+    """Whether every one of VALUES is a finite number."""
     return all(math.isfinite(v) for v in values)
 
 
@@ -266,6 +273,7 @@ def validate(blob: Blob, joint_count: int | None = None) -> None:
 # --- Triangles ---
 
 def canonical(t: tuple) -> tuple:
+    """Triangle T turned so its smallest index is first (the same triangle compares equal)."""
     turn = min(range(3), key=t.__getitem__)
     return t[turn:] + t[:turn]
 
@@ -298,10 +306,12 @@ def with_triangles(blob: Blob, tris: list[tuple[tuple, int]]) -> Blob:
 # --- Generation from a mesh ---
 
 def bounds(points: list[tuple]) -> tuple[tuple, tuple]:
+    """The lowest and highest corner of POINTS."""
     return tuple(min(p[k] for p in points) for k in range(3)), tuple(max(p[k] for p in points) for k in range(3))
 
 
-def packed(p, scale: float = 1.0) -> tuple[int, int, int]:
+def packed(p: tuple, scale: float = 1.0) -> tuple[int, int, int]:
+    """Point P in the blob's packed units; raises when it does not fit."""
     q = tuple(round(c * PACKED / scale) for c in p)
     check(all(S16[0] <= c <= S16[1] for c in q),
            "moby collision: the mesh reaches past 32 model units from the class's origin, which the "
@@ -314,7 +324,8 @@ def cluster(tris: list[tuple], limit: int = MAX_INDEXED) -> list[tuple]:
     the coarsest step is reached by doubling, and triangles that collapse are dropped."""
     step = 1
     while True:
-        def snap(p):
+        def snap(p: tuple) -> tuple:
+            """P on the grid of STEP."""
             return tuple(round(c / step) * step for c in p)
         out, seen, points = [], set(), set()
         for t in tris:
@@ -383,12 +394,13 @@ def gltf_points(path: Path) -> list[tuple]:
     return [t for t, _kind in collision_scene.gltf_triangles(path)]
 
 
-def gltf_to_game(p) -> tuple:
+def gltf_to_game(p: tuple) -> tuple:
     """glTF's axes (Y up) to the game's (Z up), as the asset export turns them."""
     return (p[0], -p[2], p[1])
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The moby collision command line (show, check, make)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     gen = commands.add_parser("generate", help="class collision from a mesh (a custom model)")

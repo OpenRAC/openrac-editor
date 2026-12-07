@@ -1,6 +1,8 @@
 """gamedata.py on a made-up gameplay file: the sections read and written again, the scene the
 extractor writes for them, and what packs back."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import math
 import re
@@ -27,7 +29,7 @@ ZONE = {"circle": [10.0, 20.0, 30.0, 25.0], "matrix": [0.25, 0.0, 0.0, 0.0, 0.0,
 LAYOUT = {500: [("speed", 0x10, "f32", 0), ("count", 0x14, "s16", 0), ("ids", 0x18, "u8", 4)]}
 
 
-def shape(matrix_rows: list[tuple], euler=(0.0, 0.0, 0.0)) -> bytes:
+def shape(matrix_rows: list[tuple], euler: tuple = (0.0, 0.0, 0.0)) -> bytes:
     """A shape body from its matrix rows (three axes, then the centre)."""
     cols = [list(r) for r in matrix_rows[:3]]
     inv = gd.inverse3(cols)
@@ -36,7 +38,7 @@ def shape(matrix_rows: list[tuple], euler=(0.0, 0.0, 0.0)) -> bytes:
     return out + struct.pack("<3f", *euler) + bytes(4)
 
 
-def build(groups=([0, 1], None, [2])) -> bytes:
+def build(groups: tuple = ([0, 1], None, [2])) -> bytes:
     """A gameplay file with every section gamedata.py reads, and three mobys."""
     sections = {}
     sections[0x00] = gd.write_settings({"background": [10, 20, 30], "fog_colour": [40, 50, 60], "fog_near": 100.0,
@@ -128,6 +130,7 @@ def edit(text: str, node: str, key: str, value: str) -> str:
 
 
 def changed_bytes(a: bytes, b: bytes) -> list[int]:
+    """Where A and B differ (a byte past either's end counts)."""
     return [i for i in range(max(len(a), len(b))) if i >= len(a) or i >= len(b) or a[i] != b[i]]
 
 
@@ -141,13 +144,16 @@ class GameData(unittest.TestCase):
     def tearDown(self):
         pvar_layouts._layouts = self.saved
 
-    def pack(self, text: str):
+    def pack(self, text: str) -> tuple:
+        """The test's gameplay file packed from TEXT."""
         return pack_level(0, self.g, text)
 
     def section(self, g: bytes, pointer: int) -> int:
+        """The offset the gameplay file G holds at POINTER."""
         return gp.offset(g, pointer)
 
     def pvar_at(self, g: bytes, index: int, at: int) -> int:
+        """Where byte AT of moby INDEX's pvars is in G."""
         return gp.offset(g, gp.DATA) + gp.pvar_table(g, index + 1)[index][0] + at
 
     # --- The sections ---

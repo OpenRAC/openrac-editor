@@ -9,6 +9,7 @@ from the edge they lie on, so nothing changes in the picture but the cracks."""
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 import struct
 from pathlib import Path
 
@@ -37,6 +38,7 @@ class Glb:
             raise ValueError(f"{path}: only one embedded buffer is supported")
 
     def read(self, i: int) -> np.ndarray:
+        """Accessor I's data as an array of its component type."""
         a = self.doc["accessors"][i]
         if "sparse" in a or "bufferView" not in a:
             raise ValueError("sparse accessors are not supported")
@@ -51,7 +53,7 @@ class Glb:
         rows = np.lib.stride_tricks.as_strided(raw, (a["count"], n * dt.itemsize), (stride, 1))
         return rows.copy().view(dt).reshape(a["count"], n)
 
-    def primitives(self):
+    def primitives(self) -> Iterator[tuple]:
         """(mesh, primitive index, primitive) of every triangle primitive with indices."""
         for m, mesh in enumerate(self.doc.get("meshes", [])):
             for p, prim in enumerate(mesh["primitives"]):
@@ -66,6 +68,7 @@ class Glb:
         views, accessors = [], []
 
         def put(data: bytes, target: int | None = None) -> int:
+            """Appends DATA as a new buffer view; returns its index."""
             while len(out) % 4:
                 out.append(0)
             view = {"buffer": 0, "byteOffset": len(out), "byteLength": len(data)}
@@ -76,6 +79,7 @@ class Glb:
             return len(views) - 1
 
         def accessor(old: dict, array: np.ndarray, target: int) -> int:
+            """ARRAY as a new accessor in OLD's place; returns its index."""
             a = {k: v for k, v in old.items() if k not in ("bufferView", "byteOffset", "count", "min", "max", "sparse")}
             array = np.ascontiguousarray(array.astype(TYPES[old["componentType"]]))
             a["bufferView"] = put(array.tobytes(), target)
@@ -126,7 +130,8 @@ def node_worlds(doc: dict) -> dict[int, list[np.ndarray]]:
     """Each mesh's world matrices (4 x 4), by the nodes that draw it."""
     out: dict[int, list[np.ndarray]] = {}
 
-    def local(node):
+    def local(node: dict) -> np.ndarray:
+        """NODE's own 4x4 transform."""
         if "matrix" in node:
             return np.array(node["matrix"], np.float64).reshape(4, 4).T
         m = np.eye(4)
@@ -138,7 +143,8 @@ def node_worlds(doc: dict) -> dict[int, list[np.ndarray]]:
         m[:3, 3] = node.get("translation", [0, 0, 0])
         return m
 
-    def walk(i, parent):
+    def walk(i: int, parent: np.ndarray) -> None:
+        """Notes node I's meshes, and its children's, with their world transforms."""
         node = doc["nodes"][i]
         m = parent @ local(node)
         if "mesh" in node:
@@ -283,7 +289,7 @@ def mend(path: Path, out: Path | None = None, water: float | None = None, holes:
     return done
 
 
-def join_close(prims, attrs, index, world, water) -> int:
+def join_close(prims: list, attrs: dict, index: dict, world: np.ndarray, water: float | None) -> int:
     """Open edges' vertices closer than CLOSE to each other become one (at their middle) and the
     faces that shrink to a line go: what is left of a crack after the splits is a sliver this
     small. Changes ATTRS and INDEX in place; returns how many vertices moved."""
@@ -302,7 +308,8 @@ def join_close(prims, attrs, index, world, water) -> int:
         return 0
     parent = {int(v): int(v) for v in ids}
 
-    def find(i):
+    def find(i: int) -> int:
+        """The root of I's group."""
         while parent[i] != i:
             parent[i] = parent[parent[i]]
             i = parent[i]
@@ -388,7 +395,9 @@ def add_vertex(attrs: dict, a: int, b: int, t: float, position: np.ndarray) -> i
     return len(attrs["POSITION"]) - 1
 
 
-def small_holes(verts, edges, faces, good) -> list[tuple[list[int], int]]:
+def small_holes(
+    verts: np.ndarray, edges: np.ndarray, faces: np.ndarray, good: np.ndarray
+) -> list[tuple[list[int], int]]:
     """Each small hole (map_check.hole_rings) as its vertices in order round it, and the face
     beside its first edge."""
     out = []

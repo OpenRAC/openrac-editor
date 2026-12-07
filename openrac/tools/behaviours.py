@@ -26,6 +26,8 @@ and for each, sequence: the class's animation it plays standing (-1: its own), a
 walk_sequence: the one it plays while it moves (-1: the standing one). The mod clamps each number.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 from pathlib import Path
@@ -47,7 +49,8 @@ PRESETS: dict[str, dict[str, float]] = {
 STAND = {"preset": "spin", "speed": 0.0, "sequence": -1}
 
 
-def text(value) -> str:
+def text(value: object) -> str:
+    """VALUE as plain text, quotes taken off."""
     return str(value).strip().strip('"')
 
 

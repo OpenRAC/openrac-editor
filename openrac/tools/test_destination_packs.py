@@ -1,4 +1,6 @@
 """Creator destination exports and isolated stacks; synthetic records, no disc data."""
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 from pathlib import Path
@@ -10,7 +12,8 @@ import overrides
 from test_overrides import glb
 
 
-def pack(root, name, byte, format=4, level=2):
+def pack(root: Path, name: str, byte: int, format: int = 4, level: int = 2) -> Path:
+    """A destination pack at ROOT, its core filled with BYTE."""
     root.mkdir(parents=True)
     manifest = {"format": format, "game": "rac1", "version": "pal", "name": name}
     if format in (3, 4):

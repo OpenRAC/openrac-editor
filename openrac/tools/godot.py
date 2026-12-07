@@ -22,7 +22,11 @@ and making texture and model packs: the level packer reads Ratchet & Clank's and
 mobys (pack_later.py) only, which the level node says (rc1_packable, and its description in the Scene dock).
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 import colorsys
 import hashlib
 import json
@@ -46,6 +50,9 @@ from shrubs import shrub_class_normals, shrub_classes, shrub_instances
 from sky import level_sky
 from terrain import terrain
 from ties import tie_classes, tie_instances, tie_slot_normals
+
+if TYPE_CHECKING:
+    from levelwrite import Scene
 
 # What every level project gets from the editor: its scripts and shaders, its docks, its format.
 PROJECT_FILES = Path(__file__).resolve().parents[1] / "project"
@@ -122,6 +129,7 @@ class LevelWriter(levelwrite.LevelWriter):
     godot_scales = True
 
     def write(self, lod: int) -> dict:
+        """Writes the level's Godot project at level of detail LOD; returns what it wrote."""
         level, fmt = self.level, self.fmt
         self.dir.mkdir(parents=True)
         script = self.scene.resource("Script", "res://rc1/level.gd", "level")
@@ -272,6 +280,7 @@ class LevelWriter(levelwrite.LevelWriter):
                             rotation_order=0, transform=transform(p["matrix"]), **fields)
         # A class's metal packets are a mesh of their own in its model, and Godot shows both.
         def meshes(m: MobyClass) -> list[Mesh]:
+            """The meshes of class M (its metal one too)."""
             return [m.mesh] + ([m.metal] if m.metal is not None else [])
         shown = [mesh for p in placements if p["class_id"] in models for mesh in meshes(models[p["class_id"]])]
         animated = [m.skeleton for m in models.values() if m.skeleton is not None]
@@ -292,7 +301,7 @@ class LevelWriter(levelwrite.LevelWriter):
             self.stats["mobys"]["collision"] = collision
             moby_collision_scene.write_manifest(self.dir, written, files)
 
-    def class_collision(self, start: int, class_id: int, totals: dict, files: dict):
+    def class_collision(self, start: int, class_id: int, totals: dict, files: dict) -> Callable | None:
         """What adds a class's Collision node to its class scene (write_marker's COLLISION), or None
         for a class without data in the core."""
         if start <= 0:
@@ -306,7 +315,8 @@ class LevelWriter(levelwrite.LevelWriter):
             return None
         scale, = unpack("<f", core, start + 0x24)
 
-        def add(scene) -> None:
+        def add(scene: Scene) -> None:
+            """Adds the class's collision nodes to SCENE."""
             stats = moby_collision_scene.add_class_collision_nodes(
                 scene, blob, joints, scale, class_id, self.dir, self.res
             )
@@ -324,7 +334,7 @@ class LevelWriter(levelwrite.LevelWriter):
 
 
 def write_marker(path: Path, class_id: int, label: str, model: tuple[str, float, float] | None = None,
-                 name: str | None = None, logic: dict | None = None, collision=None) -> None:
+                 name: str | None = None, logic: dict | None = None, collision: Callable | None = None) -> None:
     """A moby class's scene: its model, or else a box coloured by class
     number, and a label that faces the camera and fades out beyond 60 units.
 

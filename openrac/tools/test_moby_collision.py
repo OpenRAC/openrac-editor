@@ -2,8 +2,12 @@
 triangles and a creature's primitives read and write byte for byte, edits, the checks, the class
 scene's Collision node and its reading back, generated collision, and the packing into a core."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import contextlib
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 import io
 import math
 import re
@@ -17,6 +21,9 @@ from godot import write_marker
 import moby_collision as mc
 import moby_collision_scene as mcs
 
+if TYPE_CHECKING:
+    from levelwrite import Scene
+
 # A crate: the eight corners of a cube 2 x 1024 packed units across (1 model unit from its centre)
 # and its twelve triangles, every face type 0x7f (no surface, footstep class 3), no primitives.
 CORNERS = [(x, y, z, 0) for z in (-1024, 1024) for y in (-1024, 1024) for x in (-1024, 1024)]
@@ -24,6 +31,7 @@ CUBE = ((0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1
 
 
 def crate_bytes() -> bytes:
+    """A crate's collision blob: a cube of triangle faces."""
     faces = []
     for a, b, c, d in CUBE:
         # The game's winding: its normal (v2 - v0) x (v1 - v0) points out.
@@ -35,10 +43,12 @@ def crate_bytes() -> bytes:
 
 
 def record(kind: int, mask: int, body: bytes) -> bytes:
+    """One primitive record of a blob."""
     return struct.pack("<bBH", kind, 4, mask) + body
 
 
 def creature_bytes(spare: bytes = bytes(12)) -> bytes:
+    """A creature's collision blob: a sphere, a joint sphere, a cylinder and a capsule."""
     prims = [
         record(1, 0x0003, spare + struct.pack("<4f", 10.0, -20.0, 300.0, 512.0)),           # sphere
         record(2, 0x0002, struct.pack("<iif3f4x", 3, 0, 256.0, 0.0, 0.0, 64.0)),            # sphere on joint 3
@@ -48,7 +58,8 @@ def creature_bytes(spare: bytes = bytes(12)) -> bytes:
     return struct.pack("<HHiii", 0, 5, 32 * len(prims), 0, 0) + b"".join(prims)
 
 
-def normal(blob: mc.Blob, face) -> tuple:
+def normal(blob: mc.Blob, face: tuple) -> tuple:
+    """The unit normal of FACE in BLOB."""
     v0, v1, v2 = (blob.vertices[i][:3] for i in face[:3])
     e2, e1 = [b - a for a, b in zip(v0, v2)], [b - a for a, b in zip(v0, v1)]
     return (e2[1] * e1[2] - e2[2] * e1[1], e2[2] * e1[0] - e2[0] * e1[2], e2[0] * e1[1] - e2[1] * e1[0])
@@ -105,7 +116,8 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(again.primitives[4].joints, (5, 6))
 
     def test_validators(self):
-        def broken(change):
+        def broken(change: Callable) -> mc.Blob:
+            """The creature's blob after CHANGE, which must make it fail the check."""
             blob = mc.parse(creature_bytes())
             change(blob)
             with self.assertRaises(FormatError):
@@ -142,14 +154,16 @@ class FormatTest(unittest.TestCase):
             mc.parse(struct.pack("<HHiii", 0, 0, 32, 0, 0))
 
 
-def cube(size: float = 1.0, centre=(0.0, 0.0, 0.0)) -> list[tuple]:
+def cube(size: float = 1.0, centre: tuple = (0.0, 0.0, 0.0)) -> list[tuple]:
     """A cube's triangles, glTF winding (counter-clockwise from outside), model units."""
     blob = mc.parse(crate_bytes())
     return [tuple(tuple(c / 1024 * size + o for c, o in zip(p, centre)) for p in t) for t, _ in mc.triangles(blob)]
 
 
 def ball(rings: int = 24, segments: int = 24) -> list[tuple]:
-    def at(i, j):
+    """A unit ball's triangles, glTF winding."""
+    def at(i: int, j: int) -> tuple:
+        """The ball's point on ring I and segment J."""
         a, b = math.pi * i / rings, 2 * math.pi * j / segments
         return (math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), math.cos(a))
     tris = []
@@ -222,6 +236,7 @@ class Level:
         self.problems = []
 
     def table(self, at: int, size: int) -> list[bytes]:
+        """The level's class table, as the test made it."""
         assert (at, size) == (0x18, 32)
         return self.entries
 
@@ -244,7 +259,10 @@ def class_core(blob: bytes, joints: int = 0) -> tuple[bytes, int]:
 
 
 class SceneTest(unittest.TestCase):
-    def export(self, blob_bytes: bytes, joints: int = 0, class_id: int = 500):
+    def export(self, blob_bytes: bytes, joints: int = 0, class_id: int = 500) -> tuple:
+        """The class scene of BLOB_BYTES exported into a new project: (project, level folder, level,
+        scene path).
+        """
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         project = Path(self.tmp.name)
@@ -256,7 +274,8 @@ class SceneTest(unittest.TestCase):
         positions = mcs.joint_positions(core, start)
         files = {}
 
-        def add(scene):
+        def add(scene: Scene) -> None:
+            """Adds the class's collision nodes to SCENE."""
             files.update(
                 mcs.add_class_collision_nodes(
                     scene, blob, positions, 0.5, class_id, level_dir, "res://levels/level_03"

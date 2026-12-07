@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 the OpenRAC contributors
 """Static donor imports: private dependencies, transforms, optional collision and export freshness."""
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
 import re
@@ -19,7 +21,8 @@ from mesh import Mesh
 import static_assets
 
 
-def model(uri):
+def model(uri: str) -> bytes:
+    """A one-triangle glb whose picture is URI."""
     g = Gltf()
     mesh = Mesh('decor', [(0, 0, 0), (2, 0, 0), (0, 2, 0)], [(0, 0), (1, 0), (0, 1)],
                 normals=[(0, 0, 1)] * 3)
@@ -28,7 +31,8 @@ def model(uri):
     return g.glb()
 
 
-def fixture(root):
+def fixture(root: Path) -> tuple:
+    """A project with a level and a model to import, under ROOT."""
     project = root / 'project'
     level = project / 'levels/level_02'
     (level / 'textures').mkdir(parents=True)

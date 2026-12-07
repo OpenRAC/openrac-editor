@@ -18,6 +18,7 @@ Words no subtitle gives are written down later by listening. Standard library on
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 import struct
 from pathlib import Path
 
@@ -64,6 +65,7 @@ def clip_samples(disc: Disc, lba: int) -> tuple[bytes, int]:
 
 
 def clip_key(disc: Disc, lba: int) -> str:
+    """The key of the sound stream at LBA (the same clip on any disc has the same key)."""
     import audio
     return audio.stream_key(disc.read(lba * SECTOR, min(audio.STREAM_KEY_BYTES, disc.size - lba * SECTOR)))
 
@@ -84,11 +86,13 @@ def base_name(name: str) -> str:
 
 def clip(key: str, lba: int, rate: int, size: int, group: str, name: str, levels: list[int],
          language: str | None) -> dict:
+    """A clip of the lines file, with no lines yet."""
     return {"key": key, "lba": lba, "rate": rate, "seconds": round(size / 16 * 28 / rate, 3), "group": group,
             "name": name, "base": base_name(name), "levels": sorted(levels), "language": language, "lines": []}
 
 
 def whole_line(item: dict) -> dict:
+    """ITEM's whole clip as one line."""
     return {"id": f"{item['key']}:0", "start": 0.0, "end": item["seconds"], "text": "", "text_source": "",
             "voice": None, "character": None, "character_source": ""}
 
@@ -136,6 +140,7 @@ def rac1_scene_parts(disc: Disc) -> dict[str, list[dict]]:
 
 
 def rac1_clips(disc: Disc) -> list[dict]:
+    """The speech clips of Ratchet & Clank's disc."""
     import audio
     survey = disc.survey()
     cat = audio.Catalogue(disc)
@@ -171,7 +176,7 @@ def rac1_clips(disc: Disc) -> list[dict]:
 
 
 def scan(
-    disc: Disc, start: int = 0, end: int | None = None, report=lambda done, total: None
+    disc: Disc, start: int = 0, end: int | None = None, report: Callable = lambda done, total: None
 ) -> list[tuple[int, int, int, str]]:
     """Every VAG file that starts a sector between START and END: (sector, size, rate, name). A file
     found is skipped over, so a sector inside one is never taken for another."""
@@ -194,7 +199,8 @@ def scan(
     return found
 
 
-def rac2_clips(disc: Disc, report=lambda done, total: None) -> list[dict]:
+def rac2_clips(disc: Disc, report: Callable = lambda done, total: None) -> list[dict]:
+    """The speech clips of Going Commando's disc, found by a scan of its sound sectors."""
     import wads
     version = wads.identify(disc)
     if version is None:
@@ -238,7 +244,7 @@ def identify(path: Path) -> tuple[str, str]:
             return version.game, version.key
 
 
-def read(path: Path, report=lambda done, total: None) -> dict:
+def read(path: Path, report: Callable = lambda done, total: None) -> dict:
     """The speech of the disc at PATH, as workspace.py keeps it (lines.json)."""
     game, version = identify(path)
     with Disc(path) as disc:

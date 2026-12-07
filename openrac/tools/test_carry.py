@@ -1,7 +1,10 @@
 """carry.py: a player's edits from an outdated level project, carried onto a fresh one."""
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import json
+from collections.abc import Callable
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,11 +20,13 @@ OLD = gameplay([{"x": 1.0}, {"x": 2.0, "draw_distance": 64}, {"x": 3.0}])
 NEW = gameplay([{"x": 1.0}, {"x": 2.0, "draw_distance": 96}, {"x": 3.0}])
 
 
-def edited(edit) -> str:
+def edited(edit: Callable | None) -> str:
+    """The old level's scene with EDIT applied."""
     return "[gd_scene format=3]\n\n" + scene(OLD, edit)
 
 
 def fresh() -> str:
+    """The new level's scene as the extractor writes it."""
     return "[gd_scene format=3]\n\n" + scene(NEW)
 
 
@@ -32,7 +37,8 @@ class CarryLevel(unittest.TestCase):
         self.assertEqual((report["carried"], report["not_carried"]), ([], []))
 
     def test_a_moved_moby_and_a_changed_value_are_carried_and_the_rest_is_the_fresh_ones(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Moves moby 0."""
             if index == 0:
                 node[2] = "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6, 7)"
             if index == 2:
@@ -61,7 +67,8 @@ class CarryLevel(unittest.TestCase):
         self.assertIn("BoltCrate_0002: deleted", changes)
 
     def test_a_class_change_points_the_node_at_the_other_class_scene(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Gives moby 1 another class."""
             if index == 1:
                 node[0] = node[0].replace("moby_500", "moby_7")
             return node
@@ -70,7 +77,8 @@ class CarryLevel(unittest.TestCase):
         self.assertEqual(moby_instances(pack_level(0, NEW, text)[0])[1]["class_id"], 7)
 
     def test_a_value_an_older_editor_did_not_write_is_left_as_the_fresh_one(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Drops moby 1's draw distance."""
             return [line for line in node if "rc1_draw_distance" not in line] if index == 1 else node
         text, report = carry.carry_level(edited(edit), OLD, fresh(), NEW)
         self.assertEqual(report["carried"], [])
@@ -80,7 +88,8 @@ class CarryLevel(unittest.TestCase):
         new = gameplay([{"x": 3.0, "spawn_id": 2}, {"x": 1.0, "spawn_id": 0, "class_id": 7}, {"x": 2.0, "spawn_id": 1}])
         old = gameplay([{"x": 1.0, "spawn_id": 0, "class_id": 7}, {"x": 2.0, "spawn_id": 1}, {"x": 3.0, "spawn_id": 2}])
 
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Moves moby 2."""
             if index == 2:
                 node[2] = "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 9, 9)"
             return node
@@ -98,7 +107,8 @@ class CarryLevel(unittest.TestCase):
 
 class CarryProject(unittest.TestCase):
     def test_the_report_is_written_beside_the_fresh_scene(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Moves moby 0."""
             if index == 0:
                 node[2] = "transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6, 7)"
             return node
@@ -114,7 +124,8 @@ class CarryProject(unittest.TestCase):
 
 
     def test_a_carried_edit_the_packer_refuses_is_kept_and_said(self):
-        def edit(index, node):
+        def edit(index: int, node: list) -> list:
+            """Mirrors and moves moby 0."""
             if index == 0:
                 node[2] = "transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 6, 7)"
             return node
@@ -137,7 +148,8 @@ class UpdateGodot(unittest.TestCase):
             openrac_editor.export_godot(dest, [0], True, True, fake_godot(openrac_editor.GODOT_SCHEMA))
             seen = []
 
-            def carrying(level, old, new, backup):
+            def carrying(level: int, old: Path, new: Path, backup: Path) -> dict:
+                """Notes what was carried and answers as carry_edits does."""
                 seen.append((level, old.relative_to(backup).as_posix(), new.relative_to(dest).as_posix()))
                 return {"level": level, "carried": ["Moby_0000: moved"], "not_carried": ["Camera_0000: moved"],
                         "mobys": 1}
@@ -153,7 +165,8 @@ class UpdateGodot(unittest.TestCase):
             dest = Path(tmp).resolve() / "levels" / "pal"
             openrac_editor.export_godot(dest, [0], True, True, fake_godot(openrac_editor.GODOT_SCHEMA - 1))
 
-            def broken(*_):
+            def broken(*_) -> None:
+                """A carry that fails."""
                 raise KeyError("boom")
             report = openrac_editor.update_godot(
                 dest, [0], True, fake_godot(openrac_editor.GODOT_SCHEMA), openrac_editor.GODOT_SCHEMA, carry=broken
@@ -188,7 +201,8 @@ class FailedExport(unittest.TestCase):
             scene = dest / "level_00" / "levels" / "level_00" / "level_00.tscn"
             scene.write_text("[gd_scene format=3]\n; my edits\n")
 
-            def failing(out, levels):
+            def failing(out: Path, levels: list) -> None:
+                """An export that fails."""
                 raise OSError("the disc could not be read")
             with self.assertRaises(OSError):
                 openrac_editor.update_godot(dest, [0], True, failing, openrac_editor.GODOT_SCHEMA)

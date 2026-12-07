@@ -16,6 +16,8 @@ a position (a speed) is not one. A class gets the words of its update and the fu
 Standard library and clang.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import re
 import sys
@@ -148,6 +150,7 @@ def place_of(expr: str) -> list[str]:
 
 
 def write(gen: Path, libraries: Path, path: Path = TABLE, decomp: Path | None = None) -> int:
+    """Writes the positions table from the decomp's generated code GEN; returns its row count."""
     found = spawns.functions(gen)
     offsets: dict[str, set[tuple[int, str]]] = {}
     for axis in "xyz":
