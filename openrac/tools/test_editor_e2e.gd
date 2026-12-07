@@ -1383,29 +1383,63 @@ func check_and_play() -> void:
 	EditorInterface.get_selection().clear()
 
 
-## A build that runs long (a player said Play Level built forever): its steps show beside the button,
-## and pressing it again stops the build.
+## A build that runs long (a player said Play Level built forever): its steps show in a panel in
+## the middle of the editor, with every line it writes, and Stop ends the build at once. A build
+## that fails leaves the panel up, its log there to copy.
 func play_steps_and_stop() -> void:
 	var play: Node = plugin.get("play")
-	var script := "import time; print('openrac-progress: Checking the map of level 05', flush=True); time.sleep(60)"
-	play.show_busy("Building")
-	play.worker = Thread.new()
-	play.worker.start(play.run.bind({"program": "python3", "args": PackedStringArray(["-c", script])}))
-	await until(func() -> bool: return play.progress.text.begins_with("Checking the map"), 300)
-	check("the step shows beside the button", play.progress.visible and play.progress.text == "Checking the map of level 05…", play.progress.text)
-	check("the button stops it", play.play_button.text == "Stop")
+	var panel: Node = play.panel
+	var width: float = play.play_button.size.x
+	var script := "import time; print('openrac-progress: pack 3/19 5', flush=True); time.sleep(60)"
+	await build(play, script)
+	await until(func() -> bool: return panel.bar.value == 3, 300)
+	check("the panel shows the step in words", panel.visible and panel.step.text == "Building levels: 3 of 19…", panel.step.text)
+	check("its log has the line", panel.log_view.text.contains("openrac-progress: pack 3/19 5"), panel.log_view.text)
+	check("the panel sits in the middle", absf(panel.get_global_rect().get_center().x - EditorInterface.get_base_control().get_global_rect().get_center().x) < 2)
+	check("the button stops it, with the stop sign", play.play_button.text == "Stop"
+		and play.play_button.icon == EditorInterface.get_editor_theme().get_icon("Stop", "EditorIcons"))
+	check("the button keeps its size", is_equal_approx(play.play_button.size.x, width), [width, play.play_button.size.x])
+	await save_shot("build_running")
 	var began: int = Time.get_ticks_msec()
 	play.start()
 	await until(func() -> bool: return play.worker == null, 300)
 	check("stopped at once", play.worker == null and Time.get_ticks_msec() - began < 5000, Time.get_ticks_msec() - began)
-	check("the button is back", play.play_button.text == "Play Level" and not play.progress.visible)
+	check("the button is back", play.play_button.text == "Play Level" and not panel.visible)
 	check("no dialog after a stop", not play.dialog.visible)
 	# A build that ends: its lines and exit code come back as before.
-	play.show_busy("Building")
+	await build(play, "print('openrac-started')")
+	check("a started game says so", play.play_button.text == "Game Started" and not play.dialog.visible and not panel.visible, play.play_button.text)
+	# A build that breaks: the panel stays with why and the whole log.
+	await build(play, "import sys; print('openrac-progress: pack 1/19 0'); sys.exit('openrac_editor: the disc is gone')")
+	check("a failure stays in the panel", panel.visible and panel.close_button.visible and not panel.stop_button.visible
+		and panel.step.text == "the disc is gone", panel.step.text)
+	# A headless editor has no clipboard.
+	if DisplayServer.get_name() != "headless":
+		panel.copy_log()
+		check("the log is copied", DisplayServer.clipboard_get().contains("pack 1/19 0"), DisplayServer.clipboard_get())
+		await save_shot("build_failed")
+
+	panel.close_button.pressed.emit()
+	check("Close puts it away", not panel.visible)
+
+
+## Saves the whole editor as NAME.png when a drawn run keeps pictures.
+func save_shot(name: String) -> void:
+	if shots.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	await frames(4)
+	DirAccess.make_dir_recursive_absolute(shots)
+	EditorInterface.get_base_control().get_viewport().get_texture().get_image().save_png(shots.path_join(name + ".png"))
+
+
+## Runs SCRIPT with Python as Play Level runs its build, until it ends.
+func build(play: Node, script: String) -> void:
+	play.show_busy("Building your level")
 	play.worker = Thread.new()
-	play.worker.start(play.run.bind({"program": "python3", "args": PackedStringArray(["-c", "print('openrac-started')"])}))
-	await until(func() -> bool: return play.worker == null, 300)
-	check("a started game says so", play.play_button.text == "Game Started" and not play.dialog.visible, play.play_button.text)
+	play.worker.start(play.run.bind({"program": "python3", "args": PackedStringArray(["-c", script])}))
+
+	if not script.contains("sleep"):
+		await until(func() -> bool: return play.worker == null, 300)
 
 
 ## Add Model in the Collision panel takes a model from anywhere on the computer: there is no file
