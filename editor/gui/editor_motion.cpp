@@ -96,14 +96,12 @@ float EditorIntro::_unit() const {
 	return MAX((float)EDSCALE, get_size().y / 720.0f);
 }
 
-// Follows the progress dialog: new text fades in, and the last text fades out a moment after the dialog goes quiet.
+// Follows the progress dialog: new text shows at once (a fade on each change flickered, as steps change several
+// times a second), and the last text fades out a moment after the dialog goes quiet.
 double EditorIntro::_loading_alpha(double p_now) {
 	const String current = leave_at < 0 && ProgressDialog::get_singleton() ? ProgressDialog::get_singleton()->get_state_text() : String();
 	if (!current.is_empty()) {
-		if (current != loading_text) {
-			loading_text = current;
-			loading_since = p_now;
-		}
+		loading_text = current;
 		loading_seen = p_now;
 	}
 	if (loading_text.is_empty()) {
@@ -114,7 +112,7 @@ double EditorIntro::_loading_alpha(double p_now) {
 		loading_text = String();
 		return 0.0;
 	}
-	return ease_out(phase(p_now, loading_since, loading_since + 0.25)) * fade_out;
+	return fade_out;
 }
 
 float EditorIntro::_logo_width() const {
@@ -239,8 +237,7 @@ void EditorIntro::_notification(int p_what) {
 				const float margin = 36 * unit;
 				const float max_width = size.x * 0.5f;
 				const float lw = MIN(max_width, main->get_string_size(loading_text, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x);
-				const float rise = 6 * unit * (1.0 - text_alpha);
-				draw_string(main, Vector2(size.x - margin - lw, size.y - margin + rise), loading_text, HORIZONTAL_ALIGNMENT_LEFT, lw, small, Color(0.78, 0.74, 0.66, 0.85 * alpha * text_alpha));
+				draw_string(main, Vector2(size.x - margin - lw, size.y - margin), loading_text, HORIZONTAL_ALIGNMENT_LEFT, lw, small, Color(0.78, 0.74, 0.66, 0.85 * alpha * text_alpha));
 			}
 		} break;
 	}

@@ -21,7 +21,6 @@ class EditorIntro : public Control {
 	Ref<ImageTexture> glow_texture;
 	float logo_width = 0.0f;
 	String loading_text; // What is shown in the corner.
-	double loading_since = 0.0;
 	double loading_seen = 0.0;
 	uint64_t last_usec = 0;
 	double clock = 0.0; // Its own time: a long freeze while loading does not skip the show.

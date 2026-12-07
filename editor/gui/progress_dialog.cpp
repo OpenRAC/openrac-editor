@@ -279,13 +279,21 @@ String ProgressDialog::get_state_text() const {
 	if (!is_visible() || tasks.is_empty()) {
 		return String();
 	}
-	// The newest task says best what is going on.
+	// The newest task says best what is going on: what it is, the step it is on, and how far along,
+	// as "Importing: tie_682.glb (12 of 340)".
 	const Task &t = tasks.last()->value;
-	if (!t.state->get_text().is_empty()) {
-		return t.state->get_text();
-	}
 	const Label *title = Object::cast_to<Label>(t.vb->get_child(0));
-	return title ? title->get_text() : String();
+	String text = title ? title->get_text().strip_edges().trim_suffix("...").trim_suffix("…") : String();
+	const String state = t.state->get_text().strip_edges();
+	if (!state.is_empty() && state != text) {
+		text = text.is_empty() ? state : text + ": " + state;
+	}
+	const int steps = (int)t.progress->get_max();
+	const int step = (int)t.progress->get_value();
+	if (steps > 1 && step < steps) {
+		text += vformat(" (%d of %d)", step + 1, steps);
+	}
+	return text;
 }
 
 void ProgressDialog::add_host_window(ObjectID p_window) {
