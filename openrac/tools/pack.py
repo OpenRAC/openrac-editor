@@ -37,6 +37,8 @@ write the table again, and with it what names mobys by their place in it
 (gameplay.py).
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 from openrac_root import API
 
@@ -54,6 +56,7 @@ import re
 import shutil
 import struct
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from disc import LEVEL_HEADER_SIZE, LEVEL_RANGES, SECTOR
 from formats import FormatError, unpack
@@ -64,6 +67,10 @@ import gameplay as gp
 from mobys import (ALWAYS, FIELDS, POINTER, RECORD, SIZE, USUAL, moby_class_names,
                    moby_instances, node_name)
 from wadpack import compress
+
+if TYPE_CHECKING:
+    from level import Level
+    from wads import WadDisc
 
 # Godot saves a node's header with more in it than the extractor writes (type, unique_id).
 NODE = re.compile(r'^\[node name="([^"]+)"[^\]]* parent="Game/(\w+)"')
@@ -94,6 +101,7 @@ def f32(x: float) -> bytes:
 
 
 def scene_mobys(text: str) -> list[dict]:
+    """The moby nodes of the scene TEXT."""
     return read_scene_nodes(text, "Mobys", "moby")
 
 
@@ -167,7 +175,7 @@ def same(a: tuple, b: tuple) -> bool:
     return all(near(x, y) for x, y in zip(a, b))
 
 
-def same_value(a, b) -> bool:
+def same_value(a: object, b: object) -> bool:
     """Equal as the scene's text stands for them: a float is a 32-bit one."""
     if isinstance(a, float) or isinstance(b, float):
         return near(a, b)
@@ -175,6 +183,7 @@ def same_value(a, b) -> bool:
 
 
 def same_fields(a: dict, b: dict) -> bool:
+    """Whether two field dicts hold the same values (same_value)."""
     return a.keys() == b.keys() and all(same_value(a[k], b[k]) for k in a)
 
 
@@ -258,7 +267,7 @@ def needs_expanded_ram(core: bytes, original: bytes) -> bool:
     return len(core) > VANILLA_RAM_BYTES or len(core) > len(original)
 
 
-def set_expanded_range(disc, info: dict, headers: dict[int, bytearray], slot: int,
+def set_expanded_range(disc: WadDisc, info: dict, headers: dict[int, bytearray], slot: int,
                        first: int, count: int) -> None:
     """Set one range in a level header, preserving other expanded ranges."""
     level = info["id"]
@@ -388,6 +397,7 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
     changes, problems = [], []
 
     def index_of(node: dict) -> int | None:
+        """NODE's place in the disc's table, or None when it has none (a new moby)."""
         index = node["meta"].get("index")
         return index if isinstance(index, int) and 0 <= index < len(originals) else None
 
@@ -658,6 +668,7 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
     started: list[bool] = []
 
     def new_group(members: list[int]) -> int:
+        """A free group for MEMBERS; returns its number."""
         if not started:
             started.append(True)
             last_used = max((i for i, g in enumerate(group_lists) if g), default=-1)
@@ -727,7 +738,7 @@ def pack_level(level_id: int, gameplay: bytes, scene: str, available_classes: se
     return gamedata.pack_level(gameplay, gp.replace(gameplay, sections), scene, numbering, changes, problems)
 
 
-def pack_collision(disc, info: dict, scene: Path, text: str, out: Path, patches: list[str],
+def pack_collision(disc: WadDisc, info: dict, scene: Path, text: str, out: Path, patches: list[str],
                    virtual: list[str], headers: dict[int, bytearray], next_virtual: list[int]
                    ) -> tuple[list[str], list[str], bool]:
     """The level's collision and its moby classes' collision as the scene and the class scenes
@@ -810,7 +821,7 @@ CUTSCENE_MAX_SOUND_BYTES = 64 << 20    # the voices and music it loads, all lang
 
 
 def check_cutscene(doc: dict, source: Path, level_id: int | None = None, spawn_ids: set | None = None,
-                   classes=None) -> tuple[list[str], list[str]]:
+                   classes: set | None = None) -> tuple[list[str], list[str]]:
     """What is wrong with a .cutscene before it is packed: (errors, warnings) in words. An error
     leaves it out (it names another level, it is too long, it spawns a class the level does not
     load, it asks for more than the port has); a warning is something the player skips (a file not
@@ -819,14 +830,15 @@ def check_cutscene(doc: dict, source: Path, level_id: int | None = None, spawn_i
     classes, or a function that gives it (called only when a cutscene spawns one)."""
     errors, warnings = [], []
 
-    def items(value) -> list:
+    def items(value: object) -> list:
         """A list from the file, or none: a hand-written file may have anything there."""
         return value if isinstance(value, list) else []
 
-    def part(value) -> dict:
+    def part(value: object) -> dict:
+        """A dict from the file, or an empty one."""
         return value if isinstance(value, dict) else {}
 
-    def name_of(value):
+    def name_of(value: object) -> int | str | None:
         """An id, a class or a moby as a set can hold it (anything else names nothing)."""
         return value if isinstance(value, (int, str)) and not isinstance(value, bool) else None
     if level_id is not None and isinstance(doc.get("level"), int) and doc["level"] != level_id:
@@ -840,7 +852,8 @@ def check_cutscene(doc: dict, source: Path, level_id: int | None = None, spawn_i
         errors.append(f"two actors are called {actor_id!r}")
     known = set(ids) | {"hero"}
 
-    def file_there(path, what: str) -> Path | None:
+    def file_there(path: object, what: str) -> Path | None:
+        """The file PATH (relative to the .cutscene) when it is there, else a warning and None."""
         if not isinstance(path, str) or not path:
             return None
         try:
@@ -941,7 +954,7 @@ def check_cutscene(doc: dict, source: Path, level_id: int | None = None, spawn_i
 TERRAIN_REACH = 8.0
 
 
-def fragment_spheres(level) -> list[tuple]:
+def fragment_spheres(level: Level) -> list[tuple]:
     """Each terrain fragment's bounding sphere (x, y, z, r) in game units, as the game culls it."""
     at, = struct.unpack_from("<I", level.index, 0x08)
     data = level.block(at)
@@ -987,7 +1000,7 @@ def terrain_notes(terrain: Path, spheres: list[tuple]) -> list[str]:
 
 
 def pack_cutscenes(scene_dir: Path, out_dir: Path, level_id: int | None = None, spawn_ids: set | None = None,
-                   classes=None) -> tuple[list[str], list[str], list[str]]:
+                   classes: set | None = None) -> tuple[list[str], list[str], list[str]]:
     """Copies the level's cutscenes (OpenRAC Editor writes them to <scene folder>/cutscenes/ on
     save) with the files beside them (voices, music, meshes, layers' frames) to
     <out>/level_NN/cutscenes/, where the game's map player reads them. Each is checked first
@@ -1050,7 +1063,7 @@ def tools_digest() -> str:
     return _tools_digest[0]
 
 
-def unchanged_key(disc, info: dict, scene: Path) -> str:
+def unchanged_key(disc: WadDisc, info: dict, scene: Path) -> str:
     """Every file the level's project holds (name, size, time written), the scene's bytes, the disc's
     version and this packer, as one digest."""
     root = scene.parents[2]
@@ -1066,6 +1079,7 @@ def unchanged_key(disc, info: dict, scene: Path) -> str:
 
 
 def read_unchanged(root: Path) -> dict:
+    """The cache of levels left as they were (UNCHANGED), empty when there is none."""
     try:
         found = json.loads((root / UNCHANGED).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1074,6 +1088,7 @@ def read_unchanged(root: Path) -> dict:
 
 
 def write_unchanged(root: Path, keys: dict) -> None:
+    """Writes the cache of levels left as they were; a failure only costs time."""
     try:
         (root / UNCHANGED).parent.mkdir(exist_ok=True)
         (root / UNCHANGED).write_text(json.dumps(keys, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
@@ -1081,7 +1096,7 @@ def write_unchanged(root: Path, keys: dict) -> None:
         pass    # a project that cannot be written packs in full each time
 
 
-def loaded_class_donors(disc, survey: dict, here: int, text: str, available: set[int] | None,
+def loaded_class_donors(disc: WadDisc, survey: dict, here: int, text: str, available: set[int] | None,
                         placed: set[int], wanted: dict, sources: dict) -> dict:
     """A moby in another level (the nearest that places one) of each class the scene adds that
     this level loads but places none of: class -> foreign_classes.Donor. SOURCES caches each
@@ -1114,7 +1129,7 @@ def loaded_class_donors(disc, survey: dict, here: int, text: str, available: set
     return out
 
 
-def pack(disc, survey: dict, project: Path, out: Path,
+def pack(disc: WadDisc, survey: dict, project: Path, out: Path,
          moby_names: dict[int, tuple[Path, list[str]]] | None = None) -> tuple[int, int]:
     """Writes OUT from the scenes of PROJECT, for DISC's version. Returns (levels packed, mobys changed).
     MOBY_NAMES, when given, gets each level whose mobys were packed: its scene's folder and its
@@ -1380,6 +1395,7 @@ def pack(disc, survey: dict, project: Path, out: Path,
         level_classes = []
 
         def classes_loaded() -> set:
+            """The classes the level loads, read once."""
             if not level_classes:
                 level_classes.append({struct.unpack_from("<i", entry, 4)[0]
                                       for entry in load_level(disc, info).table(0x18, 32)})

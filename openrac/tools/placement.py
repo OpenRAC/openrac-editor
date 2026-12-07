@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -65,6 +66,7 @@ def read_matrix(text: str) -> tuple[np.ndarray, np.ndarray]:
 
 
 def write_matrix(basis: np.ndarray, origin: np.ndarray) -> str:
+    """BASIS and ORIGIN in Godot's Transform3D text."""
     return "Transform3D(" + ", ".join(f"{float(v):.7g}" for v in list(basis.reshape(-1)) + list(origin)) + ")"
 
 
@@ -80,7 +82,8 @@ def glb_triangles(path: Path) -> np.ndarray:
     sizes = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
     types = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
-    def read(i):
+    def read(i: int) -> np.ndarray:
+        """Accessor I's data as float64 rows."""
         a = j["accessors"][i]
         v = j["bufferViews"][a["bufferView"]]
         n, dt = sizes[a["type"]], np.dtype(types[a["componentType"]])
@@ -90,7 +93,8 @@ def glb_triangles(path: Path) -> np.ndarray:
         rows = np.lib.stride_tricks.as_strided(raw, (a["count"], n * dt.itemsize), (stride, 1))
         return rows.copy().view(dt).reshape(a["count"], n).astype(np.float64)
 
-    def local(node):
+    def local(node: dict) -> np.ndarray:
+        """NODE's own 4x4 transform."""
         if "matrix" in node:
             return np.array(node["matrix"], np.float64).reshape(4, 4).T
         m = np.eye(4)
@@ -104,7 +108,8 @@ def glb_triangles(path: Path) -> np.ndarray:
 
     out = []
 
-    def walk(i, parent):
+    def walk(i: int, parent: np.ndarray) -> None:
+        """Adds node I's meshes, and its children's, under the PARENT transform."""
         node = j["nodes"][i]
         m = parent @ local(node)
         if "mesh" in node:
@@ -180,6 +185,7 @@ class Shape:
         self._poses: dict = {}
 
     def pose(self, basis: np.ndarray) -> "Pose":
+        """The shape turned by BASIS, kept for the last few bases."""
         key = np.round(basis, 5).tobytes()
         if key not in self._poses:
             if len(self._poses) > 64:
@@ -220,17 +226,20 @@ class Pose:
         self.points = np.concatenate([some, self.feet[-1:]])
 
 
-def cross2(a, b) -> float:
+def cross2(a: np.ndarray, b: np.ndarray) -> float:
+    """The z of the cross product of 2D vectors A and B."""
     return float(a[0] * b[1] - a[1] * b[0])
 
 
 def convex_hull(P: np.ndarray) -> np.ndarray:
+    """The convex hull of the 2D points P, counter-clockwise."""
     P = np.unique(np.round(P, 4), axis=0)
     if len(P) < 3:
         return P if len(P) else np.zeros((1, 2))
     P = P[np.lexsort((P[:, 1], P[:, 0]))]
 
-    def half(points):
+    def half(points: np.ndarray) -> list:
+        """One half of the hull over POINTS (sorted)."""
         out = []
         for p in points:
             while len(out) >= 2 and cross2(out[-1] - out[-2], p - out[-2]) <= 0:
@@ -264,7 +273,7 @@ class Ground:
         self.floor_cells = buckets(self.floors)
         self.wall_cells = buckets(self.walls)
 
-    def floor(self, P: np.ndarray, top: np.ndarray, bottom: np.ndarray, exclude: str = "", mobys: bool = True):
+    def floor(self, P: np.ndarray, top: np.ndarray, bottom: np.ndarray, exclude: str = "", mobys: bool = True) -> tuple:
         """For each point P (N, 2): the highest floor between BOTTOM and TOP (N,), its height and
         normal (NaN where there is none). MOBYS: other mobys' tops count too."""
         P = np.asarray(P, np.float64)
@@ -383,7 +392,8 @@ def _level_ground(project: Path, text: str, drawn_only: bool) -> Ground:
     tris, owners = [], []
     current = None
 
-    def add(entry):
+    def add(entry: tuple) -> None:
+        """Adds a placed model's triangles to the ground."""
         if entry[3] and not ground_moby(project, entry[0]):
             return
         T = tris_of(project, entry)
@@ -431,7 +441,8 @@ def ground_moby(project: Path, res: str) -> bool:
     return found is not None and not animated(found[0])
 
 
-def tris_of(project, entry) -> np.ndarray:
+def tris_of(project: Path, entry: tuple) -> np.ndarray:
+    """The world triangles of a placed model ENTRY (its scene path and transform)."""
     res, xform = entry[0], entry[1]
     found = model_of(project, res)
     if found is None:
@@ -448,8 +459,17 @@ def tris_of(project, entry) -> np.ndarray:
 
 # --- Setting things down ---
 
-def settle(ground: Ground, shape: Shape, basis: np.ndarray, origin: np.ndarray, hard: bool, water=None, name="",
-           move=True, taken=None):
+def settle(
+    ground: Ground,
+    shape: Shape,
+    basis: np.ndarray,
+    origin: np.ndarray,
+    hard: bool,
+    water: float | None = None,
+    name: str = "",
+    move: bool = True,
+    taken: list | None = None,
+) -> tuple:
     """Where a thing goes: (basis, origin, what was done, problem or None). A thing floating on
     WATER (a height: its underside within a little of it) stays."""
     pose = shape.pose(basis)
@@ -457,7 +477,7 @@ def settle(ground: Ground, shape: Shape, basis: np.ndarray, origin: np.ndarray, 
     # A made thing may be sunk almost whole; a plant only partly (its top may sit under a ledge).
     reach = 0.9 * pose.height if hard else min(DROP, max(0.3, 0.6 * pose.height))
 
-    def look(b, o, core=False, extra=0.0):
+    def look(b: np.ndarray, o: np.ndarray, core: bool = False, extra: float = 0.0) -> tuple:
         """Its feet, the ground under each (NaN: none within LIFT below, an edge) and its normal.
         EXTRA widens the window both ways (a spot found to the side may be higher or lower)."""
         ps = shape.pose(b)
@@ -482,7 +502,7 @@ def settle(ground: Ground, shape: Shape, basis: np.ndarray, origin: np.ndarray, 
     return settle_hard(ground, shape, basis, origin, look, pose.size, pose.height, name, move, taken)
 
 
-def settle_low(shape, basis, origin, look, height):
+def settle_low(shape: Shape, basis: np.ndarray, origin: np.ndarray, look: Callable, height: float) -> tuple:
     """Ground cover (a patch of flowers, rings in the sand, pebbles): it lies on the ground, so it
     is turned to the ground's slope under its whole outline and set down until no part floats."""
     start = basis
@@ -521,7 +541,7 @@ def turn_degrees(a: np.ndarray, b: np.ndarray) -> float:
     return math.degrees(math.acos(float(np.clip(up_a @ up_b, -1.0, 1.0))))
 
 
-def cell_gaps(F, g, cell=0.4):
+def cell_gaps(F: np.ndarray, g: np.ndarray, cell: float = 0.4) -> np.ndarray:
     """The gap under the lowest point of each CELL-wide patch of the outline (the top of a thin
     thing is not its underside)."""
     keys = np.floor(F[:, :2] / cell).astype(int)
@@ -532,7 +552,9 @@ def cell_gaps(F, g, cell=0.4):
     return np.array(list(out.values()))
 
 
-def settle_soft(ground, shape, basis, origin, look, height, size):
+def settle_soft(
+    ground: Ground, shape: Shape, basis: np.ndarray, origin: np.ndarray, look: Callable, height: float, size: float
+) -> tuple:
     """A plant or a rock: lowered when its middle floats (the whole middle, or its centre), until
     it touches. Sunk is fine (rocks are set into the ground, plants grow out of it), so it is never
     raised; on a slope that would bury one side it is turned with the slope first."""
@@ -560,14 +582,25 @@ def settle_soft(ground, shape, basis, origin, look, height, size):
     return basis, origin + np.array([0, 0, -lift]), f"lowered {lift:.2f}", None
 
 
-def settle_hard(ground, shape, basis, origin, look, size, height, name="", move=True, taken=None):
+def settle_hard(
+    ground: Ground,
+    shape: Shape,
+    basis: np.ndarray,
+    origin: np.ndarray,
+    look: Callable,
+    size: float,
+    height: float,
+    name: str = "",
+    move: bool = True,
+    taken: list | None = None,
+) -> tuple:
     """A made thing (a crate, a lamp): no foot may float, and the high side may sink only a
     little (SINK of its height). Else the nearest spot within SEARCH where it can stand. A thing
     being placed now (MOVE) must stand level and have room above it (not inside a block), and
     away from the things set down before it at the same height (TAKEN: (x, y, z, size) each)."""
     sink = max((NEW_SINK if move else HARD_SINK) * height, 0.05)
 
-    def fit(o, extra=0.0):
+    def fit(o: np.ndarray, extra: float = 0.0) -> np.ndarray | None:
         """O moved to stand at once, or None when it cannot stand there."""
         F, g, n = look(basis, o, extra=extra)
         if np.isnan(g).any():
@@ -611,7 +644,15 @@ def settle_hard(ground, shape, basis, origin, look, size, height, name="", move=
     return basis, origin, None, f"{why}, and no good spot within {SEARCH:g} units" if move else why
 
 
-def wall_inside(ground, shape, basis, origin, name="", floor_top=None, mobys=False) -> bool:
+def wall_inside(
+    ground: Ground,
+    shape: Shape,
+    basis: np.ndarray,
+    origin: np.ndarray,
+    name: str = "",
+    floor_top: float | None = None,
+    mobys: bool = False,
+) -> bool:
     """A wall through the middle of the thing's box over the ground under it (FLOOR_TOP: the
     highest ground under its feet; the slope it is set into is no wall). Its outer part is left
     out: touching a wall, or a small detail, is fine."""
@@ -644,14 +685,25 @@ def tilt(basis: np.ndarray, up: np.ndarray, most: float = None) -> np.ndarray:
 # --- A whole scene ---
 
 def scene_path(project: Path) -> Path:
+    """The project's level scene."""
     found = sorted(Path(project).glob("levels/level_*/level_*.tscn"))
     if not found:
         raise FileNotFoundError(f"{project}: no level scene (levels/level_NN/level_NN.tscn)")
     return found[0]
 
 
-def place_scene(project: Path, text: str, names=None, fix=True, hard_classes=(), soft_classes=(), hover=HOVER,
-                water=None, move=False, drawn_only=False):
+def place_scene(
+    project: Path,
+    text: str,
+    names: list | None = None,
+    fix: bool = True,
+    hard_classes: tuple = (),
+    soft_classes: tuple = (),
+    hover: float = HOVER,
+    water: float | None = None,
+    move: bool = False,
+    drawn_only: bool = False,
+) -> tuple:
     """Every thing of the scene TEXT (or those whose names match NAMES, fnmatch patterns) set
     down. MOVE lets a hard thing that cannot stand where it is go to the nearest good spot
     (for things just placed); without it such a thing is only listed. Returns (new text,
@@ -714,7 +766,9 @@ def place_scene(project: Path, text: str, names=None, fix=True, hard_classes=(),
     return "\n".join(lines), report
 
 
-def main(project: Path, check: bool = False, names=None, water=None, move=False) -> int:
+def main(
+    project: Path, check: bool = False, names: list | None = None, water: float | None = None, move: bool = False
+) -> int:
     """openrac_editor.py place: sets the project's things down (or only lists them, CHECK).
     Things standing on things (crates on crates) settle over a few rounds."""
     path = scene_path(project)

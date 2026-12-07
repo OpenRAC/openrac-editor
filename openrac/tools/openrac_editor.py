@@ -16,8 +16,12 @@ to look at and to make texture and model packs from (early access). OUT is a new
 OpenRAC's assets/ or build/ (or anywhere, with --anywhere). Never commit or share it: see LEGAL.md.
 """
 
+from __future__ import annotations
+
 import argparse
+from collections.abc import Callable
 from concurrent.futures import as_completed
+from concurrent.futures import Executor
 import json
 import os
 from pathlib import Path
@@ -47,7 +51,8 @@ import wads
 WORKER_FUNCTIONS = ("export_level", "export_wad_level")
 
 
-def worker_pool(jobs: int):
+def worker_pool(jobs: int) -> Executor:
+    """A pool of JOBS processes that run this script's work."""
     return extract.worker_pool(jobs, Path(__file__).resolve())
 
 
@@ -76,8 +81,16 @@ def level_schema(level_dir: Path) -> int | None:
         return None
 
 
-def update_godot(dest: Path, levels: list[int], split: bool, export, schema: int,
-                 gameplay_source: str | None = None, carry=None, again: bool = False) -> dict[str, list[int]]:
+def update_godot(
+    dest: Path,
+    levels: list[int],
+    split: bool,
+    export: Callable,
+    schema: int,
+    gameplay_source: str | None = None,
+    carry: Callable | None = None,
+    again: bool = False,
+) -> dict[str, list[int]]:
     """Brings the Godot projects in DEST (an earlier export of this command) up to date, keeping
     every edit: a level of the current SCHEMA is left as it is (its scene, with the player's
     edits, is the one they work on); a missing level is exported; a level an older extractor wrote
@@ -148,7 +161,7 @@ def update_godot(dest: Path, levels: list[int], split: bool, export, schema: int
     return report
 
 
-def carry_edits(disc, survey: dict, level: int, old_dir: Path, new_dir: Path, backup: Path) -> dict:
+def carry_edits(disc: wads.WadDisc, survey: dict, level: int, old_dir: Path, new_dir: Path, backup: Path) -> dict:
     """Carries a replaced level's edits from OLD_DIR (its backup) onto NEW_DIR (carry.py): the old
     one was read from the gameplay copy its level.json names (a PAL project from before the 60 Hz
     fix names none: it was read from the PAL copy), the new one from the one this disc plays."""
@@ -161,14 +174,15 @@ def carry_edits(disc, survey: dict, level: int, old_dir: Path, new_dir: Path, ba
     info = next(entry for entry in survey["levels"] if entry["id"] == level)
 
     def gameplay(name: str) -> bytes:
+        """The decoded gameplay copy NAME of the level."""
         place = info["ranges"][name]
         return decoded(disc.sectors(place["lba"], place["sectors"]))
     project = old_dir.parents[1] if old_dir.parent.name == "levels" else backup
     return carry.carry_project(project, old_dir, new_dir, gameplay(source), gameplay(disc.version.gameplay), backup)
 
 
-def export_godot(out: Path, levels: list[int], anywhere: bool, split: bool, export,
-                 gameplay_source: str | None = None, carry=None, again: bool = False) -> str:
+def export_godot(out: Path, levels: list[int], anywhere: bool, split: bool, export: Callable,
+                 gameplay_source: str | None = None, carry: Callable | None = None, again: bool = False) -> str:
     """The godot command's output, made or updated (update_godot); a sentence saying what was done."""
     dest = output_path(out, anywhere, replace=True)
     ours(dest, "godot")
@@ -206,6 +220,7 @@ def export_level(iso: Path, info: dict, out: Path, lod: int) -> dict:
 
 
 def open_later(iso: Path) -> tuple[Disc, wads.WadDisc]:
+    """The disc image ISO opened, with its WAD reader."""
     disc = Disc(iso)
     return disc, wads.WadDisc(disc, wads.identify(disc))
 
@@ -248,7 +263,7 @@ def godot(iso: Path, survey: dict, levels: list[int], lod: int, jobs: int, out: 
             raise
 
 
-def later_main(args, disc: Disc, version: wads.Version) -> None:
+def later_main(args: argparse.Namespace, disc: Disc, version: wads.Version) -> None:
     """The commands for Going Commando's, Up Your Arsenal's and Deadlocked's discs."""
     source = wads.WadDisc(disc, version)
     survey = source.survey()
@@ -273,7 +288,7 @@ def later_main(args, disc: Disc, version: wads.Version) -> None:
         say_output(args.out.resolve())
 
 
-def later_pack(args, source, survey: dict, version: wads.Version) -> None:
+def later_pack(args: argparse.Namespace, source: wads.WadDisc, survey: dict, version: wads.Version) -> None:
     """Going Commando's levels edited in the editor, packed back (pack_later.py): its mobys moved,
     turned, scaled or given other values."""
     import pack_later
@@ -286,6 +301,7 @@ def later_pack(args, source, survey: dict, version: wads.Version) -> None:
     result = {}
 
     def build_pack(directory: Path) -> None:
+        """Packs the project into DIRECTORY and fails when an edit was refused."""
         levels, mobys = pack_later.pack(source, survey, args.project, directory)
         report = (directory / "changes.txt").read_text(encoding="utf-8")
         incomplete = refused_lines(report)
@@ -345,7 +361,7 @@ def check_project(project: Path, wanted: str = "rac1") -> None:
             raise FormatError(f"{project} holds {game}'s levels, not {wanted}'s", code="game-not-packable")
 
 
-def pack_projects(disc, survey: dict, project: Path, dest: Path, anywhere: bool = True,
+def pack_projects(disc: wads.WadDisc, survey: dict, project: Path, dest: Path, anywhere: bool = True,
                   keep_problems: bool = False) -> dict:
     """PROJECT's levels packed into DEST, published whole (extract.publish: built beside it, so a
     refused edit never leaves half a pack or replaces the last good one); FormatError
@@ -358,6 +374,7 @@ def pack_projects(disc, survey: dict, project: Path, dest: Path, anywhere: bool 
     result, moby_names = {}, {}
 
     def build_pack(directory: Path) -> None:
+        """Packs the projects into DIRECTORY and fails when an edit was refused."""
         moby_names.clear()
         levels, mobys = pack(disc, survey, project, directory, moby_names)
         report = (directory / "changes.txt").read_text(encoding="utf-8")
@@ -402,6 +419,7 @@ DISC_NOTE = Path(".openrac") / "disc.json"
 
 
 def remember_disc(projects: Path, iso: Path) -> None:
+    """Notes in PROJECTS which disc it was extracted from (Check and Play read it)."""
     note = projects / DISC_NOTE
     note.parent.mkdir(parents=True, exist_ok=True)
     note.write_text(json.dumps({"disc": str(iso.absolute())}) + "\n", encoding="utf-8", newline="\n")
@@ -428,6 +446,7 @@ def remembered_disc(level_project: Path) -> Path:
 
 
 def level_number(level_project: Path) -> int:
+    """The one level of LEVEL_PROJECT; raises when it holds none or more."""
     found = sorted(int(p.name[6:]) for p in level_project.glob("levels/level_*") if p.name[6:].isdigit())
     if len(found) != 1:
         raise FormatError(f"{level_project} is not one level's project", code="no-project")
@@ -460,7 +479,7 @@ def say_progress(text: str) -> None:
     print(f"openrac-progress: {text}", flush=True)
 
 
-def check_or_play(args) -> int:
+def check_or_play(args: argparse.Namespace) -> int:
     """`check LEVEL_PROJECT` and `play LEVEL_PROJECT ...`: every level of the projects folder
     LEVEL_PROJECT is in packed (check: into a folder that is thrown away), each edit that cannot be
     packed said on a line of its own ("openrac-problem: <node>: <why>", which the editor lists and
@@ -563,6 +582,7 @@ def start_game(game: Path, command: list[str], log: Path) -> int:
 
 
 def main() -> None:
+    """The editor's command line (godot, pack, check, play, place, check-map and more)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     # "godot" was its name before (older launchers still run it).

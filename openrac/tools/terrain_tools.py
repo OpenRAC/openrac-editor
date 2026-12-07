@@ -22,6 +22,8 @@ node "Rocks", textured by slope (grass on top, rock on the walls), UV-mapped and
 bake.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import math
@@ -29,6 +31,7 @@ import shutil
 import struct
 import sys
 import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 # The release brings numpy for the launcher's Python in vendor/ (build/package.py).
@@ -58,7 +61,8 @@ class Prim:
         self.faces = faces            # (F, 3) int
 
     @property
-    def pos(self):
+    def pos(self) -> np.ndarray:
+        """The vertex positions."""
         return self.attrs["POSITION"]
 
 
@@ -75,7 +79,8 @@ class Terrain:
         blob = data[20 + length + 8:] if len(data) > 20 + length else b""
         self.json = j
 
-        def acc(i):
+        def acc(i: int) -> np.ndarray:
+            """Accessor I's data as float64 rows."""
             a = j["accessors"][i]
             v = j["bufferViews"][a["bufferView"]]
             n = _NC[a["type"]]
@@ -118,14 +123,16 @@ class Terrain:
             self.nodes.append([node.get("name", f"Node_{len(self.nodes)}"), node.get("translation"), prims])
 
     # Materials by picture: paint names a texture file; a new one gets a material of its own.
-    def texture_uri(self, material):
+    def texture_uri(self, material: int) -> str | None:
+        """The picture file of material MATERIAL, or None when it has none."""
         m = self.materials[material]
         t = m.get("pbrMetallicRoughness", {}).get("baseColorTexture")
         if t is None:
             return None
         return self.images[self.textures[t["index"]]["source"]].get("uri")
 
-    def material_for(self, uri):
+    def material_for(self, uri: str) -> int:
+        """The material that shows picture URI, made when there is none yet."""
         for i in range(len(self.materials)):
             if self.texture_uri(i) == uri:
                 return i
@@ -137,18 +144,21 @@ class Terrain:
             "baseColorTexture": {"index": len(self.textures) - 1}, "metallicFactor": 0, "roughnessFactor": 1}})
         return len(self.materials) - 1
 
-    def prims(self):
+    def prims(self) -> Iterator[tuple]:
+        """Every primitive as (node name, node offset, primitive)."""
         for name, tr, prims in self.nodes:
             off = np.array(tr if tr else [0, 0, 0], np.float64)
             for p in prims:
                 yield name, off, p
 
-    def save(self, path=None):
+    def save(self, path: str | None = None) -> None:
+        """Writes the terrain back as a glb, to PATH or where it was read from."""
         path = Path(path or self.path)
         blob = bytearray()
         views, accessors, meshes, nodes = [], [], [], []
 
-        def put(arr, kind, comp, target):
+        def put(arr: np.ndarray, kind: str, comp: int, target: int) -> int:
+            """Appends ARR to the buffer as a new accessor and returns its index."""
             arr = np.ascontiguousarray(arr.astype(_CT[comp]))
             while len(blob) % 4:
                 blob.append(0)
@@ -210,7 +220,9 @@ class Terrain:
         tmp.replace(path)
 
 
-def backup(path):
+def backup(path: str | Path) -> Path:
+    """Copies the terrain file into the backups folder and keeps the newest few; returns the copy.
+    """
     path = Path(path)
     folder = path.parent / BACKUPS
     folder.mkdir(exist_ok=True)
@@ -222,7 +234,8 @@ def backup(path):
     return dest
 
 
-def undo(path):
+def undo(path: str | Path) -> dict:
+    """Puts the newest backup back in place of the terrain and drops that backup."""
     path = Path(path)
     old = sorted((path.parent / BACKUPS).glob(f"{path.stem}-*.glb"))
     if not old:
@@ -234,7 +247,8 @@ def undo(path):
 
 # ---------------------------------------------------------------- brushes and filters
 
-def face_data(p, off):
+def face_data(p: Prim, off: np.ndarray) -> tuple:
+    """Each face's centre, unit normal and area, with the node's offset OFF added."""
     P = p.pos + off
     a, b, c = P[p.faces[:, 0]], P[p.faces[:, 1]], P[p.faces[:, 2]]
     n = np.cross(b - a, c - a)
@@ -243,7 +257,7 @@ def face_data(p, off):
     return (a + b + c) / 3, n, area
 
 
-def brush_weight(points, args):
+def brush_weight(points: np.ndarray, args: argparse.Namespace) -> np.ndarray:
     """Falloff 1 in the middle to 0 at the edge (smooth); 1 everywhere without a brush."""
     if getattr(args, "at", None) is None:
         return np.ones(len(points))
@@ -254,7 +268,8 @@ def brush_weight(points, args):
     return t * t * (3 - 2 * t)
 
 
-def face_filter(centre, n, args):
+def face_filter(centre: np.ndarray, n: np.ndarray, args: argparse.Namespace) -> np.ndarray:
+    """The faces the slope and height options of ARGS let through, as a bool per face."""
     keep = np.ones(len(centre), bool)
     up = n[:, 2]
     slope = np.degrees(np.arccos(np.clip(up, -1, 1)))     # 0 flat, 90 wall, 180 ceiling
@@ -271,7 +286,10 @@ def face_filter(centre, n, args):
 
 # ---------------------------------------------------------------- info
 
-def info(t, near=None):
+def info(t: Terrain, near: tuple | None = None) -> dict:
+    """Numbers that describe the terrain: size, slopes, light and textures. NEAR (x, y, radius)
+    limits them to a circle.
+    """
     A, N, E, C, U, T = [], [], [], [], [], {}
     for name, off, p in t.prims():
         centre, n, area = face_data(p, off)
@@ -320,7 +338,7 @@ def info(t, near=None):
     return out
 
 
-def advice(s):
+def advice(s: dict) -> list:
     """Plain hints against Pokitaru's own numbers (see docs/TERRAIN.md)."""
     tips = []
     if s.get("triangles_per_100m2", 99) < 25:
@@ -338,7 +356,8 @@ def advice(s):
 
 # ---------------------------------------------------------------- UVs: box projection per face
 
-def box_uv(t, args):
+def box_uv(t: Terrain, args: argparse.Namespace) -> dict:
+    """Box-projects the picture onto the brushed faces, one tile every --tile units."""
     tile = args.tile
     changed = 0
     for name, off, p in t.prims():
@@ -390,7 +409,8 @@ def box_uv(t, args):
 
 # ---------------------------------------------------------------- paint: a texture per face
 
-def paint(t, args):
+def paint(t: Terrain, args: argparse.Namespace) -> dict:
+    """Paints --texture onto the brushed faces: they move to that picture's material."""
     uri = args.texture
     target = t.material_for(uri)
     rng = np.random.default_rng(args.seed)
@@ -417,7 +437,8 @@ def paint(t, args):
     return {"faces": changed, "texture": uri}
 
 
-def merge_same_material(prims):
+def merge_same_material(prims: list) -> None:
+    """Joins primitives that share a material into one, in place."""
     by = {}
     for p in list(prims):
         if p.material in by:
@@ -436,7 +457,7 @@ def merge_same_material(prims):
 
 # ---------------------------------------------------------------- sculpt
 
-def weld(prims, off):
+def weld(prims: list, off: np.ndarray) -> tuple:
     """Vertices of all primitives at the same place, as one index (for smoothing across seams)."""
     allp = np.concatenate([p.pos + off for p in prims])
     key = np.round(allp * 64).astype(np.int64)
@@ -445,7 +466,8 @@ def weld(prims, off):
     return allp[ids], inverse
 
 
-def sculpt(t, args):
+def sculpt(t: Terrain, args: argparse.Namespace) -> dict:
+    """Raises, lowers, smooths or flattens the vertices under the brush (--mode)."""
     moved = 0
     for name, tr, prims in t.nodes:
         off = np.array(tr or [0, 0, 0], float)
@@ -488,7 +510,8 @@ def sculpt(t, args):
     return {"vertices": moved, "mode": args.mode}
 
 
-def recompute_normals(p):
+def recompute_normals(p: Prim) -> None:
+    """Sets P's vertex normals from its faces, weighted by area."""
     P = p.pos
     a, b, c = P[p.faces[:, 0]], P[p.faces[:, 1]], P[p.faces[:, 2]]
     fn = np.cross(b - a, c - a)
@@ -500,7 +523,8 @@ def recompute_normals(p):
 
 # ---------------------------------------------------------------- 3D value noise
 
-def value_noise3(q, seed=0, octaves=1):
+def value_noise3(q: np.ndarray, seed: int = 0, octaves: int = 1) -> np.ndarray:
+    """Smooth noise in 0..1 at points Q, with OCTAVES layers, each twice as fine."""
     q = np.asarray(q, np.float64)
     out = np.zeros(len(q))
     amp, total = 1.0, 0.0
@@ -510,7 +534,8 @@ def value_noise3(q, seed=0, octaves=1):
         f = s - i
         f = f * f * (3 - 2 * f)
 
-        def h(dx, dy, dz):
+        def h(dx: int, dy: int, dz: int) -> np.ndarray:
+            """Hash noise at the cell corner offset by (dx, dy, dz)."""
             x = (
                 (i[:, 0] + dx) * 73856093
                 ^ (i[:, 1] + dy) * 19349663
@@ -535,7 +560,9 @@ def value_noise3(q, seed=0, octaves=1):
 
 # ---------------------------------------------------------------- light bake
 
-def splat_depth(points, M, lo, cell, shape, values=None):
+def splat_depth(
+    points: np.ndarray, M: np.ndarray, lo: np.ndarray, cell: float, shape: tuple, values: np.ndarray | None = None
+) -> np.ndarray | tuple:
     """Depth map (smallest depth along the view) of POINTS seen through rotation M; with VALUES (one
     row per point), also the map of the nearest point's values."""
     q = points @ M.T
@@ -552,7 +579,7 @@ def splat_depth(points, M, lo, cell, shape, values=None):
     return depth, seen
 
 
-def view_matrix(d):
+def view_matrix(d: np.ndarray) -> np.ndarray:
     """Rotation whose third row is the view direction D (looking along +D)."""
     d = d / np.linalg.norm(d)
     up = np.array([0, 0, 1.0]) if abs(d[2]) < 0.95 else np.array([1.0, 0, 0])
@@ -561,7 +588,9 @@ def view_matrix(d):
     return np.stack([x, y, d])
 
 
-def surface_points(tris, spacing, rng, with_faces=False):
+def surface_points(
+    tris: np.ndarray, spacing: float, rng: np.random.Generator, with_faces: bool = False
+) -> np.ndarray | tuple:
     """Points spread over triangles (about one per SPACING squared), for depth maps; WITH_FACES:
     also the triangle each comes from."""
     a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
@@ -578,7 +607,16 @@ def surface_points(tris, spacing, rng, with_faces=False):
     return out
 
 
-def occluded(points, normals, occ_pts, d, region, cell, bias, values=None):
+def occluded(
+    points: np.ndarray,
+    normals: np.ndarray,
+    occ_pts: np.ndarray,
+    d: np.ndarray,
+    region: list,
+    cell: float,
+    bias: float,
+    values: np.ndarray | None = None,
+) -> np.ndarray | tuple:
     """1 where something in OCC_PTS stands between POINTS and the far end of direction -D
     (light coming along D), soft over a 3x3 neighbourhood. With VALUES (one row per point of
     OCC_PTS): also the values of what stands in the way, averaged over the cells it covers."""
@@ -620,7 +658,8 @@ def occluded(points, normals, occ_pts, d, region, cell, bias, values=None):
     return shade / n
 
 
-def hemisphere(count, seed=3):
+def hemisphere(count: int, seed: int = 3) -> np.ndarray:
+    """COUNT unit directions spread over the upper half sphere, more of them near the top."""
     rng = np.random.default_rng(seed)
     out = []
     golden = math.pi * (3 - math.sqrt(5))
@@ -633,12 +672,13 @@ def hemisphere(count, seed=3):
     return np.array(out)
 
 
-def all_prims(ts):
+def all_prims(ts: list) -> Iterator[tuple]:
+    """Every primitive of the terrains TS, as Terrain.prims() gives them."""
     for t in ts:
         yield from t.prims()
 
 
-def bake_light(t, args, others=()):
+def bake_light(t: Terrain, args: argparse.Namespace, others: tuple = ()) -> dict:
     """Sun with shadows, sky occlusion, bounce and point lights into the vertex colours of T and
     OTHERS (models baked with the terrain: each shades the others). A primitive's KEEP mask (a
     numpy bool per vertex, set by the caller) marks glowing vertices left as they are."""
@@ -771,7 +811,7 @@ def bake_light(t, args, others=()):
     }
 
 
-def bake_models(t, args):
+def bake_models(t: Terrain, args: argparse.Namespace) -> dict:
     """bake-light with its --models (subdivided, glowing parts kept, tinted) and --lights."""
     if isinstance(getattr(args, "lights", None), str):
         args.lights = json.loads(Path(args.lights).read_text(encoding="utf-8"))
@@ -796,7 +836,7 @@ def bake_models(t, args):
     return result
 
 
-def point_lights(V, N, occ, lights, cell):
+def point_lights(V: np.ndarray, N: np.ndarray, occ: np.ndarray, lights: list, cell: float) -> np.ndarray:
     """Warm pools of light from LIGHTS ({"at": [x, y, z], "colour": [r, g, b], "radius": r, "size": s}):
     falling off to nothing at the radius, blocked by whatever stands between (a voxel grid of OCC);
     a light with a size casts soft shadows."""
@@ -813,7 +853,8 @@ def point_lights(V, N, occ, lights, cell):
     dims = np.floor((hi - lo) / vox).astype(np.int64) + 2
     solid = np.unique((key[:, 0] * dims[1] + key[:, 1]) * dims[2] + key[:, 2])
 
-    def blocked(q):
+    def blocked(q: np.ndarray) -> np.ndarray:
+        """Whether each point of Q sits in a solid voxel."""
         k = np.floor((q - lo) / vox).astype(np.int64)
         flat = (k[:, 0] * dims[1] + k[:, 1]) * dims[2] + k[:, 2]
         i = np.searchsorted(solid, flat)
@@ -854,7 +895,7 @@ def point_lights(V, N, occ, lights, cell):
     return out
 
 
-def subdivide(p, size):
+def subdivide(p: Prim, size: float) -> int:
     """Splits P's triangles into pieces no longer than SIZE on a side (so vertex light shows
     shadows on big walls and floors). Attributes are blended linearly."""
     F = p.faces
@@ -910,7 +951,7 @@ def subdivide(p, size):
 
 # ---------------------------------------------------------------- rocks: density field to mesh
 
-def rock_density(P, rock):
+def rock_density(P: np.ndarray, rock: dict) -> np.ndarray:
     """Positive inside a rock. A rock stands on z0 (its foot, under the sea), up to z1 (its top);
     its radius bulges in the middle and is cut in at the foot (the undercut), its top rounded,
     its side broken by noise and by horizontal layers like Pokitaru's."""
@@ -948,12 +989,13 @@ def rock_density(P, rock):
     return np.minimum(np.minimum(d, top), foot)
 
 
-def smooth_union(a, b, k):
+def smooth_union(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
+    """The larger of A and B, rounded off where they meet within K."""
     h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
     return a * (1 - h) + b * h + k * h * (1 - h)
 
 
-def rock_bounds(rock):
+def rock_bounds(rock: dict) -> tuple:
     """The box a rock can reach (its bulge, noise and warp included): (lo, hi)."""
     R = rock["radius"] * max(rock.get("stretch", [1.0, 1.0]))
     reach = R * (1.15 * (1 + rock.get("roughness", 0.25) + rock.get("layering", 0.06)) + rock.get("warp", 0.35)) + 1
@@ -962,7 +1004,7 @@ def rock_bounds(rock):
             np.array([rock["x"] + reach, rock["y"] + reach, top]))
 
 
-def recipe_density(P, recipe):
+def recipe_density(P: np.ndarray, recipe: dict) -> np.ndarray:
     """Positive inside the recipe's rocks. Each rock is only worked out inside its own box, so a
     recipe of many rocks over a whole level stays quick."""
     k = recipe.get("blend", 4.0)
@@ -979,7 +1021,7 @@ def recipe_density(P, recipe):
     return out
 
 
-def surface_nets(field_fn, lo, hi, step):
+def surface_nets(field_fn: Callable, lo: np.ndarray, hi: np.ndarray, step: float) -> tuple:
     """Naive surface nets: one vertex per cell that the surface crosses, a quad per crossed edge."""
     nx, ny, nz = (np.ceil((np.array(hi) - lo) / step).astype(int) + 1)
     xs = lo[0] + np.arange(nx) * step
@@ -1042,7 +1084,7 @@ def surface_nets(field_fn, lo, hi, step):
     return V, Fc
 
 
-def decimate_to(V, F, budget):
+def decimate_to(V: np.ndarray, F: np.ndarray, budget: int) -> tuple:
     """Vertex clustering until the triangles fit BUDGET (keeps shapes, loses fine detail)."""
     cell = 0.0
     while len(F) > budget:
@@ -1058,7 +1100,8 @@ def decimate_to(V, F, budget):
     return V, F
 
 
-def build(t, recipe, args):
+def build(t: Terrain, recipe: dict, args: argparse.Namespace) -> dict:
+    """Builds the recipe's rocks into the terrain as new ground, textured, and returns counts."""
     rocks = recipe.get("rocks", [])
     if not rocks:
         raise SystemExit(f"no rocks in the recipe ({RECIPE}): add some with rock-add")
@@ -1111,7 +1154,7 @@ def build(t, recipe, args):
     return out
 
 
-def auto_texture(t, recipe, args):
+def auto_texture(t: Terrain, recipe: dict, args: argparse.Namespace) -> None:
     """Grass on the tops, the grass-lip picture just under each top edge, rock on the walls,
     creepers in patches, dark rock under the overhangs, wet rock at the sea."""
     styles = {"top": "textures/terrain_0003.png", "lip": "textures/terrain_0012.png",
@@ -1182,7 +1225,7 @@ def auto_texture(t, recipe, args):
             box_uv_prim(q, tiles.get(name, tile), lip_tile=lip_tile)
 
 
-def smooth_kinds(faces, kind, kinds, passes):
+def smooth_kinds(faces: np.ndarray, kind: np.ndarray, kinds: list, passes: int) -> np.ndarray:
     """Each face takes the kind most of the faces round it have (over shared corners), so the
     pictures come in patches, not lone triangles of one picture in another."""
     nv = int(faces.max()) + 1
@@ -1198,7 +1241,7 @@ def smooth_kinds(faces, kind, kinds, passes):
     return kind
 
 
-def wrap_uv_prim(p, rocks, tile, lip_tile=None):
+def wrap_uv_prim(p: Prim, rocks: list, tile: float, lip_tile: float | None = None) -> None:
     """The picture wrapped round each face's nearest rock (along its outline, up its height), so a
     wall reads as one rock with no seams where a box projection would change its axis."""
     F = p.faces
@@ -1231,7 +1274,7 @@ def wrap_uv_prim(p, rocks, tile, lip_tile=None):
         uv[:, 1] = np.clip((top - Q[:, 2]) / lip_tile, 0.02, 0.98)
 
 
-def box_uv_prim(p, tile, lip_tile=None):
+def box_uv_prim(p: Prim, tile: float, lip_tile: float | None = None) -> None:
     """Box projection for a whole primitive (vertices split by face axis). A lip strip maps the
     picture once from the top edge down, so the hanging grass sits on the edge."""
     class A:
@@ -1260,14 +1303,16 @@ def box_uv_prim(p, tile, lip_tile=None):
 
 # ---------------------------------------------------------------- command line
 
-def read_recipe(terrain):
+def read_recipe(terrain: str) -> tuple:
+    """The rock recipe kept beside the terrain (empty when there is none) and its path."""
     path = Path(terrain).parent / RECIPE
     if path.is_file():
         return json.loads(path.read_text(encoding="utf-8")), path
     return {"rocks": []}, path
 
 
-def add_brush(p):
+def add_brush(p: argparse.ArgumentParser) -> None:
+    """Adds the brush options (--at, --then, --radius, ...) to a command."""
     p.add_argument("--at", type=float, nargs=3, metavar=("X", "Y", "Z"))
     p.add_argument("--then", type=float, nargs=3, action="append", metavar=("X", "Y", "Z"),
                    help="more spots of the same stroke (a drag in the editor): one change, one undo")
@@ -1277,14 +1322,15 @@ def add_brush(p):
     p.add_argument("--seed", type=int, default=0)
 
 
-def add_filters(p):
+def add_filters(p: argparse.ArgumentParser) -> None:
+    """Adds the slope and height filters to a command."""
     p.add_argument("--slope-min", type=float, help="degrees: 0 flat, 90 wall, 180 ceiling")
     p.add_argument("--slope-max", type=float)
     p.add_argument("--z-min", type=float)
     p.add_argument("--z-max", type=float)
 
 
-def stroke(t, args, op):
+def stroke(t: Terrain, args: argparse.Namespace, op: Callable) -> dict:
     """OP at --at, then at each --then spot in turn; the counts add up."""
     spots = [args.at] + (getattr(args, "then", None) or []) if args.at is not None else [None]
     total = {}
@@ -1297,7 +1343,9 @@ def stroke(t, args, op):
     return total
 
 
-def main(argv=None):
+def main(argv: list | None = None) -> int:
+    """The terrain command line: reads the terrain, runs one command, saves and prints the result.
+    """
     parser = argparse.ArgumentParser(
         prog="terrain", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

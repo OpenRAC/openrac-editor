@@ -9,9 +9,12 @@ Spinning props go below Game/AnimatedAssets. Inputs and generated game assets st
 Skeletal animation and behaviors are refused.
 """
 
+from __future__ import annotations
+
 import openrac_root  # noqa: F401,I001  (OpenRAC's extractor on the import path)
 import argparse
 import copy
+from collections.abc import Iterator
 import hashlib
 import json
 import math
@@ -35,11 +38,12 @@ JPEG = b'\xff\xd8\xff'
 IMAGE_TYPES = ((PNG, '.png'), (JPEG, '.jpg'))
 
 
-def digest(data):
+def digest(data: bytes) -> str:
+    """The SHA-256 of DATA in hex."""
     return hashlib.sha256(data).hexdigest()
 
 
-def read_model(path: Path, root: Path):
+def read_model(path: Path, root: Path) -> gltf_read.Document:
     """Read a GLB or glTF; flatten its buffers and keep dependencies inside the source root."""
     document = gltf_read.read(path)
     root = root.resolve()
@@ -73,7 +77,7 @@ def read_model(path: Path, root: Path):
     return document
 
 
-def validate(document):
+def validate(document: gltf_read.Document) -> None:
     """Only static triangles and material extensions whose references we preserve."""
     if document.list('skins') or document.list('animations'):
         raise ValueError('Import static ties/shrubs first; skins, animations and behaviors are not supported')
@@ -91,7 +95,7 @@ def validate(document):
                 raise ValueError('An object with bone weights is not static scenery')
 
 
-def images(document):
+def images(document: gltf_read.Document) -> dict:
     """Copy referenced PNG/JPEG textures, naming by content to avoid donor-name collisions."""
     result = {}
     for image in document.list('images'):
@@ -131,7 +135,7 @@ def own_placed(nodes: dict, node: dict, source: Path) -> tuple:
     return gamedata.placed(nodes, node) if root is None else gamedata.compose(gamedata.placed(nodes, node), root)
 
 
-def placements(project: Path, text: str):
+def placements(project: Path, text: str) -> list:
     """Resolve instance transforms below Game, including user-created grouping nodes."""
     if GROUP not in text:
         return []
@@ -160,7 +164,7 @@ def placements(project: Path, text: str):
     return result
 
 
-def animated_placements(project: Path, text: str):
+def animated_placements(project: Path, text: str) -> list:
     """Resolve spinning GLB/glTF props in the Godot scene, including grouping transforms."""
     if ANIMATED_GROUP not in text:
         return []
@@ -221,7 +225,7 @@ def animated_placements(project: Path, text: str):
 BACKUPS_KEPT = 20   # the scene backups import_asset keeps per level
 
 
-def import_asset(source: Path, project: Path, level: int, name: str, at, collision=False):
+def import_asset(source: Path, project: Path, level: int, name: str, at: list, collision: bool = False) -> dict:
     """Copy a static model and dependencies, then add one editable scene instance with a backup."""
     source, project = Path(source).resolve(), Path(project).resolve()
     if not source.is_file() or source.suffix.lower() not in ('.glb', '.gltf'):
@@ -306,12 +310,13 @@ def import_asset(source: Path, project: Path, level: int, name: str, at, collisi
     return {'node': f'{GROUP}/{name}', 'model': uri, 'textures': len(textures), 'backup': str(backup)}
 
 
-def determinant(m):
+def determinant(m: list) -> float:
+    """The determinant of the 3x3 part of the column-major 4x4 matrix M."""
     return (m[0] * (m[5]*m[10]-m[9]*m[6]) - m[4] * (m[1]*m[10]-m[9]*m[2])
             + m[8] * (m[1]*m[6]-m[5]*m[2]))
 
 
-def triangles(document, matrix):
+def triangles(document: gltf_read.Document, matrix: list) -> Iterator[tuple]:
     """World-space primitives; mirrored instances keep outward triangle winding."""
     validate(document)
     for index, node in enumerate(document.list('nodes')):
@@ -327,7 +332,8 @@ def triangles(document, matrix):
             if not all(math.isfinite(x) and abs(x) < 1e6 for p in attrs['POSITION'] for x in p):
                 raise ValueError('A static mesh has non-finite or out-of-range transformed vertices')
             if 'NORMAL' in attrs:
-                def normal(n):
+                def normal(n: list) -> tuple:
+                    """The normal N turned by the instance's matrix, made unit length."""
                     v = [sum(inverse[r*4+c] * n[c] for c in range(3)) for r in range(3)]
                     length = math.sqrt(sum(x*x for x in v))
                     return tuple(x/length for x in v) if length else (0.0, 0.0, 1.0)
@@ -353,7 +359,7 @@ def triangles(document, matrix):
             yield attrs, order, primitive.get('material')
 
 
-def collision_triangles(project: Path, text: str):
+def collision_triangles(project: Path, text: str) -> list:
     """The same instance transforms as the visual bake, opted into per object."""
     import collision as col
     result = []
@@ -367,7 +373,8 @@ def collision_triangles(project: Path, text: str):
     return result
 
 
-def remap_material(value, texture_offset, key=''):
+def remap_material(value: object, texture_offset: int, key: str = '') -> None:
+    """Moves every texture index in VALUE (a material, in place) up by TEXTURE_OFFSET."""
     if isinstance(value, dict):
         if key.endswith('Texture') and 'index' in value:
             value['index'] += texture_offset
@@ -378,7 +385,7 @@ def remap_material(value, texture_offset, key=''):
             remap_material(v, texture_offset)
 
 
-def bake(project: Path, level_dir: Path, text: str):
+def bake(project: Path, level_dir: Path, text: str) -> tuple:
     """Combine authored terrain and static instances without needing new runtime object classes."""
     base = read_model(level_dir / 'terrain.glb', project)
     textures = images(base)
@@ -430,7 +437,9 @@ def bake(project: Path, level_dir: Path, text: str):
     return payload, textures, {'format': 1, 'signature': signature, 'instances': len(placed)}
 
 
-def write_packed(project: Path, level_dir: Path, text: str, out: Path):
+def write_packed(project: Path, level_dir: Path, text: str, out: Path) -> dict | None:
+    """Writes the baked terrain into OUT when there are static models (or were); returns its stamp.
+    """
     if not placements(project, text) and not (out / STAMP).exists():
         return None
     payload, textures, stamp = bake(project, level_dir, text)
@@ -445,7 +454,7 @@ def write_packed(project: Path, level_dir: Path, text: str, out: Path):
     return stamp
 
 
-def write_animated(project: Path, text: str, out: Path):
+def write_animated(project: Path, text: str, out: Path) -> int:
     """Bundle spinning visual props and their transforms into the mod's animated.json."""
     placed = animated_placements(project, text)
     if not placed:
@@ -485,7 +494,8 @@ def write_animated(project: Path, text: str, out: Path):
     return len(objects)
 
 
-def main():
+def main() -> None:
+    """Imports one static model into a level's project (--source, --project, --level)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True,
                         help='static GLB/glTF from a donor level or your own project')

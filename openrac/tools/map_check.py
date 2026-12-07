@@ -82,7 +82,8 @@ def node_meshes(path: Path, world: np.ndarray | None = None) -> list[tuple[str, 
         counts = []
         sizes = {}
 
-        def count(i):
+        def count(i: int) -> int:
+            """The triangles of node I and its children."""
             node = doc["nodes"][i]
             if "mesh" in node:
                 n = 0
@@ -107,7 +108,7 @@ def node_meshes(path: Path, world: np.ndarray | None = None) -> list[tuple[str, 
     return out
 
 
-def scene_nodes(text: str):
+def scene_nodes(text: str) -> list:
     """(name, parent, resource path, basis, origin) of every instanced node of a level scene."""
     ids, out, current = {}, [], None
     for line in text.splitlines():
@@ -163,7 +164,9 @@ class Level:
             if len(T):
                 self.things.append(Mesh(name, T, kind))
 
-    def static_placements(self):
+    def static_placements(self) -> list:
+        """The static models placed in the scene (static_assets.placements), none when it has none.
+        """
         import static_assets
         try:
             return static_assets.placements(self.project, self.text)
@@ -193,6 +196,7 @@ class Problem(dict):
     """{check, node, at: [x, y, z], size, text}: one place that is wrong."""
 
     def line(self) -> str:
+        """The problem in one line, for a person."""
         x, y, z = self["at"]
         return f"{self['node']}: {self['text']} at ({x:.0f}, {y:.0f}, {z:.0f})"
 
@@ -210,7 +214,7 @@ def clusters(P: np.ndarray, tile: float = TILE) -> list[np.ndarray]:
 
 # --- Cracks ---
 
-def open_edges(tris: np.ndarray, whole: bool = False):
+def open_edges(tris: np.ndarray, whole: bool = False) -> tuple:
     """The mesh welded (vertices within WELD), and its edges used by one face only:
     (vertices (V, 3), open edges (E, 2) as vertex indices, faces (F, 3)). WHOLE adds each corner's
     vertex (N * 3,) and which faces are kept (not collapsed by the weld)."""
@@ -232,6 +236,7 @@ def open_edges(tris: np.ndarray, whole: bool = False):
 
 
 def segment_buckets(A: np.ndarray, B: np.ndarray, cell: float) -> dict:
+    """Each map cell (a GAP-grown grid of CELL) and the segments A-B that reach into it."""
     lo = np.floor((np.minimum(A, B)[:, :2] - GAP) / cell).astype(np.int64)
     hi = np.floor((np.maximum(A, B)[:, :2] + GAP) / cell).astype(np.int64)
     out: dict = {}
@@ -252,7 +257,7 @@ def seam_edges(faces: np.ndarray) -> np.ndarray:
     return uniq[count >= 3]
 
 
-def crack_points(verts: np.ndarray, edges: np.ndarray, where: bool = False, targets: np.ndarray | None = None):
+def crack_points(verts: np.ndarray, edges: np.ndarray, where: bool = False, targets: np.ndarray | None = None) -> tuple:
     """For each vertex on an open edge: its distance to the nearest other open edge's middle part
     (inf: none within GAP). Returns (vertex ids, distances); WHERE adds that edge (its index in
     TARGETS: EDGES and any more edges to look for, seam_edges) and how far along it the nearest
@@ -305,7 +310,8 @@ def hole_rings(verts: np.ndarray, edges: np.ndarray, faces: np.ndarray) -> list[
     n = len(verts)
     parent = np.arange(n)
 
-    def find(i):
+    def find(i: int) -> int:
+        """The root of I's group."""
         root = i
         while parent[root] != root:
             root = parent[root]
@@ -322,7 +328,8 @@ def hole_rings(verts: np.ndarray, edges: np.ndarray, faces: np.ndarray) -> list[
     # The piece (faces joined by vertices) each ring belongs to; its longest ring is its outline.
     piece = np.arange(n)
 
-    def pfind(i):
+    def pfind(i: int) -> int:
+        """The root of I's piece."""
         root = i
         while piece[root] != root:
             root = piece[root]
@@ -362,6 +369,7 @@ def covered(level: Level, name: str, at: np.ndarray) -> bool:
 
 
 def check_cracks(level: Level, water: float | None) -> list[Problem]:
+    """Cracks in the level's own terrain: T-junctions, gaps, slivers and holes."""
     problems = []
     for mesh in level.drawn:
         # The ground only: a model's open edges are its leaves and cards.
@@ -403,6 +411,9 @@ def check_cracks(level: Level, water: float | None) -> list[Problem]:
 # --- Collision ---
 
 def check_collision(level: Level, water: float | None) -> list[Problem]:
+    """Where the walkable ground and the collision do not agree (the hero would fall, float or
+    sink).
+    """
     if not level.made_terrain:
         return []
     found = level.collision()
@@ -512,6 +523,7 @@ def coverage(tris: np.ndarray, P: np.ndarray, step: float = STEP) -> np.ndarray:
 
 
 def dilate(mask: np.ndarray, r: int) -> np.ndarray:
+    """MASK grown by R cells each way."""
     out = mask.copy()
     # Separable square growth: rows then columns, by cumulative sums.
     for axis in (0, 1):
@@ -524,6 +536,7 @@ def dilate(mask: np.ndarray, r: int) -> np.ndarray:
 
 
 def owner_names(ground: pl.Ground, P: np.ndarray, z: np.ndarray) -> np.ndarray:
+    """The name of the thing whose top is the ground at each point P of height Z."""
     names = np.full(len(P), "Terrain", object)
     keys = np.floor(P / pl.CELL).astype(int)
     for i, k in enumerate(map(tuple, keys)):
@@ -536,14 +549,15 @@ def owner_names(ground: pl.Ground, P: np.ndarray, z: np.ndarray) -> np.ndarray:
     return names
 
 
-def most_common(values) -> str:
+def most_common(values: list) -> str:
+    """The value most often in VALUES."""
     u, c = np.unique(np.asarray(values, str), return_counts=True)
     return str(u[c.argmax()])
 
 
 # --- Things ---
 
-def check_things(level: Level, water: float | None, fix: bool = False, edited=None,
+def check_things(level: Level, water: float | None, fix: bool = False, edited: set | None = None,
                  move: bool = False) -> tuple[list[Problem], str]:
     """placement.py on the drawn ground, for the things in EDITED (names; None: every thing).
     Returns (problems, the scene text, with them set down when FIX)."""
@@ -609,7 +623,7 @@ def move_node(text: str, name: str, by: np.ndarray) -> str:
     return text[:line + 1] + "transform = " + pl.write_matrix(basis, origin + by) + text[end:]
 
 
-def check_overlaps(level: Level, edited=None) -> list[Problem]:
+def check_overlaps(level: Level, edited: set | None = None) -> list[Problem]:
     """A tie or static model with another one's faces through its middle, where one of
     the two is in EDITED (names; None: any) or a static model (always the modder's own)."""
     # Plants grow into each other and out of rocks; what must not is one solid thing inside another.
@@ -650,6 +664,7 @@ def check_overlaps(level: Level, edited=None) -> list[Problem]:
 
 
 def through_middle(mesh: Mesh, box: np.ndarray, other: Mesh) -> bool:
+    """Whether OTHER's faces pass through the middle of BOX (MESH's box), not just its edge."""
     lo, hi = box[:3].copy(), box[3:].copy()
     h = hi[2] - lo[2]
     lo[2] += 0.2 * h                      # its foot may be in the ground with the other's
@@ -740,7 +755,7 @@ def separate(level: Level, overlaps: list[Problem], text: str, water: float | No
     ground = pl.level_ground(level.project, text, drawn_only=True)
     moved = 0
 
-    def free_spot(mesh):
+    def free_spot(mesh: Mesh) -> np.ndarray | None:
         """The nearest move (up to twice its width, else down into the ground) that frees MESH,
         or None."""
         V = mesh.tris.reshape(-1, 3)
@@ -797,7 +812,7 @@ def separate(level: Level, overlaps: list[Problem], text: str, water: float | No
     return text, moved
 
 
-def check_level(project: Path, water: float | None = None, fix: bool = False, edited=None,
+def check_level(project: Path, water: float | None = None, fix: bool = False, edited: set | None = None,
                 level: int | None = None) -> dict:
     """Every check on PROJECT (one level's project; LEVEL: that level of a project with every
     level). EDITED: the things a pack found changed (edited_names), so the disc's own placements
@@ -900,10 +915,12 @@ def picture(level: Level, problems: dict, path: Path, size: int = 1024) -> None:
 
 
 def write_png(path: Path, img: np.ndarray) -> None:
+    """Writes IMG (rows of RGB bytes) as a PNG file."""
     h, w, _ = img.shape
     raw = b"".join(b"\x00" + img[y].tobytes() for y in range(h))
 
-    def chunk(tag, data):
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        """A PNG chunk."""
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
     Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
                            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))

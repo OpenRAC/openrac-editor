@@ -27,6 +27,7 @@ import sys
 import tempfile
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 from . import catalogue, envs, hardware, models, speakers
@@ -57,6 +58,7 @@ PACK_NAME = "AI voices"
 
 
 def nothing(stage: str, done: int, total: int, text: str = "") -> None:
+    """A progress report that goes nowhere."""
     pass
 
 
@@ -64,6 +66,7 @@ def nothing(stage: str, done: int, total: int, text: str = "") -> None:
 
 
 def samples_of(pcm: bytes) -> array.array:
+    """PCM bytes as 16-bit samples in this machine's byte order."""
     data = array.array("h")
     data.frombytes(pcm)
     if sys.byteorder == "big":
@@ -72,6 +75,7 @@ def samples_of(pcm: bytes) -> array.array:
 
 
 def pcm_of(data: array.array) -> bytes:
+    """16-bit samples as little-endian PCM bytes."""
     if sys.byteorder == "big":
         data = array.array("h", data)
         data.byteswap()
@@ -79,6 +83,7 @@ def pcm_of(data: array.array) -> bytes:
 
 
 def mono(pcm: bytes, channels: int) -> array.array:
+    """PCM of CHANNELS interleaved channels as one channel, their mean."""
     data = samples_of(pcm)
     if channels == 1:
         return data
@@ -101,7 +106,7 @@ def resample(data: array.array, source: int, target: int) -> array.array:
     return out
 
 
-def level(data) -> float:
+def level(data: array.array) -> float:
     """RMS loudness, 0 to 1."""
     if not data:
         return 0.0
@@ -111,7 +116,7 @@ def level(data) -> float:
 # --- 1. read ---
 
 
-def read_disc(disc: Path, voices: Path, report=nothing) -> Workspace:
+def read_disc(disc: Path, voices: Path, report: Callable = nothing) -> Workspace:
     """Reads the disc's speech into its workspace. An earlier read keeps what listening and the
     player added to the lines that are still there."""
     report("read", 0, 1, "Reading the disc's speech")
@@ -153,16 +158,18 @@ def read_disc(disc: Path, voices: Path, report=nothing) -> Workspace:
 
 
 def clip_audio(disc: Path, lba: int) -> tuple[array.array, int]:
+    """A disc clip's samples at LBA and its sample rate."""
     with catalogue.Disc(Path(disc)) as handle:
         pcm, rate = catalogue.clip_samples(handle, lba)
     return samples_of(pcm), rate
 
 
 def cut(data: array.array, rate: int, start: float, end: float) -> array.array:
+    """The samples of DATA from START to END seconds."""
     return data[max(0, int(start * rate)):max(0, int(end * rate))]
 
 
-def make_snippets(space: Workspace, data: dict, languages: list[str] | None, report=nothing) -> list[str]:
+def make_snippets(space: Workspace, data: dict, languages: list[str] | None, report: Callable = nothing) -> list[str]:
     """Each line's own audio, cut from the disc where it is missing. Returns the lines that have one."""
     wanted = [(item, line) for item, line in Workspace.lines(data)
               if languages is None or item.get("language") in languages or item.get("language") is None]
@@ -209,13 +216,15 @@ def split_clip(item: dict, segments: list[dict]) -> list[dict]:
 
 
 def listen_env(home: envs.Home) -> Path:
+    """The listening environment's folder; raises when it is not installed."""
     state = home.env_state(envs.LISTEN)
     if state is None:
         raise RuntimeError("Listening is not installed yet: install it first.")
     return envs.python_in(home.env(envs.LISTEN))
 
 
-def install_listen(home: envs.Home, report=nothing) -> dict:
+def install_listen(home: envs.Home, report: Callable = nothing) -> dict:
+    """Installs listening (Whisper and a speaker model) for this machine's hardware."""
     hw = hardware.detect()
     backend = envs.torch_backend(hw)
     report("install", 0, 1, "Installing listening (Whisper and a speaker model)")
@@ -226,7 +235,7 @@ def install_listen(home: envs.Home, report=nothing) -> dict:
     return state
 
 
-def listen(space: Workspace, home: envs.Home, languages: list[str] | None = None, report=nothing,
+def listen(space: Workspace, home: envs.Home, languages: list[str] | None = None, report: Callable = nothing,
            worker: Worker | None = None) -> dict:
     """Step 2 for the lines of LANGUAGES (all when None)."""
     data = space.load()
@@ -301,6 +310,9 @@ def listen(space: Workspace, home: envs.Home, languages: list[str] | None = None
 
 def name(space: Workspace, voice: str | None = None, line: str | None = None, character: str | None = None,
          spread: bool = True) -> dict:
+    """Step 3: names VOICE (or LINE's voice) as CHARACTER; SPREAD gives the voice's other lines the
+    name too.
+    """
     data = space.load()
     chars = space.characters()
     character = (character or "").strip() or None
@@ -327,6 +339,7 @@ def name(space: Workspace, voice: str | None = None, line: str | None = None, ch
 
 
 def text_of(space: Workspace, line: dict) -> str:
+    """The words of LINE, with the player's edit when there is one."""
     return space.characters()["edits"].get(line["id"]) or line.get("text") or ""
 
 
@@ -396,6 +409,7 @@ def make_reference(space: Workspace, data: dict, character: str, language: str, 
 def missed_words(said: str, wanted: str) -> float:
     """The share of WANTED's words that SAID lacks (in order), ignoring case and punctuation."""
     def words(text: str) -> list[str]:
+        """The lower-case words of TEXT."""
         return re.findall(r"\w+", text.lower())
     a, b = words(wanted), words(said)
     if not a:
@@ -435,20 +449,34 @@ class Speaker:
             self.checker = Worker(envs.python_in(home.env(envs.LISTEN)), env=home.worker_env())
 
     def close(self) -> None:
+        """Stops the speaking worker and the listener."""
         self.worker.close()
         if self.checker:
             self.checker.close()
 
     def check_language(self, language: str | None) -> str:
+        """LANGUAGE when the model speaks it; raises otherwise."""
         if not language:
             raise RuntimeError("This line's language is not known yet: listen to the disc first.")
         if language not in self.model["languages"]:
             raise RuntimeError(f"{self.model['name']} does not speak this line's language ({language}).")
         return language
 
-    def takes(self, space: Workspace, data: dict, character: str, language: str, words: str, outs, rate: int | None,
-              loudness: float | None, seed: int | None, options: dict | None, report=nothing,
-              extra: dict | None = None) -> dict:
+    def takes(
+        self,
+        space: Workspace,
+        data: dict,
+        character: str,
+        language: str,
+        words: str,
+        outs: Callable,
+        rate: int | None,
+        loudness: float | None,
+        seed: int | None,
+        options: dict | None,
+        report: Callable = nothing,
+        extra: dict | None = None,
+    ) -> dict:
         """Up to TRIES takes of WORDS in CHARACTER's voice, each into the next of OUTS (a callable
         giving (number, path)), until the listener hears enough of the words. Returns the best."""
         prints = read_json(space.root / "prints.json", {})
@@ -483,7 +511,7 @@ class Speaker:
         return best
 
     def speak(self, space: Workspace, data: dict, line_id: str, text: str | None = None, seed: int | None = None,
-              options: dict | None = None, report=nothing) -> dict:
+              options: dict | None = None, report: Callable = nothing) -> dict:
         """A new take of a disc's line, in its character's voice; the best becomes the line's chosen."""
         item, line = Workspace.find(data, line_id)
         character = line.get("character")
@@ -501,6 +529,7 @@ class Speaker:
         folder = space.takes(line_id)
 
         def outs() -> tuple[int, Path]:
+            """The next take's number and file."""
             number = space.next_take(line_id)
             return number, folder / f"{number}.wav"
 
@@ -512,7 +541,7 @@ class Speaker:
         return best
 
     def say(self, space: Workspace, data: dict, character: str, language: str, text: str, out: Path,
-            seed: int | None = None, options: dict | None = None, report=nothing) -> dict:
+            seed: int | None = None, options: dict | None = None, report: Callable = nothing) -> dict:
         """New words in CHARACTER's voice into OUT (a cutscene's voice line): the best of the tries."""
         language = self.check_language(language)
         words = (text or "").strip()
@@ -525,6 +554,7 @@ class Speaker:
         count = iter(range(1, TRIES + 1))
 
         def outs() -> tuple[int, Path]:
+            """The next try's number and file."""
             number = next(count)
             return number, scratch / f"{number}.wav"
 
@@ -580,7 +610,7 @@ def place(base: array.array, take: array.array, rate: int, start: float, end: fl
     return lost
 
 
-def build_pack(space: Workspace, data: dict, out: Path, report=nothing) -> dict:
+def build_pack(space: Workspace, data: dict, out: Path, report: Callable = nothing) -> dict:
     """Writes OUT (a pack folder: openrac-mod.json and audio/<key>.wav) from the chosen takes, and
     returns what it holds and what did not fit."""
     chars = space.characters()
@@ -633,7 +663,7 @@ def build_pack(space: Workspace, data: dict, out: Path, report=nothing) -> dict:
     return {"clips": written, "lines": placed, "notes": notes}
 
 
-def install_pack(space: Workspace, data: dict, overrides_folder: Path, report=nothing) -> dict:
+def install_pack(space: Workspace, data: dict, overrides_folder: Path, report: Callable = nothing) -> dict:
     """The pack built and put in the launcher's overrides folder (OpenRAC's overrides.py), in
     place of the one made before; with no take chosen, the one made before is removed."""
     import overrides

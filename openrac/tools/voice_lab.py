@@ -49,7 +49,8 @@ KNOWN = {
 }
 
 
-def emit(prefix: str, value) -> None:
+def emit(prefix: str, value: object) -> None:
+    """Writes PREFIX and VALUE as JSON on one line of stdout, at once."""
     sys.stdout.write(prefix + json.dumps(value, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
@@ -66,9 +67,11 @@ class Session:
         self.progress = progress or (lambda value: emit(PROGRESS, value))
 
     def report(self, stage: str, done: int, total: int, text: str = "") -> None:
+        """Sends a progress line."""
         self.progress({"stage": stage, "done": done, "total": total, "text": text})
 
     def space(self) -> Workspace:
+        """The workspace of the game and version read last (the only one when none was)."""
         if not self.game or not self.version:
             spaces = sorted(p for p in self.home.root.glob("*-*") if (p / "lines.json").is_file())
             if len(spaces) == 1:
@@ -78,6 +81,7 @@ class Session:
         return Workspace.of(self.home.root, self.game, self.version)
 
     def close(self) -> None:
+        """Stops the loaded voice model."""
         if self.speaker is not None:
             self.speaker.close()
             self.speaker = None
@@ -85,9 +89,11 @@ class Session:
     # --- Commands ---
 
     def hardware(self, **_) -> dict:
+        """What this machine's hardware can run."""
         return hardware.detect()
 
     def models(self, languages: str | list | None = None, **_) -> dict:
+        """The voice models, with whether each is installed and runs here."""
         data = models.load()
         hw = hardware.detect()
         langs = languages.split(",") if isinstance(languages, str) else (languages or ["en"])
@@ -99,6 +105,7 @@ class Session:
                 "updated": data["updated"], "listen": self.home.env_state(envs.LISTEN) is not None}
 
     def install(self, model: str, **_) -> dict:
+        """Installs MODEL (or listening)."""
         self.close()
         if model == envs.LISTEN:
             return lab.install_listen(self.home, self.report)
@@ -117,15 +124,18 @@ class Session:
         return state
 
     def remove(self, model: str, **_) -> dict:
+        """Removes MODEL's files."""
         self.close()
         return {"removed": self.home.remove(model)}
 
     def read(self, disc: str, **_) -> dict:
+        """Step 1: reads the disc's speech."""
         space = lab.read_disc(Path(disc), self.home.root, self.report)
         self.game, self.version = space.root.name.split("-", 1)
         return self.summary()
 
     def summary(self, **_) -> dict:
+        """How far each step has got: lines, languages, voices and characters."""
         space = self.space()
         data = space.load()
         chars = space.characters()
@@ -139,10 +149,12 @@ class Session:
                 "chosen": len(chars["chosen"]), "edits": len(chars["edits"]), "disc": data.get("disc")}
 
     def listen(self, languages: str | list | None = None, **_) -> dict:
+        """Step 2: listens to the lines of LANGUAGES (comma separated; all when none)."""
         langs = languages.split(",") if isinstance(languages, str) else languages
         return lab.listen(self.space(), self.home, [lang for lang in langs if lang] if langs else None, self.report)
 
     def voices(self, **_) -> dict:
+        """The voices found by listening, with their lines and names."""
         space = self.space()
         data = space.load()
         found = speakers.voices(data)
@@ -158,6 +170,7 @@ class Session:
 
     def lines(self, character: str | None = None, language: str | None = None, voice: str | None = None,
               search: str | None = None, limit: int = 500, offset: int = 0, **_) -> dict:
+        """A page of lines, filtered by character, language, voice or words."""
         space = self.space()
         data = space.load()
         chars = space.characters()
@@ -185,14 +198,17 @@ class Session:
         return {"total": total, "lines": rows[int(offset):int(offset) + int(limit)]}
 
     def name(self, voice: str | None = None, line: str | None = None, character: str | None = None, **_) -> dict:
+        """Step 3: names a voice as a character."""
         return lab.name(self.space(), voice=voice, line=line, character=character)
 
     def text(self, line: str, text: str | None = None, **_) -> dict:
+        """Sets the words of LINE (none puts the disc's back)."""
         lab.set_text(self.space(), line, text)
         return {"line": line, "text": text or ""}
 
     def speak(self, model: str, line: str | list, text: str | None = None, seed: int | None = None,
               options: dict | None = None, server: str | None = None, check: bool = True, **_) -> dict:
+        """Step 4: new takes of LINE (one or a list) in its character's voice."""
         space = self.space()
         data = space.load()
         self.loaded(model, server, check)
@@ -210,6 +226,7 @@ class Session:
         return {"takes": takes, "failed": failed}
 
     def loaded(self, model: str, server: str | None = None, check: bool = True) -> lab.Speaker:
+        """The voice model MODEL, loaded once and kept."""
         if self.speaker is None or self.speaker.model["id"] != model:
             self.close()
             self.report("load", 0, 1, "Loading the voice model (the first time it also downloads it)")
@@ -225,10 +242,12 @@ class Session:
         return speaker.say(space, space.load(), character, language, text, Path(out), seed, options, self.report)
 
     def choose(self, line: str, take: int | None = None, **_) -> dict:
+        """Picks TAKE as LINE's chosen take (none: the disc's own)."""
         lab.choose(self.space(), line, None if take in (None, "none", "") else int(take))
         return {"line": line, "take": take}
 
     def pack(self, out: str | None = None, **_) -> dict:
+        """Step 5: builds the voice pack into OUT, or installs it for the launcher."""
         space = self.space()
         data = space.load()
         if out:
@@ -249,6 +268,7 @@ class Session:
                 "text", "speak", "say", "choose", "pack", "forget")
 
     def run(self, command: str, args: dict) -> dict:
+        """Runs COMMAND with ARGS."""
         if command not in self.COMMANDS:
             raise RuntimeError(f"no command {command!r}")
         return getattr(self, command)(**args)
@@ -281,6 +301,7 @@ def serve(session: Session) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The voice lab command line: one command, or a JSON line server with --serve."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--data", type=Path, help="the launcher's data folder (voices go in DATA/voices)")
     parser.add_argument("--voices", type=Path, help="the voices folder itself (default: DATA/voices)")
