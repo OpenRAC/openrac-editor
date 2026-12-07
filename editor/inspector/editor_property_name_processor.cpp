@@ -523,7 +523,6 @@ EditorPropertyNameProcessor::EditorPropertyNameProcessor() {
 	translation_contexts["force"]["force/max_rate_hz"] = "Enforce";
 	translation_contexts["normal"]["theme_override_styles/normal"] = "Ordinary";
 	translation_contexts["normal"]["TextureButton::texture_normal"] = "Ordinary";
-	translation_contexts["normal"]["Decal::texture_normal"] = "Geometry";
 	translation_contexts["normal"]["detail_normal"] = "Geometry";
 	translation_contexts["normal"]["normal"] = "Geometry";
 }

@@ -69,13 +69,7 @@ STATIC_ASSERT_INCOMPLETE_TYPE(class, RenderingServer);
 #include "scene/resources/3d/world_3d.h"
 #endif // _3D_DISABLED
 
-#ifndef PHYSICS_2D_DISABLED
-#include "scene/2d/physics/collision_object_2d.h"
-#endif // PHYSICS_2D_DISABLED
 
-#ifndef PHYSICS_3D_DISABLED
-#include "scene/3d/physics/collision_object_3d.h"
-#endif // PHYSICS_3D_DISABLED
 
 #ifndef XR_DISABLED
 #include "servers/rendering/rendering_server_globals.h"
@@ -609,27 +603,6 @@ void Viewport::_notification(int p_what) {
 #endif // _3D_DISABLED
 
 			add_to_group("_viewports");
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-			if (get_tree()->is_debugging_collisions_hint()) {
-#ifndef PHYSICS_2D_DISABLED
-				PhysicsServer2D::get_singleton()->space_set_debug_contacts(find_world_2d()->get_space(), get_tree()->get_collision_debug_contact_count());
-				contact_2d_debug = RenderingServer::get_singleton()->canvas_item_create();
-				RenderingServer::get_singleton()->canvas_item_set_parent(contact_2d_debug, current_canvas);
-#endif // PHYSICS_2D_DISABLED
-#ifndef PHYSICS_3D_DISABLED
-				PhysicsServer3D::get_singleton()->space_set_debug_contacts(find_world_3d()->get_space(), get_tree()->get_collision_debug_contact_count());
-				contact_3d_debug_multimesh = RenderingServer::get_singleton()->multimesh_create();
-				RenderingServer::get_singleton()->multimesh_allocate_data(contact_3d_debug_multimesh, get_tree()->get_collision_debug_contact_count(), RSE::MULTIMESH_TRANSFORM_3D, false);
-				RenderingServer::get_singleton()->multimesh_set_visible_instances(contact_3d_debug_multimesh, 0);
-				RenderingServer::get_singleton()->multimesh_set_mesh(contact_3d_debug_multimesh, get_tree()->get_debug_contact_mesh()->get_rid());
-				contact_3d_debug_instance = RenderingServer::get_singleton()->instance_create();
-				RenderingServer::get_singleton()->instance_set_base(contact_3d_debug_instance, contact_3d_debug_multimesh);
-				RenderingServer::get_singleton()->instance_set_scenario(contact_3d_debug_instance, find_world_3d()->get_scenario());
-				RenderingServer::get_singleton()->instance_geometry_set_flag(contact_3d_debug_instance, RSE::INSTANCE_FLAG_DRAW_NEXT_FRAME_IF_VISIBLE, true);
-#endif // PHYSICS_3D_DISABLED
-				set_physics_process_internal(true);
-			}
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 			_update_texture_filter_changed(false);
 			_update_texture_repeat_changed(false);
 		} break;
@@ -670,21 +643,7 @@ void Viewport::_notification(int p_what) {
 
 			RenderingServer::get_singleton()->viewport_set_scenario(viewport, RID());
 			RenderingServer::get_singleton()->viewport_remove_canvas(viewport, current_canvas);
-#ifndef PHYSICS_2D_DISABLED
-			if (contact_2d_debug.is_valid()) {
-				RenderingServer::get_singleton()->free_rid(contact_2d_debug);
-				contact_2d_debug = RID();
-			}
-#endif // PHYSICS_2D_DISABLED
 
-#ifndef PHYSICS_3D_DISABLED
-			if (contact_3d_debug_multimesh.is_valid()) {
-				RenderingServer::get_singleton()->free_rid(contact_3d_debug_multimesh);
-				RenderingServer::get_singleton()->free_rid(contact_3d_debug_instance);
-				contact_3d_debug_instance = RID();
-				contact_3d_debug_multimesh = RID();
-			}
-#endif // PHYSICS_3D_DISABLED
 
 			remove_from_group("_viewports");
 			set_physics_process_internal(false);
@@ -708,42 +667,6 @@ void Viewport::_notification(int p_what) {
 		} break;
 #endif // XR_DISABLED
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-		case NOTIFICATION_INTERNAL_PHYSICS_PROCESS: {
-			if (!get_tree()) {
-				return;
-			}
-
-#ifndef PHYSICS_2D_DISABLED
-			if (get_tree()->is_debugging_collisions_hint() && contact_2d_debug.is_valid()) {
-				RenderingServer::get_singleton()->canvas_item_clear(contact_2d_debug);
-				RenderingServer::get_singleton()->canvas_item_set_draw_index(contact_2d_debug, 0xFFFFF); //very high index
-
-				Vector<Vector2> points = PhysicsServer2D::get_singleton()->space_get_contacts(find_world_2d()->get_space());
-				int point_count = PhysicsServer2D::get_singleton()->space_get_contact_count(find_world_2d()->get_space());
-				Color ccol = get_tree()->get_debug_collision_contact_color();
-
-				for (int i = 0; i < point_count; i++) {
-					RenderingServer::get_singleton()->canvas_item_add_rect(contact_2d_debug, Rect2(points[i] - Vector2(2, 2), Vector2(5, 5)), ccol);
-				}
-			}
-#endif // PHYSICS_2D_DISABLED
-#ifndef PHYSICS_3D_DISABLED
-			if (get_tree()->is_debugging_collisions_hint() && contact_3d_debug_multimesh.is_valid()) {
-				Vector<Vector3> points = PhysicsServer3D::get_singleton()->space_get_contacts(find_world_3d()->get_space());
-				int point_count = PhysicsServer3D::get_singleton()->space_get_contact_count(find_world_3d()->get_space());
-
-				RS::get_singleton()->multimesh_set_visible_instances(contact_3d_debug_multimesh, point_count);
-
-				for (int i = 0; i < point_count; i++) {
-					Transform3D point_transform;
-					point_transform.origin = points[i];
-					RS::get_singleton()->multimesh_instance_set_transform(contact_3d_debug_multimesh, i, point_transform);
-				}
-			}
-#endif // PHYSICS_3D_DISABLED
-		} break;
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
 		case NOTIFICATION_VP_MOUSE_ENTER: {
 			gui.mouse_in_viewport = true;
@@ -776,308 +699,6 @@ void Viewport::_notification(int p_what) {
 	}
 }
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-void Viewport::_process_picking() {
-	if (!is_inside_tree()) {
-		return;
-	}
-	if (!physics_object_picking) {
-		return;
-	}
-	if (Object::cast_to<Window>(this) && Input::get_singleton()->get_mouse_mode() == Input::MouseMode::MOUSE_MODE_CAPTURED) {
-		return;
-	}
-	if (!gui.mouse_in_viewport || gui.subwindow_over) {
-		// Clear picking events if the mouse has left the viewport or is over an embedded window.
-		// These are locations, that are expected to not trigger physics picking.
-		physics_picking_events.clear();
-		return;
-	}
-#ifndef XR_DISABLED
-	if (use_xr) {
-		if (XRServer::get_singleton() != nullptr) {
-			Ref<XRInterface> xr_interface = XRServer::get_singleton()->get_primary_interface();
-			if (xr_interface.is_valid() && xr_interface->is_initialized() && xr_interface->get_view_count() > 1) {
-				WARN_PRINT_ONCE("Object picking can't be used when stereo rendering, this will be turned off!");
-				physics_object_picking = false; // don't try again.
-				return;
-			}
-		}
-	}
-#endif // XR_DISABLED
-
-	_drop_physics_mouseover(true);
-
-#ifndef PHYSICS_3D_DISABLED
-	Vector2 last_pos(1e20, 1e20);
-	CollisionObject3D *last_object = nullptr;
-	ObjectID last_id;
-	PhysicsDirectSpaceState3D::RayResult result;
-#endif // PHYSICS_3D_DISABLED
-
-#ifndef PHYSICS_2D_DISABLED
-	PhysicsDirectSpaceState2D *ss2d = PhysicsServer2D::get_singleton()->space_get_direct_state(find_world_2d()->get_space());
-#endif // PHYSICS_2D_DISABLED
-
-	SubViewportContainer *parent_svc = Object::cast_to<SubViewportContainer>(get_parent());
-	bool parent_ignore_mouse = (parent_svc && parent_svc->get_mouse_filter_with_override() == Control::MOUSE_FILTER_IGNORE);
-	bool create_passive_hover_event = true;
-	if (gui.mouse_over.is_valid() || parent_ignore_mouse) {
-		// When the mouse is over a Control node, passive hovering would cause input events for Colliders, that are behind Control nodes.
-		// When parent SubViewportContainer ignores mouse, that setting should be respected.
-		create_passive_hover_event = false;
-	} else {
-		for (const Ref<InputEvent> &e : physics_picking_events) {
-			Ref<InputEventMouse> m = e;
-			if (m.is_valid()) {
-				// A mouse event exists, so passive hovering isn't necessary.
-				create_passive_hover_event = false;
-				break;
-			}
-		}
-	}
-
-	if (create_passive_hover_event) {
-		// Create a mouse motion event. This is necessary because objects or camera may have moved.
-		// While this extra event is sent, it is checked if both camera and last object and last ID did not move.
-		// If nothing changed, the event is discarded to avoid flooding with unnecessary motion events every frame.
-		Ref<InputEventMouseMotion> mm;
-		mm.instantiate();
-
-		mm->set_device(InputEvent::DEVICE_ID_INTERNAL);
-		mm->set_position(get_mouse_position());
-		mm->set_global_position(mm->get_position());
-		mm->set_alt_pressed(Input::get_singleton()->is_key_pressed(Key::ALT));
-		mm->set_shift_pressed(Input::get_singleton()->is_key_pressed(Key::SHIFT));
-		mm->set_ctrl_pressed(Input::get_singleton()->is_key_pressed(Key::CTRL));
-		mm->set_meta_pressed(Input::get_singleton()->is_key_pressed(Key::META));
-		mm->set_button_mask(Input::get_singleton()->get_mouse_button_mask());
-		physics_picking_events.push_back(mm);
-	}
-
-	while (physics_picking_events.size()) {
-		local_input_handled = false;
-		if (!handle_input_locally) {
-			Viewport *vp = this;
-			while (!Object::cast_to<Window>(vp) && vp->get_parent()) {
-				vp = vp->get_parent()->get_viewport();
-			}
-			vp->local_input_handled = false;
-		}
-
-		Ref<InputEvent> ev = physics_picking_events.front()->get();
-		physics_picking_events.pop_front();
-
-		Vector2 pos;
-		bool is_mouse = false;
-
-		Ref<InputEventMouseMotion> mm = ev;
-
-		if (mm.is_valid()) {
-			pos = mm->get_position();
-			is_mouse = true;
-		}
-
-		Ref<InputEventMouseButton> mb = ev;
-
-		if (mb.is_valid()) {
-			pos = mb->get_position();
-			is_mouse = true;
-		}
-
-		Ref<InputEventScreenDrag> sd = ev;
-
-		if (sd.is_valid()) {
-			pos = sd->get_position();
-		}
-
-		Ref<InputEventScreenTouch> st = ev;
-
-		if (st.is_valid()) {
-			pos = st->get_position();
-		}
-
-#ifndef PHYSICS_2D_DISABLED
-		if (ss2d) {
-			// Send to 2D.
-
-			uint64_t frame = get_tree()->get_frame();
-
-			PhysicsDirectSpaceState2D::ShapeResult res[64];
-			for (const CanvasLayer *E : canvas_layers) {
-				Transform2D canvas_layer_transform;
-				ObjectID canvas_layer_id;
-				if (E) {
-					// A descendant CanvasLayer.
-					canvas_layer_transform = E->get_final_transform();
-					canvas_layer_id = E->get_instance_id();
-				} else {
-					// This Viewport's builtin canvas.
-					canvas_layer_transform = get_canvas_transform();
-					canvas_layer_id = ObjectID();
-				}
-
-				Vector2 point = canvas_layer_transform.affine_inverse().xform(pos);
-
-				PhysicsDirectSpaceState2D::PointParameters point_params;
-				point_params.position = point;
-				point_params.canvas_instance_id = canvas_layer_id;
-				point_params.collide_with_areas = true;
-				point_params.pick_point = true;
-
-				int rc = ss2d->intersect_point(point_params, res, 64);
-				if (physics_object_picking_sort) {
-					struct ComparatorCollisionObjects {
-						bool operator()(const PhysicsDirectSpaceState2D::ShapeResult &p_a, const PhysicsDirectSpaceState2D::ShapeResult &p_b) const {
-							CollisionObject2D *a = Object::cast_to<CollisionObject2D>(p_a.collider);
-							CollisionObject2D *b = Object::cast_to<CollisionObject2D>(p_b.collider);
-							if (!a || !b) {
-								return false;
-							}
-							int za = a->get_effective_z_index();
-							int zb = b->get_effective_z_index();
-							if (za != zb) {
-								return zb < za;
-							}
-							return a->is_greater_than(b);
-						}
-					};
-					SortArray<PhysicsDirectSpaceState2D::ShapeResult, ComparatorCollisionObjects> sorter;
-					sorter.sort(res, rc);
-				}
-				for (int i = 0; i < rc; i++) {
-					if (is_input_handled()) {
-						break;
-					}
-					if (res[i].collider_id.is_valid() && res[i].collider) {
-						CollisionObject2D *co = Object::cast_to<CollisionObject2D>(res[i].collider);
-						if (co && co->can_process()) {
-							bool send_event = true;
-							if (is_mouse) {
-								HashMap<ObjectID, uint64_t>::Iterator F = physics_2d_mouseover.find(res[i].collider_id);
-								if (!F) {
-									physics_2d_mouseover.insert(res[i].collider_id, frame);
-									co->_mouse_enter();
-								} else {
-									F->value = frame;
-									// It was already hovered, so don't send the event if it's faked.
-									if (mm.is_valid() && mm->get_device() == InputEvent::DEVICE_ID_INTERNAL) {
-										send_event = false;
-									}
-								}
-								HashMap<Pair<ObjectID, int>, uint64_t>::Iterator SF = physics_2d_shape_mouseover.find(Pair(res[i].collider_id, res[i].shape));
-								if (!SF) {
-									physics_2d_shape_mouseover.insert(Pair(res[i].collider_id, res[i].shape), frame);
-									co->_mouse_shape_enter(res[i].shape);
-								} else {
-									SF->value = frame;
-								}
-							}
-
-							if (send_event) {
-								co->_input_event_call(this, ev, res[i].shape);
-							}
-
-							if (physics_object_picking_first_only) {
-								break;
-							}
-						}
-					}
-				}
-			}
-
-			if (is_mouse) {
-				_cleanup_mouseover_colliders(false, false, frame);
-			}
-		}
-#endif // PHYSICS_2D_DISABLED
-
-#ifndef PHYSICS_3D_DISABLED
-		if (physics_object_picking_first_only && is_input_handled()) {
-			continue;
-		}
-
-		CollisionObject3D *capture_object = nullptr;
-		if (physics_object_capture.is_valid()) {
-			capture_object = ObjectDB::get_instance<CollisionObject3D>(physics_object_capture);
-			if (!capture_object || !capture_object->is_inside_tree() || !camera_3d || (mb.is_valid() && mb->get_button_index() == MouseButton::LEFT && !mb->is_pressed())) {
-				physics_object_capture = ObjectID();
-			} else {
-				last_id = physics_object_capture;
-				last_object = capture_object;
-			}
-		}
-
-		if (pos == last_pos) {
-			if (last_id.is_valid()) {
-				CollisionObject3D *current_last_object = ObjectDB::get_instance<CollisionObject3D>(last_id);
-				if (current_last_object && current_last_object == last_object && current_last_object->is_inside_tree()) {
-					_collision_object_3d_input_event(current_last_object, camera_3d, ev, result.position, result.normal, result.shape);
-					if (current_last_object->get_capture_input_on_drag() && mb.is_valid() && mb->get_button_index() == MouseButton::LEFT && mb->is_pressed()) {
-						physics_object_capture = last_id;
-					}
-				} else {
-					last_id = ObjectID();
-					last_object = nullptr;
-				}
-			}
-		} else {
-			if (camera_3d) {
-				Vector3 from = camera_3d->project_ray_origin(pos);
-				Vector3 dir = camera_3d->project_ray_normal(pos);
-				real_t depth_far = camera_3d->get_far();
-
-				PhysicsDirectSpaceState3D *space = PhysicsServer3D::get_singleton()->space_get_direct_state(find_world_3d()->get_space());
-				if (space) {
-					PhysicsDirectSpaceState3D::RayParameters ray_params;
-					ray_params.from = from;
-					ray_params.to = from + dir * depth_far;
-					ray_params.collide_with_areas = true;
-					ray_params.pick_ray = true;
-
-					bool col = space->intersect_ray(ray_params, result);
-					ObjectID new_collider;
-					CollisionObject3D *co = col ? Object::cast_to<CollisionObject3D>(result.collider) : nullptr;
-					if (co && co->can_process()) {
-						new_collider = result.collider_id;
-						if (!capture_object) {
-							last_object = co;
-							last_id = result.collider_id;
-							if (co->get_capture_input_on_drag() && mb.is_valid() && mb->get_button_index() == MouseButton::LEFT && mb->is_pressed()) {
-								physics_object_capture = last_id;
-							}
-						}
-					}
-
-					if (is_mouse && new_collider != physics_object_over) {
-						if (physics_object_over.is_valid()) {
-							CollisionObject3D *previous_co = ObjectDB::get_instance<CollisionObject3D>(physics_object_over);
-							if (previous_co && previous_co->is_inside_tree()) {
-								previous_co->_mouse_exit();
-							}
-						}
-
-						if (new_collider.is_valid()) {
-							DEV_ASSERT(co);
-							co->_mouse_enter();
-						}
-
-						physics_object_over = new_collider;
-					}
-					if (capture_object) {
-						_collision_object_3d_input_event(capture_object, camera_3d, ev, result.position, result.normal, result.shape);
-					} else if (new_collider.is_valid()) {
-						_collision_object_3d_input_event(co, camera_3d, ev, result.position, result.normal, result.shape);
-					}
-				}
-
-				last_pos = pos;
-			}
-		}
-#endif // PHYSICS_3D_DISABLED
-	}
-}
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
 RID Viewport::get_viewport_rid() const {
 	ERR_READ_THREAD_GUARD_V(RID());
@@ -2774,25 +2395,7 @@ void Viewport::_drop_mouse_focus() {
 }
 
 void Viewport::_drop_physics_mouseover(bool p_paused_only) {
-#ifndef PHYSICS_2D_DISABLED
-	_cleanup_mouseover_colliders(true, p_paused_only);
-#endif // PHYSICS_2D_DISABLED
 
-#ifndef PHYSICS_3D_DISABLED
-	if (physics_object_over.is_valid()) {
-		CollisionObject3D *co = ObjectDB::get_instance<CollisionObject3D>(physics_object_over);
-		if (co) {
-			if (!co->is_inside_tree()) {
-				physics_object_over = ObjectID();
-				physics_object_capture = ObjectID();
-			} else if (!(p_paused_only && co->can_process())) {
-				co->_mouse_exit();
-				physics_object_over = ObjectID();
-				physics_object_capture = ObjectID();
-			}
-		}
-	}
-#endif // PHYSICS_3D_DISABLED
 }
 
 void Viewport::_gui_grab_click_focus(Control *p_control) {
@@ -3633,19 +3236,6 @@ void Viewport::_push_unhandled_input_internal(const Ref<InputEvent> &p_event) {
 		get_tree()->_call_input_pause(unhandled_input_group, SceneTree::CALL_INPUT_TYPE_UNHANDLED_INPUT, p_event, this);
 	}
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	if (physics_object_picking && !is_input_handled()) {
-		if (Input::get_singleton()->get_mouse_mode() != Input::MouseMode::MOUSE_MODE_CAPTURED &&
-				(Object::cast_to<InputEventMouse>(*p_event) ||
-						Object::cast_to<InputEventScreenDrag>(*p_event) ||
-						Object::cast_to<InputEventScreenTouch>(*p_event)
-
-								)) {
-			physics_picking_events.push_back(p_event);
-			set_input_as_handled();
-		}
-	}
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 }
 
 void Viewport::notify_mouse_entered() {
@@ -3664,43 +3254,6 @@ void Viewport::notify_mouse_exited() {
 	_mouse_leave_viewport();
 }
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-void Viewport::set_physics_object_picking(bool p_enable) {
-	ERR_MAIN_THREAD_GUARD;
-	physics_object_picking = p_enable;
-	if (physics_object_picking) {
-		add_to_group("_picking_viewports");
-	} else {
-		physics_picking_events.clear();
-		if (is_in_group("_picking_viewports")) {
-			remove_from_group("_picking_viewports");
-		}
-	}
-}
-
-bool Viewport::get_physics_object_picking() {
-	ERR_READ_THREAD_GUARD_V(false);
-	return physics_object_picking;
-}
-
-void Viewport::set_physics_object_picking_sort(bool p_enable) {
-	ERR_MAIN_THREAD_GUARD;
-	physics_object_picking_sort = p_enable;
-}
-
-bool Viewport::get_physics_object_picking_sort() {
-	ERR_READ_THREAD_GUARD_V(false);
-	return physics_object_picking_sort;
-}
-
-void Viewport::set_physics_object_picking_first_only(bool p_enable) {
-	physics_object_picking_first_only = p_enable;
-}
-
-bool Viewport::get_physics_object_picking_first_only() {
-	return physics_object_picking_first_only;
-}
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
 Vector2 Viewport::get_camera_coords(const Vector2 &p_viewport_coords) const {
 	ERR_READ_THREAD_GUARD_V(Vector2());
@@ -4486,77 +4039,6 @@ void Viewport::_camera_2d_set(Camera2D *p_camera_2d) {
 	camera_2d = p_camera_2d;
 }
 
-#ifndef PHYSICS_2D_DISABLED
-void Viewport::_cleanup_mouseover_colliders(bool p_clean_all_frames, bool p_paused_only, uint64_t p_frame_reference) {
-	List<ObjectID> to_erase;
-	List<ObjectID> to_mouse_exit;
-
-	for (const KeyValue<ObjectID, uint64_t> &E : physics_2d_mouseover) {
-		if (!p_clean_all_frames && E.value == p_frame_reference) {
-			continue;
-		}
-
-		Object *o = ObjectDB::get_instance(E.key);
-		if (o) {
-			CollisionObject2D *co = Object::cast_to<CollisionObject2D>(o);
-			if (co && co->is_inside_tree()) {
-				if (p_clean_all_frames && p_paused_only && co->can_process()) {
-					continue;
-				}
-				to_mouse_exit.push_back(E.key);
-			}
-		}
-		to_erase.push_back(E.key);
-	}
-
-	while (to_erase.size()) {
-		physics_2d_mouseover.erase(to_erase.front()->get());
-		to_erase.pop_front();
-	}
-
-	// Per-shape.
-	List<Pair<ObjectID, int>> shapes_to_erase;
-	List<Pair<ObjectID, int>> shapes_to_mouse_exit;
-
-	for (KeyValue<Pair<ObjectID, int>, uint64_t> &E : physics_2d_shape_mouseover) {
-		if (!p_clean_all_frames && E.value == p_frame_reference) {
-			continue;
-		}
-
-		Object *o = ObjectDB::get_instance(E.key.first);
-		if (o) {
-			CollisionObject2D *co = Object::cast_to<CollisionObject2D>(o);
-			if (co && co->is_inside_tree()) {
-				if (p_clean_all_frames && p_paused_only && co->can_process()) {
-					continue;
-				}
-				shapes_to_mouse_exit.push_back(E.key);
-			}
-		}
-		shapes_to_erase.push_back(E.key);
-	}
-
-	while (shapes_to_erase.size()) {
-		physics_2d_shape_mouseover.erase(shapes_to_erase.front()->get());
-		shapes_to_erase.pop_front();
-	}
-
-	while (to_mouse_exit.size()) {
-		Object *o = ObjectDB::get_instance(to_mouse_exit.front()->get());
-		CollisionObject2D *co = Object::cast_to<CollisionObject2D>(o);
-		co->_mouse_exit();
-		to_mouse_exit.pop_front();
-	}
-
-	while (shapes_to_mouse_exit.size()) {
-		Pair<ObjectID, int> e = shapes_to_mouse_exit.front()->get();
-		Object *o = ObjectDB::get_instance(e.first);
-		CollisionObject2D *co = Object::cast_to<CollisionObject2D>(o);
-		co->_mouse_shape_exit(e.second);
-		shapes_to_mouse_exit.pop_front();
-	}
-}
-#endif // PHYSICS_2D_DISABLED
 
 AudioListener2D *Viewport::get_audio_listener_2d() const {
 	ERR_READ_THREAD_GUARD_V(nullptr);
@@ -4712,32 +4194,6 @@ void Viewport::_audio_listener_3d_make_next_current(AudioListener3D *p_exclude) 
 	}
 }
 
-#ifndef PHYSICS_3D_DISABLED
-void Viewport::_collision_object_3d_input_event(CollisionObject3D *p_object, Camera3D *p_camera, const Ref<InputEvent> &p_input_event, const Vector3 &p_pos, const Vector3 &p_normal, int p_shape) {
-	ERR_FAIL_NULL(p_object);
-	ERR_FAIL_NULL(p_camera);
-	if (!p_object->is_inside_tree() || !p_camera->is_inside_tree()) {
-		physics_last_id = ObjectID();
-		return;
-	}
-
-	Transform3D object_transform = p_object->get_global_transform();
-	Transform3D camera_transform = p_camera->get_global_transform();
-	ObjectID id = p_object->get_instance_id();
-
-	// Avoid sending the fake event unnecessarily if nothing really changed in the context.
-	if (object_transform == physics_last_object_transform && camera_transform == physics_last_camera_transform && physics_last_id == id) {
-		Ref<InputEventMouseMotion> mm = p_input_event;
-		if (mm.is_valid() && mm->get_device() == InputEvent::DEVICE_ID_INTERNAL) {
-			return; // Discarded.
-		}
-	}
-	p_object->_input_event_call(camera_3d, p_input_event, p_pos, p_normal, p_shape);
-	physics_last_object_transform = object_transform;
-	physics_last_camera_transform = camera_transform;
-	physics_last_id = id;
-}
-#endif // PHYSICS_3D_DISABLED
 
 Camera3D *Viewport::get_camera_3d() const {
 	ERR_READ_THREAD_GUARD_V(nullptr);
@@ -5200,14 +4656,6 @@ void Viewport::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("get_texture"), &Viewport::get_texture);
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	ClassDB::bind_method(D_METHOD("set_physics_object_picking", "enable"), &Viewport::set_physics_object_picking);
-	ClassDB::bind_method(D_METHOD("get_physics_object_picking"), &Viewport::get_physics_object_picking);
-	ClassDB::bind_method(D_METHOD("set_physics_object_picking_sort", "enable"), &Viewport::set_physics_object_picking_sort);
-	ClassDB::bind_method(D_METHOD("get_physics_object_picking_sort"), &Viewport::get_physics_object_picking_sort);
-	ClassDB::bind_method(D_METHOD("set_physics_object_picking_first_only", "enable"), &Viewport::set_physics_object_picking_first_only);
-	ClassDB::bind_method(D_METHOD("get_physics_object_picking_first_only"), &Viewport::get_physics_object_picking_first_only);
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
 	ClassDB::bind_method(D_METHOD("get_viewport_rid"), &Viewport::get_viewport_rid);
 	ClassDB::bind_method(D_METHOD("push_text_input", "text"), &Viewport::push_text_input);
@@ -5290,9 +4738,6 @@ void Viewport::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_mesh_lod_threshold", "pixels"), &Viewport::set_mesh_lod_threshold);
 	ClassDB::bind_method(D_METHOD("get_mesh_lod_threshold"), &Viewport::get_mesh_lod_threshold);
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	ClassDB::bind_method(D_METHOD("_process_picking"), &Viewport::_process_picking);
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
 	ClassDB::bind_method(D_METHOD("set_as_audio_listener_2d", "enable"), &Viewport::set_as_audio_listener_2d);
 	ClassDB::bind_method(D_METHOD("is_audio_listener_2d"), &Viewport::is_audio_listener_2d);
@@ -5387,12 +4832,6 @@ void Viewport::_bind_methods() {
 #ifndef _3D_DISABLED
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "audio_listener_enable_3d"), "set_as_audio_listener_3d", "is_audio_listener_3d");
 #endif // _3D_DISABLED
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	ADD_GROUP("Physics", "physics_");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "physics_object_picking"), "set_physics_object_picking", "get_physics_object_picking");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "physics_object_picking_sort"), "set_physics_object_picking_sort", "get_physics_object_picking_sort");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "physics_object_picking_first_only"), "set_physics_object_picking_first_only", "get_physics_object_picking_first_only");
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 	ADD_GROUP("GUI", "gui_");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "gui_disable_input"), "set_disable_input", "is_input_disabled");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "gui_snap_controls_to_pixels"), "set_snap_controls_to_pixels", "is_snap_controls_to_pixels_enabled");

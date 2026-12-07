@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneCamera" inherits="Camera3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		The camera of a cutscene.
+	</brief_description>
+	<description>
+		Key where it is and where it looks in Keys. A cut makes the picture jump instead of moving.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

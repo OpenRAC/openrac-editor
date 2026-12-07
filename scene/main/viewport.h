@@ -275,17 +275,6 @@ private:
 	bool snap_2d_transforms_to_pixel = false;
 	bool snap_2d_vertices_to_pixel = false;
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	bool physics_object_picking = false;
-	bool physics_object_picking_sort = false;
-	bool physics_object_picking_first_only = false;
-	List<Ref<InputEvent>> physics_picking_events;
-	ObjectID physics_object_capture;
-	ObjectID physics_object_over;
-	Transform3D physics_last_object_transform;
-	Transform3D physics_last_camera_transform;
-	ObjectID physics_last_id;
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
 	bool handle_input_locally = true;
 	bool local_input_handled = false;
@@ -526,9 +515,6 @@ protected:
 	bool _is_size_allocated() const;
 
 	void _notification(int p_what);
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	void _process_picking();
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 	static void _bind_methods();
 #ifndef DISABLE_DEPRECATED
 	static void _bind_compatibility_methods();
@@ -647,14 +633,6 @@ public:
 	Point2 wrap_mouse_in_rect(const Vector2 &p_relative, const Rect2 &p_rect);
 	virtual void update_mouse_cursor_state();
 
-#if !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
-	void set_physics_object_picking(bool p_enable);
-	bool get_physics_object_picking();
-	void set_physics_object_picking_sort(bool p_enable);
-	bool get_physics_object_picking_sort();
-	void set_physics_object_picking_first_only(bool p_enable);
-	bool get_physics_object_picking_first_only();
-#endif // !defined(PHYSICS_2D_DISABLED) || !defined(PHYSICS_3D_DISABLED)
 
 	Variant gui_get_drag_data() const;
 	String gui_get_drag_description() const;
@@ -803,14 +781,6 @@ public:
 #endif // DEBUG_ENABLED
 
 private:
-#ifndef PHYSICS_2D_DISABLED
-	// Collider to frame
-	HashMap<ObjectID, uint64_t> physics_2d_mouseover;
-	// Collider & shape to frame
-	HashMap<Pair<ObjectID, int>, uint64_t> physics_2d_shape_mouseover;
-	// Cleans up colliders corresponding to old frames or all of them.
-	void _cleanup_mouseover_colliders(bool p_clean_all_frames, bool p_paused_only, uint64_t p_frame_reference = 0);
-#endif // PHYSICS_2D_DISABLED
 
 public:
 	AudioListener2D *get_audio_listener_2d() const;
@@ -838,9 +808,6 @@ private:
 	void _audio_listener_3d_remove(AudioListener3D *p_listener);
 	void _audio_listener_3d_make_next_current(AudioListener3D *p_exclude);
 
-#ifndef PHYSICS_3D_DISABLED
-	void _collision_object_3d_input_event(CollisionObject3D *p_object, Camera3D *p_camera, const Ref<InputEvent> &p_input_event, const Vector3 &p_pos, const Vector3 &p_normal, int p_shape);
-#endif // PHYSICS_3D_DISABLED
 
 	friend class Camera3D;
 	Camera3D *camera_3d = nullptr;

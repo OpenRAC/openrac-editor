@@ -316,9 +316,6 @@ def configure(env: "SConsEnvironment"):
     if not env["builtin_pcre2"]:
         env.ParseConfig("pkg-config libpcre2-32 --cflags --libs")
 
-    if not env["builtin_recastnavigation"]:
-        env.ParseConfig("pkg-config recastnavigation --cflags --libs")
-
     if not env["builtin_embree"] and env["arch"] in ["x86_64", "arm64"]:
         # No pkgconfig file so far, hardcode expected lib name.
         env.Append(LIBS=["embree4"])

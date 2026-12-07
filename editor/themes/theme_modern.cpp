@@ -2894,11 +2894,4 @@ void ThemeModern::populate_editor_styles(const Ref<EditorTheme> &p_theme, Editor
 			p_theme->set_stylebox(SceneStringName(panel), "GraphBlendSpace", bs_panel_style);
 		}
 	}
-
-	// TileSet editor.
-	// This editor is using Tree panel for the panel container of expanded view, while the theme
-	// needs trees to be transparent, so it needs to have its own style.
-	Ref<StyleBoxFlat> tile_expand_style = p_config.base_style->duplicate();
-	tile_expand_style->set_corner_radius_all(0);
-	p_theme->set_stylebox("expand_panel", "TileSetEditor", tile_expand_style);
 }

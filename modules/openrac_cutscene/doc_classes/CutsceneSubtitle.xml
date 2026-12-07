@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneSubtitle" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A line of text at the bottom of the screen.
+	</brief_description>
+	<description>
+		Write it in each language of the disc.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

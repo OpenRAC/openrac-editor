@@ -377,13 +377,6 @@ void SceneTreeDock::_perform_create_audio_stream_players(const Vector<String> &p
 	ERR_FAIL_NULL(p_parent);
 
 	StringName node_type = "AudioStreamPlayer";
-	if (Input::get_singleton()->is_key_pressed(Key::SHIFT)) {
-		if (Object::cast_to<Node2D>(p_parent)) {
-			node_type = "AudioStreamPlayer2D";
-		} else if (Object::cast_to<Node3D>(p_parent)) {
-			node_type = "AudioStreamPlayer3D";
-		}
-	}
 
 	Vector<Node *> nodes;
 	bool error = false;
@@ -622,11 +615,6 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				break;
 			}
 
-			if (reset_create_dialog && !p_confirm_override) {
-				create_dialog->set_base_type("Node");
-				reset_create_dialog = false;
-			}
-
 			// Prefer nodes that inherit from the current scene root.
 			Node *current_edited_scene_root = EditorNode::get_singleton()->get_edited_scene();
 			if (current_edited_scene_root) {
@@ -786,11 +774,6 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 
 			if (!_validate_no_instance_selected(full_selection)) {
 				break;
-			}
-
-			if (reset_create_dialog) {
-				create_dialog->set_base_type("Node");
-				reset_create_dialog = false;
 			}
 
 			Node *selected = scene_tree->get_selected();
@@ -3862,12 +3845,6 @@ void SceneTreeDock::_focus_node() {
 
 	Node3DEditorPlugin *editor = Object::cast_to<Node3DEditorPlugin>(editor_data->get_editor_by_name("3D"));
 	editor->get_spatial_editor()->get_editor_viewport(0)->focus_selection();
-}
-
-void SceneTreeDock::open_add_child_dialog() {
-	create_dialog->set_base_type("CanvasItem");
-	_tool_selected(TOOL_NEW, true);
-	reset_create_dialog = true;
 }
 
 void SceneTreeDock::open_instance_child_dialog() {

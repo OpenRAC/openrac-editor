@@ -2546,7 +2546,4 @@ void ThemeClassic::populate_editor_styles(const Ref<EditorTheme> &p_theme, Edito
 			p_theme->set_stylebox(SceneStringName(panel), "GraphBlendSpace", bs_panel_style);
 		}
 	}
-
-	// TileSet editor.
-	p_theme->set_stylebox("expand_panel", "TileSetEditor", p_config.tree_panel_style);
 }

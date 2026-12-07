@@ -41,11 +41,6 @@
 #include "core/config/engine.h"
 #include "core/object/class_db.h"
 
-#ifndef PHYSICS_3D_DISABLED
-#include "extensions/physics/gltf_document_extension_physics.h"
-#include "extensions/physics/gltf_physics_body.h"
-#include "extensions/physics/gltf_physics_shape.h"
-#endif // PHYSICS_3D_DISABLED
 
 #ifdef TOOLS_ENABLED
 #include "editor/editor_import_blend_runner.h"
@@ -122,10 +117,6 @@ void initialize_gltf_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(GLTFMesh);
 		GDREGISTER_CLASS(GLTFNode);
 		GDREGISTER_CLASS(GLTFObjectModelProperty);
-#ifndef PHYSICS_3D_DISABLED
-		GDREGISTER_CLASS(GLTFPhysicsBody);
-		GDREGISTER_CLASS(GLTFPhysicsShape);
-#endif // PHYSICS_3D_DISABLED
 		GDREGISTER_CLASS(GLTFSkeleton);
 		GDREGISTER_CLASS(GLTFSkin);
 		GDREGISTER_CLASS(GLTFSpecGloss);
@@ -133,10 +124,6 @@ void initialize_gltf_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(GLTFTexture);
 		GDREGISTER_CLASS(GLTFTextureSampler);
 // Register GLTFDocumentExtension classes with GLTFDocument.
-#ifndef PHYSICS_3D_DISABLED
-		// Ensure physics is first in this list so that physics nodes are created before other nodes.
-		GLTF_REGISTER_DOCUMENT_EXTENSION(GLTFDocumentExtensionPhysics);
-#endif // PHYSICS_3D_DISABLED
 		GLTF_REGISTER_DOCUMENT_EXTENSION(GLTFDocumentExtensionTextureKTX);
 		GLTF_REGISTER_DOCUMENT_EXTENSION(GLTFDocumentExtensionTextureWebP);
 		bool is_editor = Engine::get_singleton()->is_editor_hint();

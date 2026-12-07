@@ -259,10 +259,6 @@ opts.Add("import_env_vars", "A comma-separated list of environment variables to 
 opts.Add(BoolVariable("disable_exceptions", "Force disabling exception handling code", True))
 opts.Add(BoolVariable("disable_3d", "Disable 3D nodes for a smaller executable", False))
 opts.Add(BoolVariable("disable_advanced_gui", "Disable advanced GUI nodes and behaviors", False))
-opts.Add(BoolVariable("disable_physics_2d", "Disable 2D physics nodes and server", False))
-opts.Add(BoolVariable("disable_physics_3d", "Disable 3D physics nodes and server", False))
-opts.Add(BoolVariable("disable_navigation_2d", "Disable 2D navigation features", False))
-opts.Add(BoolVariable("disable_navigation_3d", "Disable 3D navigation features", False))
 opts.Add(BoolVariable("disable_xr", "Disable XR nodes and server", False))
 opts.Add(BoolVariable("disable_overrides", "Disable project settings overrides (override.cfg)", False))
 opts.Add(
@@ -335,7 +331,6 @@ opts.Add(BoolVariable("builtin_miniupnpc", "Use the built-in miniupnpc library",
 opts.Add(BoolVariable("builtin_openxr", "Use the built-in OpenXR library", True))
 opts.Add(BoolVariable("builtin_pcre2", "Use the built-in PCRE2 library", True))
 opts.Add(BoolVariable("builtin_pcre2_with_jit", "Use JIT compiler for the built-in PCRE2 library", True))
-opts.Add(BoolVariable("builtin_recastnavigation", "Use the built-in Recast navigation library", True))
 opts.Add(BoolVariable("builtin_rvo2_2d", "Use the built-in RVO2 2D library", True))
 opts.Add(BoolVariable("builtin_rvo2_3d", "Use the built-in RVO2 3D library", True))
 opts.Add(BoolVariable("builtin_xatlas", "Use the built-in xatlas library", True))
@@ -1052,10 +1047,6 @@ if env.editor_build:
     for disable_opt in [
         "disable_3d",
         "disable_advanced_gui",
-        "disable_physics_2d",
-        "disable_physics_3d",
-        "disable_navigation_2d",
-        "disable_navigation_3d",
     ]:
         if env[disable_opt]:
             unsupported_opts.append(disable_opt)
@@ -1069,19 +1060,9 @@ if env.editor_build:
 
 if env["disable_3d"]:
     env.Append(CPPDEFINES=["_3D_DISABLED"])
-    env["disable_navigation_3d"] = True
-    env["disable_physics_3d"] = True
     env["disable_xr"] = True
 if env["disable_advanced_gui"]:
     env.Append(CPPDEFINES=["ADVANCED_GUI_DISABLED"])
-if env["disable_physics_2d"]:
-    env.Append(CPPDEFINES=["PHYSICS_2D_DISABLED"])
-if env["disable_physics_3d"]:
-    env.Append(CPPDEFINES=["PHYSICS_3D_DISABLED"])
-if env["disable_navigation_2d"]:
-    env.Append(CPPDEFINES=["NAVIGATION_2D_DISABLED"])
-if env["disable_navigation_3d"]:
-    env.Append(CPPDEFINES=["NAVIGATION_3D_DISABLED"])
 if env["disable_xr"]:
     env.Append(CPPDEFINES=["XR_DISABLED"])
 if env["minizip"]:

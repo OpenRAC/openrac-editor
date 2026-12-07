@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneSound" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A voice line, music or sound in a cutscene.
+	</brief_description>
+	<description>
+		Pick a sound file, or one of the hero's own sounds.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

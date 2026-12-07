@@ -76,11 +76,6 @@ class SceneImportSettingsData : public Object {
 
 			current[p_name] = p_value;
 
-			// SceneImportSettings must decide if a new collider should be generated or not.
-			if (category == ResourceImporterScene::INTERNAL_IMPORT_CATEGORY_MESH_3D_NODE) {
-				SceneImportSettingsDialog::get_singleton()->request_generate_collider();
-			}
-
 			Ref<ResourceImporterScene> resource_importer_scene = SceneImportSettingsDialog::get_singleton()->get_resource_importer_scene();
 			if (category == ResourceImporterScene::INTERNAL_IMPORT_CATEGORY_MAX) {
 				if (resource_importer_scene->get_option_visibility(path, p_name, current)) {
@@ -493,13 +488,6 @@ void SceneImportSettingsDialog::_fill_scene(Node *p_node, TreeItem *p_parent_ite
 			_fill_mesh(scene_tree, mesh_node->get_mesh(), item);
 		}
 
-		// Add the collider view.
-		MeshInstance3D *collider_view = memnew(MeshInstance3D);
-		collider_view->set_name("collider_view");
-		collider_view->set_visible(false);
-		mesh_node->add_child(collider_view, true);
-		collider_view->set_owner(mesh_node);
-
 		AABB aabb = accum_xform.xform(mesh_node->get_mesh()->get_aabb());
 
 		if (first_aabb) {
@@ -574,99 +562,7 @@ void SceneImportSettingsDialog::_update_view_gizmos() {
 	if (reshow_settings) {
 		_re_import();
 		open_settings(base_path);
-		return;
 	}
-	for (const KeyValue<String, NodeData> &e : node_map) {
-		// Skip import nodes that aren't MeshInstance3D.
-		const MeshInstance3D *mesh_node = Object::cast_to<MeshInstance3D>(e.value.node);
-		if (mesh_node == nullptr || mesh_node->get_mesh().is_null()) {
-			continue;
-		}
-
-		// Determine if the mesh collider should be visible.
-		bool show_collider_view = false;
-		if (e.value.settings.has(SNAME("generate/physics"))) {
-			show_collider_view = e.value.settings[SNAME("generate/physics")];
-		}
-
-		// Get the collider_view MeshInstance3D.
-		TypedArray<Node> descendants = mesh_node->find_children("collider_view", "MeshInstance3D", false);
-		CRASH_COND_MSG(descendants.is_empty(), "This is unreachable, since the collider view is always created even when the collision is not used! If this is triggered there is a bug on the function `_fill_scene`.");
-		MeshInstance3D *collider_view = Object::cast_to<MeshInstance3D>(descendants[0].operator Object *());
-
-		// Regenerate the physics collider for this MeshInstance3D if either:
-		// - A regeneration is requested for the selected import node.
-		// - The collider is being made visible.
-		if ((generate_collider && e.key == selected_id) || (show_collider_view && !collider_view->is_visible())) {
-			// This collider_view doesn't have a mesh so we need to generate a new one.
-			Ref<ImporterMesh> mesh;
-			mesh.instantiate();
-			// ResourceImporterScene::get_collision_shapes() expects ImporterMesh, not Mesh.
-			// TODO: Duplicate code with EditorSceneFormatImporterESCN::import_scene()
-			// Consider making a utility function to convert from Mesh to ImporterMesh.
-			Ref<Mesh> mesh_3d_mesh = mesh_node->get_mesh();
-			Ref<ArrayMesh> array_mesh_3d_mesh = mesh_3d_mesh;
-			if (array_mesh_3d_mesh.is_valid()) {
-				// For the MeshInstance3D nodes, we need to convert the ArrayMesh to an ImporterMesh specially.
-				mesh->set_name(array_mesh_3d_mesh->get_name());
-				for (int32_t blend_i = 0; blend_i < array_mesh_3d_mesh->get_blend_shape_count(); blend_i++) {
-					mesh->add_blend_shape(array_mesh_3d_mesh->get_blend_shape_name(blend_i));
-				}
-				for (int32_t surface_i = 0; surface_i < array_mesh_3d_mesh->get_surface_count(); surface_i++) {
-					mesh->add_surface(array_mesh_3d_mesh->surface_get_primitive_type(surface_i),
-							array_mesh_3d_mesh->surface_get_arrays(surface_i),
-							array_mesh_3d_mesh->surface_get_blend_shape_arrays(surface_i),
-							array_mesh_3d_mesh->surface_get_lods(surface_i),
-							array_mesh_3d_mesh->surface_get_material(surface_i),
-							array_mesh_3d_mesh->surface_get_name(surface_i),
-							array_mesh_3d_mesh->surface_get_format(surface_i));
-				}
-				mesh->set_blend_shape_mode(array_mesh_3d_mesh->get_blend_shape_mode());
-			} else if (mesh_3d_mesh.is_valid()) {
-				// For the MeshInstance3D nodes, we need to convert the Mesh to an ImporterMesh specially.
-				mesh->set_name(mesh_3d_mesh->get_name());
-				for (int32_t surface_i = 0; surface_i < mesh_3d_mesh->get_surface_count(); surface_i++) {
-					mesh->add_surface(mesh_3d_mesh->surface_get_primitive_type(surface_i),
-							mesh_3d_mesh->surface_get_arrays(surface_i),
-							Array(),
-							mesh_3d_mesh->surface_get_lods(surface_i),
-							mesh_3d_mesh->surface_get_material(surface_i),
-							mesh_3d_mesh->surface_get_material(surface_i).is_valid() ? mesh_3d_mesh->surface_get_material(surface_i)->get_name() : String(),
-							mesh_3d_mesh->surface_get_format(surface_i));
-				}
-			}
-
-			// Generate the mesh collider.
-			Vector<Ref<Shape3D>> shapes = ResourceImporterScene::get_collision_shapes(mesh, e.value.settings, 1.0);
-			const Transform3D transform = ResourceImporterScene::get_collision_shapes_transform(e.value.settings);
-
-			Ref<ArrayMesh> collider_view_mesh;
-			collider_view_mesh.instantiate();
-			for (Ref<Shape3D> shape : shapes) {
-				Ref<ArrayMesh> debug_shape_mesh;
-				if (shape.is_valid()) {
-					debug_shape_mesh = shape->get_debug_mesh();
-				}
-				if (debug_shape_mesh.is_valid()) {
-					collider_view_mesh->add_surface_from_arrays(
-							debug_shape_mesh->surface_get_primitive_type(0),
-							debug_shape_mesh->surface_get_arrays(0));
-
-					collider_view_mesh->surface_set_material(
-							collider_view_mesh->get_surface_count() - 1,
-							collider_mat);
-				}
-			}
-
-			collider_view->set_mesh(collider_view_mesh);
-			collider_view->set_transform(transform);
-		}
-
-		// Set the collider visibility.
-		collider_view->set_visible(show_collider_view);
-	}
-
-	generate_collider = false;
 }
 
 void SceneImportSettingsDialog::_update_camera() {
@@ -725,10 +621,6 @@ void SceneImportSettingsDialog::_load_default_subresource_settings(HashMap<Strin
 			}
 		}
 	}
-}
-
-void SceneImportSettingsDialog::request_generate_collider() {
-	generate_collider = true;
 }
 
 void SceneImportSettingsDialog::update_view() {
@@ -855,7 +747,7 @@ void SceneImportSettingsDialog::_select(Tree *p_from, const String &p_type, cons
 	scene_import_settings_data->hide_options = false;
 	// Only AnimationLibrary and actual scenes can make use of the animation and skeleton options.
 	const bool hide_anim_and_skel_options = _resource_importer_scene->get_scene_import_type() != "PackedScene" && _resource_importer_scene->get_scene_import_type() != "AnimationLibrary";
-	// Only actual scenes can make use of the node generation options such as generating physics colliders on meshes or setting a script.
+	// Only actual scenes can make use of the node generation options such as setting a script.
 	const bool hide_node_gen_options = _resource_importer_scene->get_scene_import_type() != "PackedScene";
 
 	bones_mesh_preview->hide();
@@ -1920,13 +1812,6 @@ SceneImportSettingsDialog::SceneImportSettingsDialog() {
 		mesh_preview->hide();
 
 		material_preview.instantiate();
-	}
-
-	{
-		collider_mat.instantiate();
-		collider_mat->set_shading_mode(StandardMaterial3D::SHADING_MODE_UNSHADED);
-		collider_mat->set_flag(StandardMaterial3D::FLAG_DISABLE_FOG, true);
-		collider_mat->set_albedo(Color(0.5, 0.5, 1.0));
 	}
 
 	{

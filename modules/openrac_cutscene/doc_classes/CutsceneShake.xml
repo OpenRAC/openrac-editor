@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneShake" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A camera shake.
+	</brief_description>
+	<description>
+		Put it under the cutscene camera. It fades out over its length.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>

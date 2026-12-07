@@ -43,7 +43,6 @@
 class EditorInspectorPluginSkeleton;
 class EditorPropertyVector3;
 class Joint;
-class PhysicalBone3D;
 class Skeleton3DEditorPlugin;
 class Button;
 class Tree;
@@ -116,13 +115,7 @@ class Skeleton3DEditor : public VBoxContainer {
 		SKELETON_OPTION_RESET_SELECTED_POSES,
 		SKELETON_OPTION_ALL_POSES_TO_RESTS,
 		SKELETON_OPTION_SELECTED_POSES_TO_RESTS,
-		SKELETON_OPTION_CREATE_PHYSICAL_SKELETON,
 		SKELETON_OPTION_EXPORT_SKELETON_PROFILE,
-	};
-
-	struct BoneInfo {
-		PhysicalBone3D *physical_bone = nullptr;
-		Transform3D relative_rest; // Relative to skeleton node.
 	};
 
 	EditorInspectorPluginSkeleton *editor_plugin = nullptr;
@@ -183,8 +176,6 @@ class Skeleton3DEditor : public VBoxContainer {
 	void _insert_keys(const bool p_all_bones);
 	void insert_keys(const bool p_all_bones, const bool p_enable_modifier);
 
-	void create_physical_skeleton();
-	PhysicalBone3D *create_physical_bone(int bone_id, int bone_child_id, const Vector<BoneInfo> &bones_infos);
 
 	void export_skeleton_profile();
 

@@ -83,7 +83,6 @@ protected:
 		Ref<StyleBox> sub_inspector_background[17];
 
 		Ref<Texture2D> key_icon;
-		Ref<Texture2D> key_next_icon;
 		Ref<Texture2D> delete_icon;
 		Ref<Texture2D> checked_icon;
 		Ref<Texture2D> unchecked_icon;
@@ -267,7 +266,6 @@ public:
 	virtual void update_property();
 	void update_editor_property_status();
 
-	virtual bool use_keying_next() const;
 
 	void set_checkable(bool p_checkable);
 	bool is_checkable() const;

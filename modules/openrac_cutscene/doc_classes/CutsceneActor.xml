@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CutsceneActor" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A character or object that moves in a cutscene.
+	</brief_description>
+	<description>
+		It can be an object of the level, a new object, a figure that looks like the hero, or a model. Key its place and animations in Keys.
+	</description>
+	<tutorials>
+	</tutorials>
+</class>
