@@ -35,6 +35,7 @@
 #include "scene/gui/label.h"
 #include "scene/gui/panel.h"
 #include "scene/gui/popup.h"
+#include "scene/gui/scroll_container.h"
 #include "scene/main/window.h"
 
 class LineEdit;
@@ -46,6 +47,8 @@ class AcceptDialog : public Window {
 
 	Panel *bg_panel = nullptr;
 	Label *message_label = nullptr;
+	// OpenRAC Editor: the message scrolls, so a long one never pushes the dialog off the screen.
+	ScrollContainer *message_scroll = nullptr;
 	HBoxContainer *buttons_hbox = nullptr;
 	Button *ok_button = nullptr;
 
@@ -71,6 +74,7 @@ class AcceptDialog : public Window {
 	inline static bool swap_cancel_ok = false;
 
 	void _parent_focused();
+	Size2 _openrac_max_contents_size() const;
 
 protected:
 	virtual Size2 _get_contents_minimum_size() const override;
