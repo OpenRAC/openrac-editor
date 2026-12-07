@@ -11,6 +11,7 @@ extends HBoxContainer
 
 ## The button's gold, as the game's bolts.
 const GOLD := Color("f5c040")
+## The build's status in the middle of the editor.
 const BuildPanel = preload("build_panel.gd")
 
 var play_button: Button
@@ -93,7 +94,8 @@ func style_button() -> void:
 	var widest: float = 0.0
 
 	for text in ["Play Level", "Stop", "Game Started"]:
-		widest = maxf(widest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, play_button.get_theme_font_size("font_size")).x)
+		var font_size: int = play_button.get_theme_font_size("font_size")
+		widest = maxf(widest, font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 
 	play_button.custom_minimum_size = Vector2(maxf(150 * scale, widest + 70 * scale), 0)
 	play_button.alignment = HORIZONTAL_ALIGNMENT_CENTER

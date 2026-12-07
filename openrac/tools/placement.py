@@ -373,6 +373,7 @@ _grounds: dict = {}
 
 
 def _level_ground(project: Path, text: str, drawn_only: bool) -> Ground:
+    """level_ground's work: the scene's ground read anew."""
     ids = {}
     tris, owners = [], []
     current = None

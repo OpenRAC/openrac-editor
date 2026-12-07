@@ -9,15 +9,25 @@ extends PanelContainer
 # VARIABLES
 # =============================================================================
 
+## A sign beside the title: building, or failed.
 var icon: TextureRect
+## What runs: "Building your level", or "The build stopped".
 var title: Label
+## The time since the build began.
 var time_label: Label
+## The step in words ("Building levels: 3 of 19…"), or why the build failed.
 var step: Label
+## How far the counted step is.
 var bar: ProgressBar
+## Shows or hides the log.
 var details_button: Button
+## Every line the build wrote, with its time.
 var log_view: TextEdit
+## Stops the build (while it runs).
 var stop_button: Button
+## Copies the log, to send when asking for help.
 var copy_button: Button
+## Puts the panel away (after a failure).
 var close_button: Button
 ## When the build began, in ms (Time.get_ticks_msec()).
 var began: int = 0
@@ -43,10 +53,13 @@ const STEP_WORDS: Dictionary = {
 ## A counted step: "pack 3/19 5" (the step, done of all, the level last done).
 static var COUNTED := RegEx.create_from_string("^([a-z]+) (\\d+)/(\\d+)(?: (\\d+))?$")
 
-## Sizes at 100% scale.
+## The panel's width. Sizes here are at 100% scale.
 const WIDTH := 560
+## The log's height when shown.
 const LOG_HEIGHT := 220
+## Inside the panel's edge.
 const MARGIN := 24
+## Between the panel's rows.
 const GAP := 12
 
 # =============================================================================
@@ -130,7 +143,8 @@ func open(what: String) -> void:
 	icon.modulate = EditorInterface.get_editor_theme().get_color("accent_color", "Editor")
 	title.text = what
 	step.text = "Starting…"
-	step.add_theme_color_override("font_color", EditorInterface.get_editor_theme().get_color("font_readonly_color", "Editor"))
+	var muted: Color = EditorInterface.get_editor_theme().get_color("font_readonly_color", "Editor")
+	step.add_theme_color_override("font_color", muted)
 	bar.visible = true
 	bar.indeterminate = true
 	log_view.text = ""
@@ -274,6 +288,7 @@ func stopping() -> void:
 	stop_button.visible = false
 
 
+## Puts the title, the step and the whole log on the clipboard.
 func copy_log() -> void:
 	DisplayServer.clipboard_set("%s\n%s\n\n%s" % [title.text, step.text, log_view.text])
 	copy_button.text = "Copied"

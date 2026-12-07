@@ -545,6 +545,8 @@ AcceptDialog::AcceptDialog() {
 	ok_button = memnew(Button);
 	set_default_ok_text(ETR("OK"));
 	buttons_hbox->add_child(ok_button);
+	// OpenRAC Editor: OK is the main button (accent colour); the spacer after it does not stretch, so
+	// the buttons stay together on the right.
 	ok_button->set_theme_type_variation("DialogButtonMain");
 	// Ensure hiding OK button will hide one of the initial spacers.
 	Control *bound_spacer = buttons_hbox->add_spacer();
