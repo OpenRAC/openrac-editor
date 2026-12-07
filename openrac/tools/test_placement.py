@@ -196,6 +196,12 @@ class Placement(unittest.TestCase):
         gaps = feet[:, 2] - (feet[:, 0] - 10)
         self.assertLess(gaps.max(), 0.15, gaps)
 
+    def test_ground_cover_only_turned_says_only_that(self):
+        # Its middle on the slope already: turned, it touches, so it is not lowered at all.
+        self.write([("Rings", "shrub", 2, transform(12, 0, 1.98))])
+        self.assertEqual(self.placed()["Rings"]["done"], "turned with the slope")
+        self.assertEqual(self.placed(), {})
+
     def test_turned_plant_stands_on_its_turned_underside(self):
         # On its side (turned 90 degrees about x): its underside is now its old side, 0.5 below.
         self.write([("Side", "shrub", 1, transform(0, 0, 1.0, basis=[1, 0, 0, 0, 0, -1, 0, 1, 0]))])

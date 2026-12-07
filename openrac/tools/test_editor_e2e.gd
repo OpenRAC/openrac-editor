@@ -19,7 +19,8 @@ const SCENARIOS: PackedStringArray = ["stand_up", "dock_lists", "search", "typin
 	"drag_onto_a_selected_node", "drag_cancelled", "copies_left_alone", "foreign_switch", "previews",
 	"class_menu_names", "keyboard", "many_adds", "new_group", "broken_assets", "odd_clicks", "refresh_click",
 	"layout", "looks", "ui_sizes", "planet_settings", "no_level", "closed_while_importing", "plugin_off_and_on", "speed",
-	"check_and_play", "model_from_outside", "model_dropped", "level_list"]
+	"check_and_play", "model_from_outside", "model_dropped", "level_list", "copy_with_ctrl_d", "dialog_fits",
+	"play_steps_and_stop"]
 
 ## The dock's narrowest sensible width at 100%: a dock column a person has not widened (narrow()
 ## gives it at the editor's display scale).
@@ -773,6 +774,102 @@ func copies_left_alone() -> void:
 	await undo()
 
 
+## A regression: Ctrl+D on a moby of another level (its file picked in the dock) moved the copy to
+## StaticAssets as a dropped model, where nothing of it could be clicked in the 3D view.
+func copy_with_ctrl_d() -> void:
+	reset_dock()
+	await pick("red_ship_1")
+	await press(dock.own_button)
+	await until(func() -> bool: return children_of("Mobys").any(func(node: Node) -> bool: return node.has_meta("rc1_foreign_look")), 600)
+	var original: Node3D = children_of("Mobys").filter(func(node: Node) -> bool: return node.has_meta("rc1_foreign_look")).back()
+	check("the original's look is drawn", original.has_node("ForeignLook"))
+	check("the original can be clicked", pickable(original), meshes_of(original))
+	var count: int = children_of("Mobys").size()
+	var statics: int = children_of("StaticAssets").size()
+	EditorInterface.get_selection().clear()
+	EditorInterface.get_selection().add_node(original)
+	get_viewport().gui_release_focus()
+	await frame()
+	key(KEY_D, true)
+	await frames(3)
+	check("one copy, under Mobys", children_of("Mobys").size() == count + 1, children_of("Mobys").map(func(node: Node) -> String: return node.name))
+	check("nothing went to StaticAssets", children_of("StaticAssets").size() == statics)
+	check("one undo step, Godot's", history()[-1] == "Duplicate Objects", history())
+	var copy: Node3D = children_of("Mobys").back() if children_of("Mobys").size() == count + 1 else null
+
+	if copy != null:
+		check("the copy keeps its kind", copy.has_meta("rc1_foreign_level") and not copy.has_meta("rc1_asset"), copy.get_meta_list())
+		check("the copy stands on its original", copy.global_transform.is_equal_approx(original.global_transform))
+		var looks: Array = copy.get_children(true).filter(func(child: Node) -> bool: return child.name == &"ForeignLook")
+		check("the copy has one look of its own, not saved", looks.size() == 1 and not copy.get_children().has(looks[0])
+			and looks[0] != original.get_node("ForeignLook"), copy.get_children(true))
+		check("the copy can be clicked", pickable(copy), meshes_of(copy))
+		check("the copy is saved like other objects", copy.owner == scene())
+
+	await undo()
+	check("undo takes the copy out", children_of("Mobys").size() == count)
+	await redo()
+	check("redo puts it back", children_of("Mobys").size() == count + 1)
+	await undo()
+
+
+## Whether a click in the 3D view can pick NODE, as Node3DEditorViewport::_select_ray does: a mesh
+## under it that shows, has a gizmo (an owner) and leads the pick to NODE.
+func pickable(node: Node3D) -> bool:
+	for mesh: VisualInstance3D in meshes_of(node):
+		if mesh.is_visible_in_tree() and mesh.owner != null and picked_for(mesh) == node:
+			return true
+
+	return false
+
+
+## The node a click on MESH selects (Node::get_deepest_editable_node, not bound for scripts): up the
+## owners to the level's own node.
+func picked_for(mesh: Node) -> Node:
+	var item: Node = mesh
+	var picked: Node = mesh
+
+	while item.owner != null and item.owner != scene():
+		if not scene().is_editable_instance(item.owner):
+			picked = item.owner
+
+		item = item.owner
+
+	return picked
+
+
+func meshes_of(node: Node3D) -> Array:
+	return node.find_children("*", "VisualInstance3D", true, false)
+
+
+## A regression: an error with a long text (or one dialog asking for more than the screen) put the
+## dialog's title bar and close button off the screen. Only a drawn run has a screen.
+func dialog_fits() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+
+	# The editor's progress window moves into the newest dialog: freeing a test dialog during an
+	# import would free it too.
+	var files: EditorFileSystem = EditorInterface.get_resource_filesystem()
+	await until(func() -> bool: return not files.is_importing() and not files.is_scanning(), 600)
+	var screen: Rect2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var long_text := "\n".join(range(200).map(func(i: int) -> String: return "Line %d of a long error." % i))
+
+	for wanted in [Vector2i.ZERO, Vector2i(4000, 3000)]:
+		var dialog := AcceptDialog.new()
+		dialog.dialog_text = long_text
+		EditorInterface.get_base_control().add_child(dialog)
+		dialog.popup_centered(wanted)
+		await frames(3)
+		var at := Rect2i(dialog.position, dialog.size)
+		var area: Rect2i = screen if not dialog.is_embedded() else Rect2i(Vector2i.ZERO, get_tree().root.size)
+		check("the whole dialog is on the screen (asked %s)" % wanted, area.encloses(at), [at, area])
+		var ok: Button = dialog.get_ok_button()
+		check("its OK button is inside it (asked %s)" % wanted, Rect2(Vector2.ZERO, Vector2(dialog.size)).encloses(Rect2(ok.position + ok.get_parent().position, ok.size)), [ok.position, dialog.size])
+		dialog.queue_free()
+		await frame()
+
+
 func foreign_switch() -> void:
 	var foreign: Array = children_of("Mobys").filter(func(node: Node) -> bool: return node.has_meta("rc1_foreign_level"))
 
@@ -1284,6 +1381,31 @@ func check_and_play() -> void:
 	check("all packs: said", play.problems.item_count == 0 and not play.problems.visible and play.summary.text == "Every edit packs.", play.summary.text)
 	play.dialog.hide()
 	EditorInterface.get_selection().clear()
+
+
+## A build that runs long (a player said Play Level built forever): its steps show beside the button,
+## and pressing it again stops the build.
+func play_steps_and_stop() -> void:
+	var play: Node = plugin.get("play")
+	var script := "import time; print('openrac-progress: Checking the map of level 05', flush=True); time.sleep(60)"
+	play.show_busy("Building")
+	play.worker = Thread.new()
+	play.worker.start(play.run.bind({"program": "python3", "args": PackedStringArray(["-c", script])}))
+	await until(func() -> bool: return play.progress.text.begins_with("Checking the map"), 300)
+	check("the step shows beside the button", play.progress.visible and play.progress.text == "Checking the map of level 05…", play.progress.text)
+	check("the button stops it", play.play_button.text == "Stop")
+	var began: int = Time.get_ticks_msec()
+	play.start()
+	await until(func() -> bool: return play.worker == null, 300)
+	check("stopped at once", play.worker == null and Time.get_ticks_msec() - began < 5000, Time.get_ticks_msec() - began)
+	check("the button is back", play.play_button.text == "Play Level" and not play.progress.visible)
+	check("no dialog after a stop", not play.dialog.visible)
+	# A build that ends: its lines and exit code come back as before.
+	play.show_busy("Building")
+	play.worker = Thread.new()
+	play.worker.start(play.run.bind({"program": "python3", "args": PackedStringArray(["-c", "print('openrac-started')"])}))
+	await until(func() -> bool: return play.worker == null, 300)
+	check("a started game says so", play.play_button.text == "Game Started" and not play.dialog.visible, play.play_button.text)
 
 
 ## Add Model in the Collision panel takes a model from anywhere on the computer: there is no file

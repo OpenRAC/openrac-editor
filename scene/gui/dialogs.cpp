@@ -37,6 +37,11 @@
 #include "scene/gui/line_edit.h"
 #include "scene/theme/theme_db.h"
 #include "servers/display/accessibility_server.h"
+#include "servers/display/display_server.h"
+
+// OpenRAC Editor: how much of the screen a dialog may take at most, leaving room for its title bar
+// (Window's centered popups use the same share, window.cpp).
+static constexpr float OPENRAC_SCREEN_SHARE = 0.9f;
 
 // AcceptDialog
 
@@ -200,6 +205,8 @@ bool AcceptDialog::get_close_on_escape() const {
 
 void AcceptDialog::set_autowrap(bool p_autowrap) {
 	message_label->set_autowrap_mode(p_autowrap ? TextServer::AUTOWRAP_WORD : TextServer::AUTOWRAP_OFF);
+	// OpenRAC Editor: wrapped text takes the dialog's width; unwrapped text scrolls sideways.
+	message_scroll->set_horizontal_scroll_mode(p_autowrap ? ScrollContainer::SCROLL_MODE_DISABLED : ScrollContainer::SCROLL_MODE_AUTO);
 }
 
 bool AcceptDialog::has_autowrap() {
@@ -298,7 +305,8 @@ Size2 AcceptDialog::_get_contents_minimum_size() const {
 			continue;
 		}
 
-		Size2 child_minsize = c->get_bound_minimum_size();
+		// OpenRAC Editor: the scroll asks for the whole message; it scrolls once the cap below cuts it.
+		Size2 child_minsize = c == message_scroll ? message_label->get_bound_minimum_size() : c->get_bound_minimum_size();
 		content_minsize = child_minsize.max(content_minsize);
 	}
 
@@ -316,7 +324,40 @@ Size2 AcceptDialog::_get_contents_minimum_size() const {
 		content_minsize += theme_cache.panel_style->get_minimum_size();
 	}
 
+	// OpenRAC Editor: never bigger than the screen (or the editor window), so the title bar and the
+	// buttons stay in view. The message scrolls; other content is cut.
+	const Size2 cap = _openrac_max_contents_size();
+	if (cap != Size2()) {
+		content_minsize = content_minsize.min(cap);
+	}
+
 	return content_minsize;
+}
+
+// OpenRAC Editor: the biggest content size that still fits the screen the dialog opens on (or the
+// window it is drawn in), with room for the title bar. Zero when it can't be known yet.
+Size2 AcceptDialog::_openrac_max_contents_size() const {
+	if (!is_inside_tree()) {
+		return Size2();
+	}
+
+	Rect2i area;
+	if (is_embedded()) {
+		area = get_embedder()->get_visible_rect();
+	} else {
+		const Window *w = is_visible() ? this : get_parent_visible_window();
+		if (!w || w->get_window_id() == DisplayServerEnums::INVALID_WINDOW_ID) {
+			return Size2();
+		}
+		DisplayServer *ds = DisplayServer::get_singleton();
+		area = ds->screen_get_usable_rect(ds->window_get_current_screen(w->get_window_id()));
+	}
+
+	if (area.size.x <= 0 || area.size.y <= 0) {
+		return Size2();
+	}
+
+	return Size2(area.size) * OPENRAC_SCREEN_SHARE / get_content_scale_factor();
 }
 
 void AcceptDialog::set_default_ok_text(const String &p_text) {
@@ -481,11 +522,17 @@ AcceptDialog::AcceptDialog() {
 
 	buttons_hbox = memnew(HBoxContainer);
 
+	// OpenRAC Editor: the message sits in a scroll, which _update_child_rects() sizes like any content.
+	message_scroll = memnew(ScrollContainer);
+	message_scroll->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_AUTO);
+	message_scroll->set_vertical_scroll_mode(ScrollContainer::SCROLL_MODE_AUTO);
+	add_child(message_scroll, false, INTERNAL_MODE_FRONT);
+
 	message_label = memnew(Label);
 	message_label->set_focus_mode(Control::FOCUS_ACCESSIBILITY);
-	message_label->set_anchor(SIDE_RIGHT, Control::ANCHOR_END);
-	message_label->set_anchor(SIDE_BOTTOM, Control::ANCHOR_END);
-	add_child(message_label, false, INTERNAL_MODE_FRONT);
+	message_label->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+	message_label->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+	message_scroll->add_child(message_label);
 
 	add_child(buttons_hbox, false, INTERNAL_MODE_BACK);
 

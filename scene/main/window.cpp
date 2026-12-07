@@ -2091,6 +2091,25 @@ void Window::popup_on_parent(const Rect2i &p_parent_rect) {
 	}
 }
 
+// OpenRAC Editor: how much of the screen a centered popup may take at most, leaving room for its
+// title bar (AcceptDialog caps its content by the same share, dialogs.cpp).
+static constexpr float OPENRAC_SCREEN_SHARE = 0.9f;
+
+// OpenRAC Editor: a size asked for a centered popup, cut to fit AREA (the screen's usable part or
+// the embedding window), so a dialog is never bigger than what shows it.
+static Size2i _openrac_fit(const Rect2 &p_area, const Size2i &p_size) {
+	if (p_area.size.x <= 0 || p_area.size.y <= 0) {
+		return p_size;
+	}
+	return p_size.min(Size2i(p_area.size * OPENRAC_SCREEN_SHARE));
+}
+
+// OpenRAC Editor: where a popup of SIZE goes centered in AREA; a popup still too big keeps its top
+// left corner (and so its title bar) inside AREA.
+static Point2i _openrac_centered(const Rect2 &p_area, const Size2i &p_size) {
+	return Point2i(p_area.position + (p_area.size - Size2(p_size)) / 2).max(Point2i(p_area.position));
+}
+
 void Window::popup_centered_clamped(const Size2i &p_size, float p_fallback_ratio) {
 	ERR_MAIN_THREAD_GUARD;
 	ERR_FAIL_COND(!is_inside_tree());
@@ -2106,18 +2125,18 @@ void Window::popup_centered_clamped(const Size2i &p_size, float p_fallback_ratio
 	} else {
 		DisplayServerEnums::WindowID parent_id = get_parent_visible_window()->get_window_id();
 		int parent_screen = DisplayServer::get_singleton()->window_get_current_screen(parent_id);
-		parent_rect.position = DisplayServer::get_singleton()->screen_get_position(parent_screen);
-		parent_rect.size = DisplayServer::get_singleton()->screen_get_size(parent_screen);
+		// OpenRAC Editor: the usable part of the screen, so a dialog never opens under a taskbar.
+		parent_rect = DisplayServer::get_singleton()->screen_get_usable_rect(parent_screen);
 	}
 
 	Vector2i size_ratio = parent_rect.size * p_fallback_ratio;
 
 	Rect2i popup_rect;
 	popup_rect.size = size_ratio.min(expected_size);
-	popup_rect.size = _clamp_window_size(popup_rect.size);
+	popup_rect.size = _openrac_fit(parent_rect, _clamp_window_size(popup_rect.size));
 
 	if (parent_rect != Rect2()) {
-		popup_rect.position = parent_rect.position + (parent_rect.size - popup_rect.size) / 2;
+		popup_rect.position = _openrac_centered(parent_rect, popup_rect.size);
 	}
 
 	emit_signal(SNAME("about_to_popup"));
@@ -2128,7 +2147,7 @@ void Window::popup_centered_clamped(const Size2i &p_size, float p_fallback_ratio
 	_pre_popup();
 	if (popup_rect != Rect2i()) {
 		popup_rect.size = get_size();
-		popup_rect.position = parent_rect.position + (parent_rect.size - popup_rect.size) / 2;
+		popup_rect.position = _openrac_centered(parent_rect, popup_rect.size);
 	}
 	_popup_base(popup_rect);
 }
@@ -2148,15 +2167,15 @@ void Window::popup_centered(const Size2i &p_minsize) {
 	} else {
 		DisplayServerEnums::WindowID parent_id = get_parent_visible_window()->get_window_id();
 		int parent_screen = DisplayServer::get_singleton()->window_get_current_screen(parent_id);
-		parent_rect.position = DisplayServer::get_singleton()->screen_get_position(parent_screen);
-		parent_rect.size = DisplayServer::get_singleton()->screen_get_size(parent_screen);
+		// OpenRAC Editor: the usable part of the screen, so a dialog never opens under a taskbar.
+		parent_rect = DisplayServer::get_singleton()->screen_get_usable_rect(parent_screen);
 	}
 
 	Rect2i popup_rect;
-	popup_rect.size = _clamp_window_size(expected_size);
+	popup_rect.size = _openrac_fit(parent_rect, _clamp_window_size(expected_size));
 
 	if (parent_rect != Rect2()) {
-		popup_rect.position = parent_rect.position + (parent_rect.size - popup_rect.size) / 2;
+		popup_rect.position = _openrac_centered(parent_rect, popup_rect.size);
 	}
 
 	emit_signal(SNAME("about_to_popup"));
@@ -2167,7 +2186,7 @@ void Window::popup_centered(const Size2i &p_minsize) {
 	_pre_popup();
 	if (popup_rect != Rect2i()) {
 		popup_rect.size = get_size();
-		popup_rect.position = parent_rect.position + (parent_rect.size - popup_rect.size) / 2;
+		popup_rect.position = _openrac_centered(parent_rect, popup_rect.size);
 	}
 	_popup_base(popup_rect);
 }
@@ -2185,15 +2204,15 @@ void Window::popup_centered_ratio(float p_ratio) {
 	} else {
 		DisplayServerEnums::WindowID parent_id = get_parent_visible_window()->get_window_id();
 		int parent_screen = DisplayServer::get_singleton()->window_get_current_screen(parent_id);
-		parent_rect.position = DisplayServer::get_singleton()->screen_get_position(parent_screen);
-		parent_rect.size = DisplayServer::get_singleton()->screen_get_size(parent_screen);
+		// OpenRAC Editor: the usable part of the screen, so a dialog never opens under a taskbar.
+		parent_rect = DisplayServer::get_singleton()->screen_get_usable_rect(parent_screen);
 	}
 
 	Rect2i popup_rect;
 	if (parent_rect != Rect2()) {
 		popup_rect.size = parent_rect.size * p_ratio;
-		popup_rect.size = _clamp_window_size(popup_rect.size);
-		popup_rect.position = parent_rect.position + (parent_rect.size - popup_rect.size) / 2;
+		popup_rect.size = _openrac_fit(parent_rect, _clamp_window_size(popup_rect.size));
+		popup_rect.position = _openrac_centered(parent_rect, popup_rect.size);
 	}
 
 	emit_signal(SNAME("about_to_popup"));
@@ -2204,7 +2223,7 @@ void Window::popup_centered_ratio(float p_ratio) {
 	_pre_popup();
 	if (popup_rect != Rect2i()) {
 		popup_rect.size = get_size();
-		popup_rect.position = parent_rect.position + (parent_rect.size - popup_rect.size) / 2;
+		popup_rect.position = _openrac_centered(parent_rect, popup_rect.size);
 	}
 	_popup_base(popup_rect);
 }
