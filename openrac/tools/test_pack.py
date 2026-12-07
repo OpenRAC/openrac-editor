@@ -128,6 +128,13 @@ class PackLevel(unittest.TestCase):
         after = moby_instances(out)[2]
         self.assertEqual((after["class_id"], after["fields"]["spawn_id"], after["fields"]["draw_distance"]), (7, 99, 200))
 
+    def test_an_imported_mobys_look_is_no_value(self):
+        # The editor draws a moby of another level from this file (plugin.gd show_foreign_look).
+        def edit(index, node):
+            return node + ['metadata/rc1_foreign_look = "res://library/skins/x.glb"'] if index == 2 else node
+        out, changes, problems = pack_level(0, self.data, scene(self.data, edit))
+        self.assertEqual(problems, [])
+
 
 
 def level() -> bytes:

@@ -40,6 +40,7 @@ MAX_TILT = 25.0      # soft things are turned with the ground up to this many de
 BIG = 12.0           # soft things wider than this (islets, towers) are left as they are
 LOW = 0.25           # a soft thing lower than this share of its width is ground cover: it lies flat on the ground
 LOW_TILT = 50.0      # ground cover is turned with the ground up to this many degrees
+TURN_OK = 3.0        # a turn of ground cover smaller than this many degrees is not seen
 SOFT_SINK = 0.45     # soft things may sink this share of their height on the high side before they turn
 
 # rac1 classes that float by design: bolts, the gold bolt, Swingshot and Versa targets. (Animated
@@ -460,6 +461,7 @@ def settle(ground: Ground, shape: Shape, basis: np.ndarray, origin: np.ndarray, 
 def settle_low(shape, basis, origin, look, height):
     """Ground cover (a patch of flowers, rings in the sand, pebbles): it lies on the ground, so it
     is turned to the ground's slope under its whole outline and set down until no part floats."""
+    start = basis
     F, g, n = look(basis, origin)
     ok = ~np.isnan(g)
     if ok.sum() < 3 or not ok[-1]:
@@ -479,10 +481,18 @@ def settle_low(shape, basis, origin, look, height):
     gap = cell_gaps(F[ok], g[ok])
     # Down until its highest gap closes, but never more than its own height under the rest.
     drop = max(min(gap.max(), gap.min() + max(height, 0.05)), 0.0)   # never raised
-    if drop <= 0.01 and basis is not turned:
-        return basis, origin, None, None
-    done = ("turned with the slope, " if basis is turned else "") + f"lowered {drop:.2f}"
-    return basis, origin + np.array([0, 0, -drop]), done, None
+    lowered = drop > 0.01
+    # A turn too small to see is no change (a wide patch's edge can float on a slight bump).
+    if not lowered and (basis is not turned or turn_degrees(start, basis) < TURN_OK):
+        return start, origin, None, None
+    done = ", ".join((["turned with the slope"] if basis is turned else []) + ([f"lowered {drop:.2f}"] if lowered else []))
+    return basis, origin + np.array([0, 0, -drop if lowered else 0.0]), done, None
+
+
+def turn_degrees(a: np.ndarray, b: np.ndarray) -> float:
+    """How far apart the ups of bases A and B are, in degrees."""
+    up_a, up_b = a[:, 2] / np.linalg.norm(a[:, 2]), b[:, 2] / np.linalg.norm(b[:, 2])
+    return math.degrees(math.acos(float(np.clip(up_a @ up_b, -1.0, 1.0))))
 
 
 def cell_gaps(F, g, cell=0.4):
